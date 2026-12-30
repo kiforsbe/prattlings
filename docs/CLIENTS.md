@@ -151,6 +151,7 @@ Open a session with `"listens": true`, and a click on its avatar lets the person
 | `avatar` | An `id` or name, `"none"`, or a plain voice such as `"voice:bf_emma"` |
 | `voice` | `"bleep"` for mumbling, one of Kokoro's voices such as `"am_puck"`, or `""` for the avatar's own |
 | `speed` | 0.5 to 2 |
+| `style` | One of the avatar's styles, when he was drawn in several, or `""` for his usual one |
 | `show` | `both`, `voice`, `bubbles` or `silent thoughts` |
 | `hideAfter` | Minutes without anything happening until he leaves; 0 is never |
 

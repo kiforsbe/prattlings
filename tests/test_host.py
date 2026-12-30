@@ -268,6 +268,24 @@ class Settings(Served):
         self.assertEqual(self.host.choices.of()["voices"], {})
         self.assertEqual(self.host.choices.of("abc-1"), {"voices": {"owl": ""}})
 
+    def test_an_avatar_drawn_in_several_styles(self):
+        folder = self.home / "avatars" / "me"
+        shutil.copytree(ROOT / "avatars" / "robot", folder)
+        look = json.loads((folder / "avatar.json").read_text(encoding="utf-8"))
+        look |= {"name": "Me", "style": "plush", "styles": {"anime": {"image": "style-anime.png"}}}
+        (folder / "avatar.json").write_text(json.dumps(look), encoding="utf-8")
+        panel, other = self.panel(), Program(self.port)
+        self.assertIn({"id": "me", "name": "Me", "styles": ["plush", "anime"]}, other.welcome["avatars"])
+        panel("open", session="abc-1", avatar="me"), other("open", avatar="me")
+        self.assertEqual(other.wait("opened")["style"], "plush")
+        panel("choose", scope="all", style="anime", of="me"), panel("choose", style="plush", of="me")
+        self.assertEqual((self.state("tester", "main")["style"], self.state("Claude Code", "abc-1")["style"]), ("anime", "plush"))
+        self.host.hear({"did": "choose", "session": sessions.file_name("tester", "main"), "style": "crayon"})
+        self.assertEqual(self.state("tester", "main")["style"], "plush")  # there is none of that name
+        self.assertEqual(self.host.choices.of(), {"styles": {"me": "anime"}})
+        self.host.hear({"did": "choose", "session": sessions.file_name("tester", "main"), "style": "../x"})
+        self.assertEqual(self.host.choices.of(sessions.file_name("tester", "main")), {"styles": {"me": "crayon"}})
+
     def test_a_voice_without_an_avatar(self):
         me = Program(self.port)
         me("open", voice="bf_emma")

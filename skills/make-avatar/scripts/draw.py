@@ -16,6 +16,7 @@ character.json says who it is:
     "free"        what may move with a feeling, as "both arms and hands"
     "style"       one of the styles below, or your own words for how it is painted; "ink" when there is none
     "background"  "magenta", or "green" when there is pink or purple in the figure
+    "facing"      "front", or "right": turned a little that way, for one who talks to somebody beside him
     "photo"       a picture beside character.json to draw after. It is sent to the image model!
     "gestures"    what the body does with a feeling, where the usual does not fit: {"happy": "the hat flies up"}
 """
@@ -40,6 +41,11 @@ STYLES = {
     "plush": "a sewn plush toy of felt and short fleece: visible stitches, embroidered mouth, button-like eyes that can still show feelings",
 }
 COLOURS = {"magenta": "#FF00FF", "green": "#00FF00"}
+FACING = {
+    "front": "Seen from the front, head and upper body, looking at the viewer.",
+    "right": "Head and upper body turned about 35 degrees towards the RIGHT edge of the picture, in three-quarter view; the nose points and "
+             "both eyes look to the right, at somebody who stands there. Both eyes and the whole mouth stay clearly visible.",
+}
 AVOID = {"magenta": "magenta, purple or strong pink", "green": "green"}
 ONCE = "Use the built-in image_gen tool exactly once{}. Do not run shell commands or edit files."
 # Small changes: everything but the face stays.
@@ -70,15 +76,15 @@ def first_prompt(who):
     colour = who.get("background", "magenta")
     photo = (
         "Image 1: a photograph. Use it ONLY for who it is: turn that person or animal into a friendly drawn character with the same "
-        "hair, face shape and typical details, simplified and kind, never a caricature. Do NOT copy its pose, light or background.\n"
+        "hair, face shape and typical details, simplified and kind, never a caricature. Leave out spots, redness, shine and tiredness. Do NOT copy its pose, light or background.\n"
         if who.get("photo") else ""
     )
     style = who.get("style") or "ink"
     return f"""{ONCE.format("")}
 {photo}Primary request: a character for the corner of a computer desktop: {who["who"]}. {who["look"]}
-Seen from the front, head and upper body, looking at the viewer. The head is large and takes up at least half of the height. The mouth is closed in a small calm smile, clearly visible, with nothing in front of it and room below it so that it can be opened later. Both eyes are clearly visible.
+{FACING["right" if who.get("facing") == "right" else "front"]} The head is large and takes up at least half of the height. The mouth is closed in a small calm smile, clearly visible, with nothing in front of it and room below it so that it can be opened later. Both eyes are clearly visible.
 Style: {STYLES.get(style, style)}. Bold simple shapes: it will be shown about 240 pixels high.
-The figure fills most of the square picture, with clear space above and beside it. The bottom is cut off flat by a straight horizontal edge.
+The figure fills most of the square picture, with clear space above it and on both sides: the whole width of shoulders, arms and sleeves is inside the picture, and nothing touches its left or right edge. The bottom is cut off flat by a straight horizontal edge.
 Constraints: crisp hard outer edge, no glow, haze or shadow, no text, no logo, nothing else in the picture. No {AVOID[colour]} in the figure.
 Background: one flat solid {colour} {COLOURS[colour]} everywhere."""
 

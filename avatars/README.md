@@ -31,6 +31,7 @@ avatars/
 | `still` | Rows at the bottom that stay put while the rest breathes. |
 | `head` | `[x, y]` in the cell where the speech bubble points. |
 | `poses` | See below. |
+| `style`, `styles` | Optional, when he was drawn in several ways. See below. |
 | `manner` | Optional: his character in a sentence or two, up to 400 letters. Examples of how he talks work better than adjectives. Haiku words the summaries as he would; facts stay as they are. |
 | `examples` | Optional but it helps most: up to six `{ "claude": …, "says": … }`, what Claude wrote and how he would say it, with a feeling before each sentence. Include a long answer, bad news and a question. |
 | `lines` | Optional: what he says on other occasions. See below. |
@@ -61,6 +62,17 @@ back to it.
 | `curious` | Claude needs an answer |
 | `worried` | A reply ended in an error |
 | `happy`, `surprised`, `sorry`, `proud`, `curious`, `sheepish`, `determined`, `worried` | Haiku picks one for each sentence, with Replies or Thoughts on Smart |
+
+## Styles
+
+```json
+"style": "plush",
+"styles": { "anime": { "image": "style-anime.png", "cell": [240, 240], "head": [118, 20], "poses": { "idle": { "rows": [0] } } } }
+```
+
+The same character, drawn in another way. `style` names the usual one, which the fields above describe. Each of `styles` has an
+`image`, `cell`, `still`, `head`, `poses` and `things` of its own; what it leaves out is as usual. Names are in lower case. The person
+chooses one under **Style** in his menu or in the settings panel. His name, words and voice stay the same.
 
 ## Pokes
 

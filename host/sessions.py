@@ -11,7 +11,7 @@ from voices import is_voice
 CLAUDE = "Claude Code"
 # What a client says goes on, and what avatar.py calls that.
 DOINGS = {"hello": "hello", "idle": "idle", "working": "working", "background": "background", "waiting": "curious", "failed": "worried"}
-SUGGESTIONS = ("avatar", "voice", "speed", "show", "hideAfter")
+SUGGESTIONS = ("avatar", "voice", "style", "speed", "show", "hideAfter")
 HIDE_AFTER = 15
 PLAIN = "voice:"
 
@@ -53,18 +53,24 @@ class Session:
         self.look = everybody.get(wanted) or {look.name.lower(): look for look in everybody.values()}.get(wanted.lower())
         return (self.look and self.look.folder) != before
 
-    @property
-    def picked_voice(self):
-        """The voice chosen for his avatar; "" is the avatar's own."""
-        own = self.choices.of(self.id).get("voices", {})
+    def picked(self, name):
+        """The voice or style chosen for his avatar; "" is the avatar's own."""
+        own = self.choices.of(self.id).get(f"{name}s", {})
         if self.look.id in own:
             return own[self.look.id]
-        return self.suggested.get("voice") or self.choices.of().get("voices", {}).get(self.look.id, "")
+        return self.suggested.get(name) or self.choices.of().get(f"{name}s", {}).get(self.look.id, "")
+
+    @property
+    def style(self):
+        """One of the avatar's styles, or None without an avatar."""
+        if self.look:
+            picked = self.picked("style")
+            return picked if picked in self.look.styles else self.look.styles[0]
 
     @property
     def voice(self):
         if self.look:
-            return self.picked_voice or self.look.voice
+            return self.picked("voice") or self.look.voice
         plain = self.setting("avatar", "none").removeprefix(PLAIN)
         return plain if is_voice(plain) else self.suggested.get("voice") or "af_heart"
 
@@ -83,7 +89,8 @@ class Session:
 
     def described(self):
         return {
-            "session": self.key, "avatar": self.look.id if self.look else None, "character": self.look.character if self.look else None,
+            "session": self.key, "avatar": self.look.id if self.look else None, "style": self.style,
+            "character": self.look.character if self.look else None,
             "settings": {"voice": self.voice, "speed": self.speed, "show": self.show, "hideAfter": self.setting("hideAfter", HIDE_AFTER)},
         }
 
@@ -91,6 +98,7 @@ class Session:
         """What avatar.py has to know, or None without an avatar."""
         return self.look and {
             "doing": DOINGS[self.doing], "at": self.since, "folder": self.look.folder, "label": self.label, "show": self.show,
-            "hideAfter": self.setting("hideAfter", HIDE_AFTER), "voice": self.picked_voice,
+            "hideAfter": self.setting("hideAfter", HIDE_AFTER), "voice": self.picked("voice"),
+            "style": self.style,
             "isUsual": self.choices.of().get("avatar") == self.look.id,
         }

@@ -5,6 +5,7 @@
 
     uv run install.py <folder> --as <id>          checks, and copies only what an avatar needs
     uv run install.py <folder> --check            only checks
+    uv run install.py <folder> --as <id> --style <name>    adds the pictures as another style of an avatar that is there
     ... --person                                  it stands for the person: it needs no lines or character
     ... --replace                                 an avatar with that id may be overwritten
 """
@@ -19,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[3]
 FEELINGS = ("happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined", "worried")
 SHOWS, BITS, WAYS = ("tumble", "spin", "knock"), ("hearts", "stars", "sparks", "feathers"), ("sink", "fly", "stroll", "bounce")
 OCCASIONS = ("start", "aside", "answer", "hello", "permission", "voice", "misheard", "lifted", "hanging", "goodnight", "woken")
+STYLE, STYLE_IS = "[a-z0-9-]{1,30}", "lower case letters, digits and dashes"
 SILENT = ("start", "aside", "answer", "hello", "permission", "misheard")
 
 
@@ -86,15 +88,54 @@ def problems(folder, is_person=False):
     return wrong, better
 
 
+def write(place, look):
+    (place / "avatar.json").write_text(json.dumps(look, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def style_of(folder):
+    """The name of the style it was drawn in; a description in many words is no name."""
+    try:
+        style = str(json.loads((folder / "character.json").read_text(encoding="utf-8")).get("style") or "ink")
+    except (OSError, ValueError):
+        return "usual"
+    return style if re.fullmatch(STYLE, style) else "usual"
+
+
+def add_style(folder, place, style, may_replace):
+    """Another way to draw an avatar that is there: only the picture and what belongs to it."""
+    if not re.fullmatch(STYLE, style):
+        sys.exit(f"--style needs {STYLE_IS}")
+    look = json.loads((place / "avatar.json").read_text(encoding="utf-8"))
+    drawn = json.loads((folder / "avatar.json").read_text(encoding="utf-8"))
+    styles = look.get("styles") or {}
+    if style == look.get("style", "usual"):
+        sys.exit(f"{style} is the usual style: install without --style, with --replace")
+    if style in styles and not may_replace:
+        sys.exit(f"{style} is there already: --replace")
+    lost = sorted(set(look["poses"]) - set(drawn.get("poses") or {}))
+    if "idle" in lost or not (folder / str(drawn.get("image"))).is_file():
+        sys.exit("no picture yet: run sheet.py first")
+    if lost:
+        print(f"could be better: no face for {', '.join(lost)} in this style")
+    own = {name: drawn[name] for name in ("cell", "still", "head", "poses") if name in drawn}
+    shutil.copyfile(folder / drawn["image"], place / f"style-{style}.png")
+    write(place, {**look, "styles": {**styles, style: {"image": f"style-{style}.png", **own}}})
+    print(f"added: {style}, to {place}")
+
+
 def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument("folder", type=Path)
     options.add_argument("--as", dest="id", help="lower case letters, digits and dashes: the name of its folder")
+    options.add_argument("--style", help="what this way of drawing is called; else as in character.json")
     options.add_argument("--check", action="store_true")
     options.add_argument("--person", action="store_true")
     options.add_argument("--replace", action="store_true")
     options.add_argument("--home", type=Path, default=Path.home() / ".claude-speech", help="the speech folder, if it is another one")
     given = options.parse_args()
+    place = given.home / "avatars" / (given.id or "")
+    if given.style and given.id and (place / "avatar.json").is_file():
+        return add_style(given.folder, place, given.style, given.replace)
     wrong, better = problems(given.folder, given.person)
     print(*(f"could be better: {line}" for line in better), *(f"WRONG: {line}" for line in wrong), sep="\n")
     if wrong:
@@ -105,14 +146,21 @@ def main():
         sys.exit("--as needs lower case letters, digits and dashes")
     if (ROOT / "avatars" / given.id).exists():
         sys.exit(f"{given.id} comes with the plugin: take another id")
-    place = given.home / "avatars" / given.id
     if place.exists() and not given.replace:
         sys.exit(f"{place} is there already: take another id, or --replace")
     look = json.loads((given.folder / "avatar.json").read_text(encoding="utf-8"))
+    style = given.style or style_of(given.folder)
+    if not re.fullmatch(STYLE, style):
+        sys.exit(f"--style needs {STYLE_IS}")
     place.mkdir(parents=True, exist_ok=True)
+    # Other styles that were added to the one it replaces stay.
+    before = json.loads((place / "avatar.json").read_text(encoding="utf-8")) if (place / "avatar.json").is_file() else {}
+    styles = {name: drawn for name, drawn in (before.get("styles") or {}).items() if name != style}
+    look = {**look, "style": style, **({"styles": styles} if styles else {})}
     # The photo and the drawings stay where they are.
-    for file in (given.folder / look["image"], *([given.folder / look["things"]] if look.get("things") else []), *given.folder.glob("*.wav"), given.folder / "avatar.json"):
+    for file in (given.folder / look["image"], *([given.folder / look["things"]] if look.get("things") else []), *given.folder.glob("*.wav")):
         shutil.copyfile(file, place / file.name)
+    write(place, look)
     print(f"installed: {place}")
 
 

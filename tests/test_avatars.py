@@ -70,6 +70,23 @@ class Avatars(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, words):
                     figure.load_avatar(folder)
 
+    def test_a_style_has_its_own_picture_and_poses_and_the_same_words(self):
+        with tempfile.TemporaryDirectory() as place:
+            folder = Path(place) / "robot"
+            shutil.copytree(self.FOLDER / "robot", folder)
+            shutil.copyfile(folder / "sheet.png", folder / "style-clay.png")
+            good = json.loads((folder / "avatar.json").read_text(encoding="utf-8"))
+            clay = {"image": "style-clay.png", "poses": {"idle": {"rows": [3]}}, "name": "Someone else"}
+            (folder / "avatar.json").write_text(json.dumps({**good, "styles": {"clay": clay}}), encoding="utf-8")
+            look = figure.load_avatar(folder, "clay")
+            self.assertEqual((Path(look["image"]).name, look["poses"], look["name"]), ("style-clay.png", clay["poses"], "Sprocket"))
+            for style in (None, "usual", "wool"):
+                self.assertEqual(Path(figure.load_avatar(folder, style)["image"]).name, "sheet.png")
+            clay["image"] = "../../secret.png"
+            (folder / "avatar.json").write_text(json.dumps({**good, "styles": {"clay": clay}}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "folder"):
+                figure.load_avatar(folder, "clay")
+
     def test_the_pose_follows_speech_then_work_then_sleep(self):
         poses = dict.fromkeys(("idle", "happy", "working", "asleep"))
         working = {"doing": "working", "at": 100}

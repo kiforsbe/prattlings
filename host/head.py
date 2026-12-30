@@ -40,7 +40,7 @@ class Head:
         self.canvas = tk.Canvas(self.window, bg=backdrop or CLEAR, highlightthickness=0, bd=0)
         self.canvas.pack(fill="both", expand=True)
         self.reachable, self.refused, self.cells = True, set(), {}
-        self.folder = self.look = self.speech = self.content = self.state = self.drawn = self.grabbed = None
+        self.worn = self.folder = self.look = self.speech = self.content = self.state = self.drawn = self.grabbed = None
         self.pose, self.pose_since, self.blink_at, self.lingers = None, 0, time.time() + random.uniform(1, 4), 0
         self.ear, self.levels = None, [0] * BARS  # what he hears the person say
         self.poked = self.later = None  # (round, line, when), and the words still to come
@@ -69,8 +69,8 @@ class Head:
 
     # --- pictures and place
 
-    def wear(self, folder):
-        look = load_avatar(folder)
+    def wear(self, folder, style=None):
+        look = load_avatar(folder, style)
         sheet = tk.PhotoImage(file=look["image"])
         width, height = look["cell"]
         self.columns = max(1, sheet.width() // width)
@@ -81,7 +81,7 @@ class Head:
         things = Path(folder) / str(look.get("things", ""))
         self.things = tk.PhotoImage(file=str(things)) if things.suffix == ".png" and things.is_file() else None
         self.folder, self.look, self.sheet, self.cells, self.drawn, self.poked, self.recent = folder, look, sheet, {}, None, None, {}
-        self.gone = 1
+        self.worn, self.gone = (folder, style), 1
 
     def cell(self, row, column, part, hanging, mirrored):
         """The part of a cell that breathes, or the still part below it."""
@@ -287,6 +287,15 @@ class Head:
         menu.add_cascade(label="Move to", menu=corners)
         menu.add_command(label="Smaller" if self.size == 2 else "Larger", command=lambda: self.change("size", 3 - self.size))
         menu.add_cascade(label="Voice", menu=self.voice_menu())
+        styles = [self.look["usual"], *(self.look.get("styles") or {})]
+        if len(styles) > 1:
+            drawn = tk.Menu(self.root, tearoff=0)
+            self.style = tk.StringVar(self.root, self.state.get("style") or styles[0])
+            for name in dict.fromkeys(styles):
+                drawn.add_radiobutton(
+                    label=name.capitalize(), variable=self.style, value=name, command=lambda: self.choose(style=self.style.get()),
+                )
+            menu.add_cascade(label="Style", menu=drawn)
         shows = tk.Menu(self.root, tearoff=0)
         self.show = tk.StringVar(self.root, self.shows)
         for label, value in (

@@ -3,6 +3,7 @@
 all.json holds what counts for all, and <session>.json what counts for one. Both can have:
     avatar      his id, "none", or a plain voice such as "voice:af_heart"
     voices      {avatar's id: voice}; "" is the avatar's own, over one that was chosen for all
+    styles      {avatar's id: style}, for avatars that were drawn in several; "" is the usual one
     speed, hideAfter, show
 and all.json only:
     listensWith the model that turns speech into text, or "none"
@@ -10,6 +11,7 @@ and all.json only:
 """
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -24,6 +26,10 @@ def _is_number(value, low, high):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high
 
 
+def is_style(value):
+    return isinstance(value, str) and re.fullmatch(r"[a-z0-9-]{0,30}", value) is not None
+
+
 FITS = {
     "avatar": lambda v: isinstance(v, str) and 0 < len(v) <= 100,
     "voice": lambda v: v == "" or is_voice(v),
@@ -31,6 +37,8 @@ FITS = {
     "show": lambda v: isinstance(v, str) and v in SHOWS,
     "hideAfter": lambda v: _is_number(v, 0, 10_000),
     "voices": lambda v: isinstance(v, dict),
+    "style": is_style,
+    "styles": lambda v: isinstance(v, dict),
     "comesWhenCalled": lambda v: isinstance(v, bool),
     "listensWith": lambda v: isinstance(v, str) and v in ("none", *MODELS),
 }
@@ -41,6 +49,8 @@ def checked(given, *names):
     found = {name: given[name] for name in names or FITS if name in given and FITS[name](given[name])}
     if "voices" in found:
         found["voices"] = {name: voice for name, voice in found["voices"].items() if voice == "" or is_voice(voice)}
+    if "styles" in found:
+        found["styles"] = {name: style for name, style in found["styles"].items() if is_style(style)}
     return found
 
 
@@ -92,11 +102,12 @@ class Choices:
     def change(self, change, session=None):
         self._write(session or "all", {**self.of(session), **change})
 
-    def change_voice(self, avatar, voice, session=None):
-        found = {**self.of(session).get("voices", {}), avatar: voice}
-        if not session and not voice:  # there is nothing it would have to go over
+    def change_for(self, avatar, name, value, session=None):
+        """What counts for one avatar only: `name` is "voices" or "styles", and "" his usual one."""
+        found = {**self.of(session).get(name, {}), avatar: value}
+        if not session and not value:  # there is nothing it would have to go over
             del found[avatar]
-        self.change({"voices": found}, session)
+        self.change({name: found}, session)
 
     def reset(self, session):
         (self.folder / f"{session}.json").unlink(missing_ok=True)

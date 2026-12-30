@@ -324,6 +324,22 @@ you talk to on the right. Your avatar is where your words come from, spoken or t
      (you)                                                       (Baron Soot)
 ```
 
+### Facing each other
+
+They always look at each other, without a setting for it:
+
+| The one you talk to | You |
+|---|---|
+| stands on the right, mirrored | stand on the left, as drawn |
+| stands on the left, as drawn | stand on the right, mirrored |
+
+- **You are always the other way round than he is.** Mirror him in his menu, or drag him to the other side of the screen, and
+  you turn as well and change to the side across from him. When you turn to another avatar, the same is worked out for that one.
+- **As drawn means looking to the right.** An avatar that looks straight ahead does not seem to face anybody, mirrored or not. So
+  `make-avatar` can draw a character turned a little to the right, with `"facing": "right"`.
+- An avatar that was drawn looking to the left says so with `"facing": "left"` in his `avatar.json`, and the rule is applied to
+  where he looks, not to whether he is mirrored.
+
 ### What yours does
 
 | | |
@@ -357,7 +373,7 @@ says to whom it goes, so that nothing lands in the wrong session.
 
 ### What is new to build
 
-- A second place on the screen, and heads that can look left or right. Mirroring exists already.
+- A second place on the screen, and heads that turn [to each other](#facing-each-other). Mirroring exists already.
 - A box to type in. Avatars never take the keyboard today, and this one may only do so after a click.
 - `avatar.json` needs nothing new: any avatar can be you. Nicer is one of your own: see below.
 

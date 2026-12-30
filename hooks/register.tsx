@@ -617,6 +617,7 @@ const hosted = (found: Record<string, never>): Partial<Layers['all']> => ({
   ...(typeof found.avatar === 'string' && { avatar: found.avatar }),
   ...(isShow(found.show) && { show: found.show }),
   ...(Object.keys(record(found.voices)).length > 0 && { voices: record(found.voices) }),
+  ...(Object.keys(record(found.styles)).length > 0 && { styles: record(found.styles) }),
   ...(typeof found.speed === 'number' && { speed: found.speed }),
   ...(typeof found.hideAfter === 'number' && { hideAfter: found.hideAfter }),
 })
@@ -661,7 +662,7 @@ const refresh = async ($: EngineInterface) => {
   const { listensWith } = record(await readFile($, 'choices/all')) as { listensWith?: string }
   if (!child && listensWith) await update($, listener, () => ({ with: listensWith, status: 'none' }) as Listener)
   if (JSON.stringify(next) !== JSON.stringify(await read($, layers))) await update($, layers, () => next)
-  const { show: _, voices: __, ...now } = { ...next.all, ...next.own }
+  const { show: _, voices: __, styles: ___, ...now } = { ...next.all, ...next.own }
   if (JSON.stringify(now) !== JSON.stringify(await read($, controls))) await update($, controls, () => now)
 }
 
@@ -919,10 +920,10 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { all, own } = await read($, layers)
     const to = await read($, scope)
-    const now = to === 'all' ? all : { ...all, ...own, voices: { ...all.voices, ...own.voices } }
+    const now = to === 'all' ? all : { ...all, ...own, voices: { ...all.voices, ...own.voices }, styles: { ...all.styles, ...own.styles } }
     const { isMuted, hasHaiku, hasReasons, aloud, presence, avatar } = now
     const known = await read($, avatars)
-    const { show, voices } = now
+    const { show, voices, styles = {} } = now
     const summaries = await read($, hasSummaries)
     const listening = await read($, listener)
     const worn = known.find(({ id }) => id === avatar)
@@ -1052,6 +1053,16 @@ export const register: Register = (on, options) => {
             onSelect={picked => pickAvatar($, picked === 'none' ? plain : picked, to)}
           />
           {about('', 'avatar')}
+          {worn?.styles && (
+            <Select
+              key="style"
+              label="Style"
+              options={worn.styles.map(name => ({ value: name, label: name.charAt(0).toUpperCase() + name.slice(1) }))}
+              value={worn.styles.find(name => name === styles[worn.id]) ?? worn.styles[0]!}
+              onSelect={style => askHost($, { cmd: 'choose', scope: to, style, of: worn.id })}
+            />
+          )}
+          {worn?.styles && about('', 'styles')}
           {worn ? (
             <Select
               key="voice"

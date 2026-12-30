@@ -206,12 +206,13 @@ class Crowd:
             head = self.heads[session] = Head(self, session)
             self.order.append(session)
         head.state = state
-        if head.folder != state["folder"] and state["folder"] not in head.refused:
+        wanted = state["folder"], state.get("style")
+        if head.worn != wanted and wanted not in head.refused:
             try:
-                head.wear(state["folder"])
+                head.wear(*wanted)
                 self.arrange()
             except (ValueError, TypeError, tk.TclError) as error:
-                head.refused.add(state["folder"])
+                head.refused.add(wanted)
                 log(self.home, f"avatar {Path(state['folder']).name}: {error}")
 
     def is_talking(self, now):

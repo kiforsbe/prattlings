@@ -28,7 +28,7 @@ from turns import Turns
 from voices import BLEEP
 
 PROTOCOL = 1
-BUILD = 6  # raise it when the host changes: a plugin with a newer one replaces the host that runs
+BUILD = 7  # raise it when the host changes: a plugin with a newer one replaces the host that runs
 IDLE_EXIT, MODEL_RESTS, GRACE = 300, 300, 10  # seconds
 MOST_SESSIONS, MOST_IN_ALL, MOST_WAITING, LONGEST = 8, 64, 200, 20_000
 
@@ -119,7 +119,7 @@ class Host:
         with self.lock:
             self.clients[client.connection] = client
         client.send("welcome", protocol=PROTOCOL, connection=client.connection, avatars=[
-            {"id": look.id, "name": look.name} for look in looks.find_all(self.home).values()
+            {"id": look.id, "name": look.name, "styles": look.styles} for look in looks.find_all(self.home).values()
         ])
         return client, None
 
@@ -289,7 +289,7 @@ class Host:
         # Which model listens takes room on the disk and in memory, so that is one choice for all.
         change = checked(given, *SUGGESTIONS, *(["listensWith", "comesWhenCalled"] if is_for_all else []))
         whose = None if is_for_all else session.id
-        voice = change.pop("voice", None)
+        voice, style = change.pop("voice", None), change.pop("style", None)
         if change:
             self.choices.change(change, whose)
         if "listensWith" in change:
@@ -302,12 +302,13 @@ class Host:
             self.choices.hide(False)
             for one in self.sessions.values():
                 self.tell(one)
-        if voice is not None:
+        if voice is not None or style is not None:
             session.find_look()
             avatar = given["of"] if isinstance(given.get("of"), str) else session.look and session.look.id
-            if avatar:
-                self.choices.change_voice(avatar[:100], voice, whose)
-            elif voice:  # a voice without an avatar
+            for name, value in (("voices", voice), ("styles", style)):
+                if avatar and value is not None:
+                    self.choices.change_for(avatar[:100], name, value, whose)
+            if voice and not avatar:  # a voice without an avatar
                 self.choices.change({"avatar": PLAIN + voice}, whose)
         self.changed(session, given.get("id"), is_for_all)
 

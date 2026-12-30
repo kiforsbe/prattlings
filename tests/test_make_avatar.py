@@ -143,6 +143,12 @@ class Install(unittest.TestCase):
             self.assertEqual({file.name for file in (Path(place) / "avatars" / "me").iterdir()}, {"avatar.json", "sheet.png"})
             self.assertIn("there already", run("--as", "me").stderr)
             self.assertEqual(run("--as", "me", "--replace").returncode, 0)
+            self.assertIn("added", run("--as", "me", "--style", "clay").stdout)
+            self.assertIn("there already", run("--as", "me", "--style", "clay").stderr)
+            self.assertIn("usual style", run("--as", "me", "--style", "usual").stderr)
+            self.assertEqual(run("--as", "me", "--replace").returncode, 0)  # which keeps the other style
+            look = figure.load_avatar(Path(place) / "avatars" / "me", "clay")
+            self.assertEqual((Path(look["image"]).name, look["usual"]), ("style-clay.png", "usual"))
             for bad in ("robot", "../me", "Me"):
                 self.assertNotEqual(run("--as", bad).returncode, 0)
 

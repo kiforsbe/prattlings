@@ -15,6 +15,7 @@ BUSY = {"working": 7200, "background": 7200, "curious": 1800}
 HIDE_AFTER = 15  # minutes without anything happening until he goes, unless the settings say otherwise
 LEAVES = {"sink": 0.9, "fly": 1.7, "stroll": 2.8, "bounce": 2.2}  # how he can go, and come, and how many seconds that takes
 FORMAT = 1
+DRAWN = ("image", "things", "cell", "still", "head", "poses")  # what a style has of its own
 FORGETS, SQUIRMS, SHOW_LASTS = 9, 0.7, 2.6  # seconds: pokes are forgiven, he squirms, a special reaction goes on
 POKES = [[{"say": "Hey!", "mood": "surprised"}, {"say": "Hee hee!", "mood": "happy"}, {"say": "Whoa!", "mood": "surprised", "show": "tumble"}]]
 
@@ -26,14 +27,18 @@ def read_json(path):
         return None
 
 
-def load_avatar(folder):
-    """The checked avatar.json of a folder; raises ValueError saying what is wrong."""
+def load_avatar(folder, style=None):
+    """The checked avatar.json of a folder, in one of his styles; raises ValueError saying what is wrong."""
     folder = Path(folder)
     look = read_json(folder / "avatar.json")
     if not isinstance(look, dict):
         raise ValueError("avatar.json is missing or not JSON")
     if look.get("format") != FORMAT:
         raise ValueError(f"format must be {FORMAT}")
+    styles = look.get("styles") if isinstance(look.get("styles"), dict) else {}
+    look["usual"] = str(look.get("style") or "usual")
+    if style != look["usual"] and isinstance(styles.get(style), dict):  # another picture, and what belongs to it
+        look = {**look, **{name: value for name, value in styles[style].items() if name in DRAWN}, "style": style}
     image = (folder / str(look.get("image", ""))).resolve()
     if folder.resolve() not in image.parents or not image.is_file():
         raise ValueError("image must name a picture in the avatar's folder")

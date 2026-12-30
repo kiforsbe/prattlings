@@ -4,6 +4,7 @@ import random
 from pathlib import Path
 
 import voices
+from choices import is_style
 
 BLEEP_LIMITS = {"letter": (0.01, 0.1), "grunt": (0.03, 0.3), "pitch": (50, 600), "mouth": (0.4, 2.5), "meow": (0, 1), "purr": (0, 1)}
 HERE = Path(__file__).resolve().parent.parent / "avatars"
@@ -28,6 +29,9 @@ class Look:
         # What he comes to when he is called.
         self.names = [self.name, *(name.strip()[:40] for name in nicknames[:6] if isinstance(name, str) and name.strip())]
         self.bleep = bleep_numbers(found.get("bleep"))
+        # How he can be drawn, the usual way first.
+        styles = found.get("styles") if isinstance(found.get("styles"), dict) else {}
+        self.styles = [str(found.get("style") or "usual")[:30], *(name for name in styles if is_style(name) and name)]
         self.manner, self.examples = str(found.get("manner") or ""), found.get("examples") or []
         self.lines = found.get("lines") if isinstance(found.get("lines"), dict) else {}
 

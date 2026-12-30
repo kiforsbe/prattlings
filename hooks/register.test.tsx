@@ -31,6 +31,7 @@ const world = (
       if (!seen.files[kept]) throw new Error('no such file')
       return { value: seen.files[kept] } as never
     }
+    if (path.includes('drawn-twice')) return { value: '{ "format": 1, "name": "Me", "style": "plush", "styles": { "anime": {}, "../x": {} } }' } as never
     if (path.includes('new')) return { value: '{ "format": 1, "name": "Newcomer" }' } as never
     if (path.includes('robot')) return { value: '{ "format": 1, "name": "Robot", "voice": "bleep", "bleep": { "pitch": 172 }, "manner": "MANNER OF robot", "human": "am_puck", "mumble": "Beep-speak", "lines": { "voice": [{ "say": "Testing." }], "permission": [{ "say": "Beep, permission?" }, 7] } }' } as never
     if (path.includes('owl')) return { value: '{ "format": 1, "name": "Owl", "voice": "bf_emma", "manner": "MANNER OF owl", "examples": [{ "claude": "It rains.", "says": "One gathers it rains." }, { "claude": 5 }], "lines": { "start": [{ "say": "Hoo.", "mood": "curious" }], "aside": [{ "say": "Hm." }], "answer": [{ "say": "My findings." }], "hello": [{ "say": "Hello from owl.", "mood": "proud" }] } }' } as never
@@ -97,10 +98,11 @@ const world = (
       if (session !== 's1') throw new Error('for which session?')
       if (message.cmd === 'open') seen.opened = message
       if (message.cmd === 'choose' || message.cmd === 'reset') {
-        const { cmd, scope, voice, of, ...change } = message
+        const { cmd, scope, voice, style, of, ...change } = message
         const name = scope === 'all' ? 'all' : 's1'
         const before = JSON.parse(seen.files[name] ?? '{}')
-        if (of) change.voices = { ...before.voices, [of]: voice }
+        if (of && voice !== undefined) change.voices = { ...before.voices, [of]: voice }
+        if (of && style !== undefined) change.styles = { ...before.styles, [of]: style }
         seen.files[name] = JSON.stringify(cmd === 'reset' ? {} : { ...before, ...change })
         seen.tell({ ev: 'settings', id })
       }
@@ -544,6 +546,22 @@ test('the settings button opens the panel, and closes it', async ($, on) => {
   expect(seen.isOpen).toBe(true)
   await ui.press({ key: 'settings' })
   expect(seen.isOpen).toBe(false)
+  await ui.unmount()
+})
+
+test('an avatar drawn in several styles offers them in the panel, and no other does', async ($, on) => {
+  const seen = world(on, { avatar: 'robot' })
+  seen.added.push('drawn-twice')
+  await run($)
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' } as never)
+  expect(await ui.find({ key: 'style' })).toBeUndefined()
+  await ui.select({ key: 'avatar', value: 'drawn-twice' })
+  const style = async () => (await ui.find({ key: 'style' }))?.props as { value: string; options: { label: string }[] }
+  expect((await style()).options.map(({ label }) => label)).toEqual(['Plush', 'Anime'])
+  expect((await style()).value).toBe('plush')
+  await ui.select({ key: 'style', value: 'anime' })
+  expect(JSON.parse(seen.files.s1!).styles).toEqual({ 'drawn-twice': 'anime' })
+  expect((await style()).value).toBe('anime')
   await ui.unmount()
 })
 

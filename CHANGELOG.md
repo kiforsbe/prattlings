@@ -10,6 +10,7 @@ Notable changes to Spoken replies are recorded here.
 - Calling an avatar by his name: "Hey Baron Soot, run the tests again." The name chooses the session, and nicknames such as "Your Grumpiness" work too. Off unless you switch on **Comes when called**, as the microphone is then always open.
 - Other programs can be spoken to as well, with `listens`, and can show something in the bubble without saying it, with `quietly`.
 - Making an avatar of your own: ask Claude for one, with a photo, a picture or a description. The new skill `make-avatar` shows a preview in the style you choose, or in several, and once you say yes it draws the faces, writes the character and puts it in the menu. It needs the Codex CLI, and asks before a photo leaves your computer.
+- An avatar can be drawn in several styles, such as plush and anime. Choose one under **Style** in his right-click menu or in the settings panel, for one session or for all.
 
 ### Changed
 

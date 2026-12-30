@@ -52,6 +52,7 @@ Write `character.json` in the work folder:
 | `fixed` | What must be the same in every picture. Always the hair, ears, and whatever is worn on the head |
 | `free` | What moves with a feeling: arms, hands, a tail |
 | `style` | The name of a style, or your own description of one. Without it, `ink` |
+| `facing` | `front`, or `right`: turned a little that way, to talk to somebody beside them. Best for an avatar of the person, who stands on the left. It can be mirrored, so there is no `left` |
 | `background` | `magenta`; `green` when there is pink, red-violet or purple in the figure |
 | `photo` | Optional, the name of a picture beside this file. **It is sent to the image model** |
 | `gestures` | Optional, for a feeling that this body shows in its own way. The names are those of the faces below |
@@ -124,6 +125,15 @@ as well. Teasing is fine, hurting is not.
 uv run "${CLAUDE_SKILL_DIR}/scripts/install.py" <folder> --as <id>
 python "${CLAUDE_SKILL_DIR}/../../ai/speak-aloud/speak.py" --client "New avatar" --avatar <id> --mood happy "Hello! How do I look?"
 ```
+
+**The same character in another style:** make its pictures in a folder of their own, with a preview and a yes as before, and add them. The words and the
+voice are shared, so skip step 4:
+
+```
+uv run "${CLAUDE_SKILL_DIR}/scripts/install.py" <other folder> --as <id> --style anime
+```
+
+The person then chooses under **Style** in the avatar's right-click menu, or in the settings panel.
 
 Add `--person` for an avatar of the person themself. It says what is wrong, and what could be better. Fix the first, and the second too if it is
 little work. `--replace` overwrites one that is there: only when the person wants it changed.
