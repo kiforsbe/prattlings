@@ -20,22 +20,29 @@ EDITS = (
 )
 
 # block: generated pixels for one real one. The boxes are parts of a picture, from 0 to 420 both ways.
-# clean: a face without a mouth, to talk on; it is put under the open mouth when the smile was wider.
+# mouth: where the open mouth goes, and from which picture each part of it comes.
 AVATARS = {
     "robot": {
         "block": 4.57,
         "face": [(116, 160, 272, 281)],
         "arm": [(262, 246, 420, 420)],
         "lamp": [(142, 55, 194, 105)],
-        "clean": [(160, 236, 192, 249, "blink"), (160, 249, 262, 276, "open"), (192, 230, 262, 249, "open")],
-        "narrow": [(174, 249, 262, 275, "open"), (192, 236, 262, 249, "open")],
-        "wide smiles": ("happy", "proud"),
+        "mouth": [(174, 249, 262, 275, "open"), (192, 236, 262, 249, "open")],
+        "mouths": {  # the smile that has to go differs, and so does what is close to it
+            "happy": [(160, 236, 192, 249, "blink"), (160, 249, 240, 276, "open"), (192, 231, 240, 249, "open")],
+            "proud": [(160, 236, 192, 249, "blink"), (160, 249, 262, 276, "open"), (192, 228, 254, 249, "open")],
+            **dict.fromkeys(
+                ("sorry", "curious", "sheepish", "determined"),
+                [(174, 249, 241, 275, "open"), (192, 236, 241, 249, "open")],
+            ),
+        },
+        "round mouth": ("surprised", (194, 244, 219, 276)),
     },
     "owl": {
         "block": 4.97,
         "face": [(100, 140, 290, 292)],
-        "arm": [(290, 140, 420, 420), (264, 292, 290, 420)],
-        "narrow": [(196, 226, 236, 291, "open")],
+        "arm": [(290, 140, 420, 420), (276, 226, 290, 292), (264, 292, 290, 420)],
+        "mouth": [(196, 226, 236, 291, "open")],
         "beak shut": ("happy",),
     },
 }
@@ -104,24 +111,40 @@ def make(name, look):
     small = no_specks(snapped(strip, ~background(strip), CELL * len(arrays), CELL))
     cells = {edit: small[:, i * CELL:(i + 1) * CELL] for i, edit in enumerate(("base", *EDITS))}
 
+    def area(x0, y0, x1, y1):
+        xs = [min(CELL, max(0, round((x * size[0] / 420 - left) / look["block"]))) for x in (x0, x1)]
+        ys = [min(CELL, max(0, round(CELL - (bottom - y * size[1] / 420) / look["block"]))) for y in (y0, y1)]
+        return np.s_[ys[0]:ys[1], xs[0]:xs[1]]
+
     def with_parts(cell, boxes, source=None):
         """A copy of the cell with the boxes taken from another picture."""
         result = cell.copy()
-        for x0, y0, x1, y1, *own in boxes:
-            other = cells[own[0]] if own else source
-            xs = [min(CELL, max(0, round((x * size[0] / 420 - left) / look["block"]))) for x in (x0, x1)]
-            ys = [min(CELL, max(0, round(CELL - (bottom - y * size[1] / 420) / look["block"]))) for y in (y0, y1)]
-            area = np.s_[ys[0]:ys[1], xs[0]:xs[1]]
-            result[area] = other[area]
+        for box in boxes:
+            part = area(*box[:4])
+            result[part] = (cells[box[4]] if len(box) > 4 else source)[part]
+        return result
+
+    def smaller(cell, box):
+        """A copy in which the dark mouth in the box is half as high."""
+        result = cell.copy()
+        part = result[area(*box)]
+        dark = part[..., :3].sum(2) < 330
+        rows = np.nonzero(dark.any(1))[0]
+        lines, marks = part[rows[0]:rows[-1] + 1:2].copy(), dark[rows[0]:rows[-1] + 1:2]
+        part[dark] = part[rows[0] - 1, 0]
+        start = (rows[0] + rows[-1] + 1 - len(lines)) // 2
+        part[start:start + len(lines)][marks] = lines[marks]
         return result
 
     def pose(face, arm, lamp=None):
         cell = with_parts(with_parts(cells["base"], look["face"], cells[face]), look["arm"], cells[arm])
         if lamp is not None and "lamp" in look:
             cell = with_parts(cell, look["lamp"], lamp)
-        opened = with_parts(cell, look["clean"] if face in look.get("wide smiles", ()) else look["narrow"])
+        opened = with_parts(cell, look.get("mouths", {}).get(face, look["mouth"]))
+        if face == look.get("round mouth", ("",))[0]:  # he says "oh": it is smaller when closed
+            opened, cell = cell, smaller(cell, look["round mouth"][1])
         if face in look.get("beak shut", ()):
-            cell = with_parts(cell, [box[:4] for box in look["narrow"]], cells["base"])
+            cell = with_parts(cell, [box[:4] for box in look["mouth"]], cells["base"])
         return np.hstack([cell, opened])
 
     dim = cells["base"].copy()  # thinking: the lamp on his head goes dim and bright

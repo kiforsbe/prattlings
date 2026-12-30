@@ -247,7 +247,7 @@ const summon = async ($: EngineInterface) => {
   }
 }
 
-const say = async ($: EngineInterface, text: string, spokenRound = round, mood?: string) => {
+const say = async ($: EngineInterface, text: string, spokenRound = round, mood?: string, kind?: 'thought') => {
   const { isMuted } = await read($, controls)
   if (isMuted || !text.trim() || spokenRound !== round) return
   const avatar = await wornAvatar($)
@@ -256,7 +256,7 @@ const say = async ($: EngineInterface, text: string, spokenRound = round, mood?:
     text,
     voice: avatar?.voice ?? plainVoice,
     speed,
-    ...(avatar && { mood, avatar: avatar.folder, bleep: avatar.bleep }),
+    ...(avatar && { mood, kind, avatar: avatar.folder, bleep: avatar.bleep }),
   })
 }
 
@@ -369,7 +369,7 @@ const ponder = async ($: EngineInterface) => {
     if (isInternal) return
     const { mood, words } = feeling(text)
     said.push(words)
-    await say($, clean(words), mine, mood)
+    await say($, clean(words), mine, mood, 'thought')
   } catch (error) {
     note($, `no thought: ${error}`)
   } finally {
@@ -485,7 +485,7 @@ export const register: Register = (on, options) => {
         // Spoken as written, so there is nobody to judge it: in the background it is not critical.
         if ((await occasion($)) !== 'speak') return
       }
-      if (aloud === 'every') return say($, clean(text), mine)
+      if (aloud === 'every') return say($, clean(text), mine, undefined, isFirst ? undefined : 'thought')
       if (isFirst) {
         // The first words to the person go straight to the voice, whatever the choice.
         said.push(withoutSummary(text))

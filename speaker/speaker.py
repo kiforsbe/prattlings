@@ -2,7 +2,7 @@
 
 In:  {"cmd": "say", "text": "...", "voice": "af_heart", "speed": 1.0}   {"cmd": "stop"}
      {"cmd": "warm", "voice": "af_heart"}   {"cmd": "log", "text": "..."}
-     "say" may also hold "mood" and "avatar" (its folder), for the talking head, and "bleep", numbers for its own bleep voice.
+     "say" may also hold "mood", "avatar" (its folder) and "kind" ("thought"), for the talking head, and "bleep", numbers for its own bleep voice.
 Out: {"ev": "ready" | "speaking" | "idle" | "clicked"}   {"ev": "error", "message": "..."}
 
 Exits when stdin closes, or after IDLE_EXIT seconds with nothing to say.
@@ -116,7 +116,7 @@ class Speaker:
         """Loads the model ahead of time, when this voice needs it."""
         with self.lock:
             self.pending += 1
-        self.texts.put((self.generation, None, voice, 1.0, ((None, None), {})))
+        self.texts.put((self.generation, None, voice, 1.0, ((None, None, None), {})))
 
     def say(self, message):
         given = message.get("bleep") if isinstance(message.get("bleep"), dict) else {}
@@ -124,7 +124,7 @@ class Speaker:
             name: min(high, max(low, float(given[name])))
             for name, (low, high) in BLEEP_LIMITS.items() if isinstance(given.get(name), (int, float))
         }
-        manner = (message.get("mood"), message.get("avatar")), own
+        manner = (message.get("mood"), message.get("avatar"), message.get("kind")), own
         for text in sentences(str(message.get("text", ""))):
             with self.lock:
                 self.pending += 1

@@ -9,7 +9,7 @@ const world = (
   on: On,
   { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, avatar = 'none', ownAvatars = {} as Record<string, string>, isOpen = true as boolean | undefined, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
 ) => {
-  const seen = { warmed: [] as string[], doing: [] as string[], started: 0, settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string }[] }
+  const seen = { warmed: [] as string[], doing: [] as string[], started: 0, settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
   const clock = mock.clock(on)
   mock.store(on, { controls: { isMuted, aloud, presence, hasHaiku, hasReasons, avatar }, avatars: ownAvatars })
   on('session.id', () => ({ value: 's1' }))
@@ -464,4 +464,10 @@ test('a session keeps its own avatar, whatever new sessions start with', async (
   await ui.press({ key: 'default' })
   expect(await ui.find({ key: 'default' })).toBeUndefined()
   await ui.unmount()
+})
+
+test('notes come as thoughts, the first line and answers as speech', async ($, on) => {
+  const seen = world(on, { avatar: 'robot', tools: 1, aloud: 'every', answer: 'Looking into it.' })
+  await twoNotes($, seen)
+  expect(seen.sent.filter(m => m.cmd === 'say').map(m => m.kind)).toEqual([undefined, 'thought'])
 })

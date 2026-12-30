@@ -87,9 +87,10 @@ class Avatars(unittest.TestCase):
         self.assertEqual(avatar.pose_for(5000, poses, None, working)[0], "asleep")
 
     def test_the_bubble_shows_what_has_been_said(self):
-        self.assertEqual(avatar.bubble_lines("Hello there", 5), (["Hello"], 1))
-        said, count = avatar.bubble_lines("word " * 60, 299)
+        self.assertEqual(avatar.bubble_lines("Hello there", 5), (["Hello"], 1, 11))
+        said, count, columns = avatar.bubble_lines("word " * 60, 299)
         self.assertEqual((len(said), count), (4, 4))
+        self.assertLessEqual(columns, avatar.COLUMNS)
 
 
 if __name__ == "__main__":

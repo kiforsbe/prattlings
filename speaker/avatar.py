@@ -21,11 +21,12 @@ import time
 import tkinter as tk
 from ctypes import wintypes
 from pathlib import Path
+from tkinter import font as tkfont
 
 from stage import Stage
 
 CLEAR = "#ff00ff"  # this colour is see-through, and clicks go through it
-PAPER, INK, EDGE = "#f8ecd0", "#2a1712", "#2a1712"
+PAPER, CLOUD, INK, EDGE = "#f8ecd0", "#e6f0f6", "#2a1712", "#2a1712"
 COLUMNS, LINES, LINGER = 34, 4, 2.5
 SLEEPY_AFTER, WORK_ENDS = 600, 1800
 FORMAT = 1
@@ -93,14 +94,19 @@ def pose_for(now, poses, speech, state):
 
 
 def bubble_lines(text, letters_said):
-    """The last lines of the text as far as it has been said."""
+    """(the last lines as far as they have been said, how many rows and columns the bubble needs)"""
     lines, said, count = textwrap.wrap(text, COLUMNS) or [""], [], 0
+    for width in range(COLUMNS - 12, COLUMNS):  # even lines, rather than one word alone on the last
+        closer = textwrap.wrap(text, width)
+        if 1 < len(lines) == len(closer):
+            lines = closer
+            break
     for line in lines:
         if count >= letters_said:
             break
         said.append(line[:letters_said - count])
         count += len(line) + 1
-    return said[-LINES:], min(LINES, len(lines))
+    return said[-LINES:], min(LINES, len(lines)), max(map(len, lines))
 
 
 def full_screen_program():
@@ -202,8 +208,9 @@ class Avatar:
         self.place = min(max(x, left), left + across - wide), min(max(y, top), top + down - high)
         self.font = ("Consolas", -14 * self.size, "bold")
         self.line = 18 * self.size
-        self.bubble_wide = COLUMNS * 8 * self.size + 24 * self.size
-        self.bubble_high = LINES * self.line + 34 * self.size
+        self.letter = tkfont.Font(font=self.font).measure("m")
+        self.bubble_wide = COLUMNS * self.letter + 24 * self.size
+        self.bubble_high = LINES * self.line + 50 * self.size
         self.above = self.place[1] - self.bubble_high >= top
         self.on_left = self.place[0] + self.bubble_wide > left + across  # then it grows to the left
         self.margin = 12 * self.size  # room for hops
@@ -293,7 +300,9 @@ class Avatar:
             self.seen, self.content = news
             if self.content:
                 end = self.content["at"] + (self.content["letters"] or [0])[-1]
-                mood, self.speaker = self.content.get("mood"), self.content.get("avatar")
+                is_thought = self.content.get("kind") == "thought"
+                mood = self.content.get("mood") or ("working" if is_thought else None)
+                self.speaker = self.content.get("avatar")
                 same = self.speech and self.speech[0] == mood and now < self.speech[2] + LINGER
                 self.speech = mood, self.speech[1] if same else self.content["at"], end
             elif self.speech and now < self.speech[2]:
@@ -348,32 +357,36 @@ class Avatar:
         self.canvas.create_image(x, y + high - still, image=self.cell(row, int(talking), "lower"), anchor="nw")
         self.canvas.create_image(x, y + breath * 2 * self.size, image=self.cell(row, int(talking), "upper"), anchor="nw")
         if text:
-            self.bubble(*text)
+            self.bubble(*text, self.content.get("kind") == "thought")
 
-    def bubble(self, said, count):
-        s = self.size
+    def bubble(self, said, rows, columns, is_thought):
+        """A bubble that fits its text, with a tail for words and small puffs for thoughts."""
+        s, box, oval = self.size, self.canvas.create_rectangle, self.canvas.create_oval
         head_x, head_y = self.look.get("head", [self.look["cell"][0] // 2, 0])
-        wide, high = self.bubble_wide, count * self.line + 18 * s
-        left = self.margin
-        if self.above:
-            top = self.y + int(head_y) * s - 10 * s - high
-            top = max(2 * s, min(top, self.y - high + int(head_y) * s))
-            tip = top + high
-        else:
-            top = self.y + self.look["cell"][1] * s + 10 * s
-            tip = top
-        box = self.canvas.create_rectangle
-        for inset, colour in ((0, EDGE), (2 * s, PAPER)):  # corners cut by a few pixels
+        head_x, head_y = self.x + int(head_x) * s, self.y + int(head_y) * s
+        wide = max(columns * self.letter + 24 * s, 60 * s)
+        high = rows * self.line + 18 * s
+        left = min(max(head_x - wide // 3, self.margin), self.margin + self.bubble_wide - wide)
+        gap = (30 if is_thought else 10) * s
+        top = max(2 * s, head_y - gap - high) if self.above else self.y + self.look["cell"][1] * s + gap
+        paper = CLOUD if is_thought else PAPER
+        # Corners cut in steps of two pixels; a thought is rounder.
+        cuts = (12, 8, 6, 4, 2, 2, 0) if is_thought else (4, 2, 0)
+        for inset, colour in ((0, EDGE), (2 * s, paper)):
             a, b, c, d = left + inset, top + inset, left + wide - inset, top + high - inset
-            box(a + 4 * s, b, c - 4 * s, d, fill=colour, width=0)
-            box(a, b + 4 * s, c, d - 4 * s, fill=colour, width=0)
-            box(a + 2 * s, b + 2 * s, c - 2 * s, d - 2 * s, fill=colour, width=0)
-        x = min(max(self.x + int(head_x) * s, left + 20 * s), left + wide - 20 * s)
-        way = 1 if self.above else -1
-        for step in range(4):
-            half, y = (8 - 2 * step) * s, tip + way * (2 * step - 2) * s
-            box(x - half - 2 * s, y, x + half + 2 * s, y + way * 2 * s, fill=EDGE, width=0)
-            box(x - half, y, x + half, y + way * 2 * s, fill=PAPER, width=0)
+            for step, cut in enumerate(cuts):
+                box(a + cut * s, b + 2 * step * s, c - cut * s, d - 2 * step * s, fill=colour, width=0)
+        tip, way = (top + high, 1) if self.above else (top, -1)
+        x = min(max(head_x, left + 20 * s), left + wide - 20 * s)
+        if is_thought:
+            for across, down, size in ((8, 7, 6), (3, 20, 3)):
+                for r, colour in (((size + 2) * s, EDGE), (size * s, paper)):
+                    oval(x + across * s - r, tip + way * down * s - r, x + across * s + r, tip + way * down * s + r, fill=colour, width=0)
+        else:
+            for step in range(4):
+                half, y = (8 - 2 * step) * s, tip + way * (2 * step - 2) * s
+                box(x - half - 2 * s, y, x + half + 2 * s, y + way * 2 * s, fill=EDGE, width=0)
+                box(x - half, y, x + half, y + way * 2 * s, fill=paper, width=0)
         for i, line in enumerate(said):
             self.canvas.create_text(left + 12 * s, top + 9 * s + i * self.line, text=line, anchor="nw", fill=INK, font=self.font)
 
