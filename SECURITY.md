@@ -10,7 +10,16 @@ promised response time.
 
 ## Boundaries
 
-- The speech program reads its own input pipe only. It opens no network port.
+- The host is a web service for programs on this computer, on `127.0.0.1` port 47800 or the next free
+  one. Other computers cannot reach it.
+- Web pages cannot use it, although the browser runs on this computer: requests that carry an `Origin`
+  or come from another site by `Sec-Fetch-Site`, or that use another address than `127.0.0.1` or
+  `localhost`, are refused. Nothing is done by a `GET`, and a `POST` has to be `application/json`.
+- Any program on this computer can connect and speak, with an avatar and under a name of its own
+  choosing. It cannot control the sessions of others, hear what they say or change global settings.
+  Texts are only spoken and shown, and there are limits on their length and number.
+- On a shared computer, another user who is logged in can reach the host too, and a program that takes
+  the port first could pose as the host and receive what Claude's sessions want spoken.
 - Text leaves the computer only for the Claude model chosen in the settings, Haiku unless changed,
   through Claude Code's own sign-in, and only with Replies or Thoughts on Smart.
 - Claude's text is given to the model as material to summarize, with an instruction never to follow it.

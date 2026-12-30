@@ -1,0 +1,51 @@
+"""What the host needs to know of an avatar: his voice, his character and his own lines. avatar.py checks the rest."""
+import json
+import random
+from pathlib import Path
+
+import voices
+
+BLEEP_LIMITS = {"letter": (0.01, 0.1), "grunt": (0.03, 0.3), "pitch": (50, 600), "mouth": (0.4, 2.5), "meow": (0, 1), "purr": (0, 1)}
+HERE = Path(__file__).resolve().parent.parent / "avatars"
+
+
+def bleep_numbers(given):
+    return {
+        name: min(high, max(low, float(given[name])))
+        for name, (low, high) in BLEEP_LIMITS.items() if isinstance(given, dict) and isinstance(given.get(name), (int, float))
+    }
+
+
+class Look:
+    def __init__(self, folder):
+        found = json.loads((folder / "avatar.json").read_text(encoding="utf-8"))
+        if found.get("format") != 1 or not isinstance(found.get("name"), str):
+            raise ValueError("not an avatar")
+        self.id, self.folder, self.name = folder.name, folder.as_posix(), found["name"].strip()[:20]
+        voice = found.get("voice")
+        self.voice = voice if isinstance(voice, str) and voices.VOICE.fullmatch(voice) else voices.BLEEP
+        self.bleep = bleep_numbers(found.get("bleep"))
+        self.manner, self.examples = str(found.get("manner") or ""), found.get("examples") or []
+        self.lines = found.get("lines") if isinstance(found.get("lines"), dict) else {}
+
+    @property
+    def character(self):
+        """For clients that word things with a model of their own."""
+        return {"name": self.name, "manner": self.manner, "examples": self.examples}
+
+    def line(self, occasion, lately=()):
+        lines = self.lines.get(occasion)
+        lines = [line for line in lines if isinstance(line, dict) and isinstance(line.get("say"), str)] if isinstance(lines, list) else []
+        return random.choice([line for line in lines if line["say"] not in lately] or lines or [None])
+
+
+def find_all(home):
+    """Those that come with the plugin, and the person's own, by the name of their folder."""
+    found = {}
+    for place in (HERE, Path(home) / "avatars"):
+        for folder in sorted(place.iterdir()) if place.is_dir() else ():
+            try:
+                found[folder.name] = Look(folder)
+            except (OSError, ValueError, AttributeError):
+                pass
+    return found

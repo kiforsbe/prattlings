@@ -1,7 +1,8 @@
 # Proposal: a shared host that any program can use
 
-> **Draft, nothing here is built.** It describes how [the architecture](../../ARCHITECTURE.md) would
-> look if programs other than Claude could show an avatar and speak. Parts marked **new**, **changed**
+> **Step 1 is built**, the rest is a draft: see [the way there](#the-way-there). It describes how
+> [the architecture](../../ARCHITECTURE.md) will look when programs other than Claude can show an avatar
+> and speak. Parts marked **new**, **changed**
 > or **gone** are compared with version 0.4.0.
 
 - [Why](#why)
@@ -141,8 +142,9 @@ flowchart LR
 | `host/listen.py` | **new**: the microphone, and speech to text with Moonshine or Parakeet |
 | `host/avatars.py` | **changed**: finds avatars and picks their lines, now in the plugin and in `avatar.py` |
 | `host/web.py` | **new**: the web service, and who may use it |
-| `host/connect.py`, `host/speak.py` | **new**: the relay and the command line |
-| `bleep.py`, `voices.py`, `thing.py`, `window.py`, `avatars/` | as they are |
+| `claude/connect.py`, `host/speak.py` | **new**: the relay and the command line |
+| `bleep.py`, `voices.py`, `thing.py`, `avatars/` | as they are, but in `host/` |
+| `window.py` | as it is, but in `claude/` |
 | `stage.py`, `speaking.lock`, `avatar-now-*.json` | **gone**: the host tells `avatar.py` directly |
 
 ## The web service
@@ -213,7 +215,6 @@ it needs.
 | `heard` | `session`, `text` | What the person said to this avatar. Only for sessions opened with `listens` |
 | `settings` | `session`, what changed, `character` | Something was changed in his menu or for all sessions. With another avatar comes another character |
 | `blocked` | `site` | A website was refused. The settings panel only |
-| `error` | `session`, `code`, `message` | The last message was refused, and why |
 
 A client with a single session may leave `session` out everywhere after `open`. A whole conversation
 can be this short, the first in `connect` and the rest in `messages`:
@@ -225,7 +226,8 @@ can be this short, the first in `connect` and the rest in `messages`:
 {"cmd": "close"}
 ```
 
-Unknown fields are ignored and unknown messages answered with `error`, so that both sides can grow. A
+What is refused is in the answer to `messages`: `{"errors": [{"code", "message", "session"}]}`, empty when
+all went well. Unknown fields are ignored and unknown messages refused, so that both sides can grow. A
 new `protocol` number is only for changes that break this.
 
 ### How it maps to today
@@ -548,8 +550,8 @@ client. The browser may still ask for permission of its own, or refuse.
 - **Settings for all are for the settings panel.** So are `allow` and `mute`. The relay proves that it
   speaks for the panel with `panel` from `host.json`, a random value made at each start. You never see
   it.
-- **There are limits**: 8 open sessions to a client and 16 in all, 20 waiting sentences to a session,
-  30 `say` a minute to a client that only uses `/v1/say`, 2000 letters to a text and 64 KB to a request.
+- **There are limits**: 8 open sessions to a connection and 64 in all, 200 waiting sentences to a session,
+  30 `say` a minute to a client that only uses `/v1/say`, 20 000 letters to a text and 64 KB to a request.
 - **Text is only spoken and shown.** The host has no model, opens no file a client names and runs
   nothing it is sent.
 - **Nothing secret is logged**: neither `connection` nor `panel` is written to `speech.log`.
@@ -583,8 +585,8 @@ client. The browser may still ask for permission of its own, or refuse.
 | The host ends | Relays start it again and open their sessions once more; sentences that were waiting are lost |
 | `avatar.py` ends | The host starts it again; the voice goes on |
 | A client crashes | Its sessions wait ten seconds, then their sentences are dropped and their avatars leave |
-| A client opens a key that is still connected | `error`. After a reload the old connection breaks at once, so the relay tries again for a few seconds and gets it |
-| A client is newer than the host | `error` with the versions known; the relay asks the host to retire, which it does after the sentence |
+| A client opens a key that is still connected | It is refused. After a reload the old connection breaks at once, so the relay tries again for a few seconds and gets it |
+| The plugin is newer than the host | The relay proves itself with `panel`, and the host retires after the sentence |
 | The port is taken | The host uses the next free one and writes it to `host.json` |
 | There is no microphone, or Windows does not allow it | The avatar says so, and which Windows setting it is |
 | Nothing was understood | He says so in his own way, and nothing is filled in |
@@ -596,10 +598,14 @@ client. The browser may still ask for permission of its own, or refuse.
 
 | Step | What | What you notice |
 |---|---|---|
-| 1 | `host.py` with clients and sessions, the web service with all its checks, `turns.py` and the relay; the plugin speaks through them. `avatar.py` keeps reading `Stage` and the state files, which the host now writes | Less memory, orderly turns |
+| 1, **built** | `host.py` with clients and sessions, the web service with all its checks, `turns.py` and the relay; the plugin speaks through them. `avatar.py` keeps reading `Stage` and the state files, which the host now writes | Less memory, orderly turns |
 | 2 | The host talks to `avatar.py` directly; `stage.py` and the state files go | Nothing |
 | 3 | `/v1/say`, `speak`, a guide to the protocol, a small example in Python and one in Node, muting, and allowing websites. Until then every website is refused | Other programs have avatars |
 | 4 | Listening: measure both models, then `listen.py`, the click, `heard`, and the two settings | You can talk to Claude through his avatar |
+
+Two things of step 1 moved to step 2, where they belong with the settings: `choose` for all sessions, and
+the plugin's own settings. Until then the plugin keeps those and suggests what counts in `open`.
+`speaker.py` also stays until step 2, for what avatars say when they are poked.
 
 Each step can be released and undone by itself. The tests for today's behavior stay, and a set of
 recorded conversations tests the protocol from both sides.

@@ -1,0 +1,342 @@
+"""The host as its clients see it, through real requests, but with a loudspeaker that makes no sound."""
+import http.client
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import types
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "host"))
+os.environ["SPOKEN_REPLIES_STAGE"] = "SpokenRepliesHostTest"
+
+
+class Silent:
+    """A loudspeaker that takes no time and keeps count."""
+    latency = 0.0
+
+    def __init__(self, **_):
+        pass
+
+    def write(self, samples):
+        time.sleep(0.001)
+
+    start = stop = abort = close = lambda self: None
+
+
+sys.modules["sounddevice"] = types.SimpleNamespace(OutputStream=Silent)
+import host as hosting  # noqa: E402
+import sessions  # noqa: E402
+import voices  # noqa: E402
+import web  # noqa: E402
+from turns import TURN_SECONDS, Turns  # noqa: E402
+
+
+class Queue(unittest.TestCase):
+    def test_sessions_go_in_the_order_they_asked_and_finish_first(self):
+        turns = Turns()
+        for session, text in (("a", 1), ("b", 2), ("a", 3)):
+            turns.add(session, text)
+        self.assertEqual([turns.next(0), turns.next(0)], [("a", 1), ("a", 3)])
+        self.assertIsNone(turns.next(0))  # a is still being heard
+        turns.done(10), turns.done(10)
+        self.assertIsNone(turns.next(10 + TURN_SECONDS / 2))  # more of a may be on its way
+        turns.add("a", 4)
+        self.assertEqual(turns.next(10.5), ("a", 4))
+        turns.done(11)
+        self.assertEqual(turns.next(11.1 + TURN_SECONDS), ("b", 2))
+
+    def test_who_is_stopped_gives_up_his_turn(self):
+        turns = Turns()
+        for session, text in (("a", 1), ("a", 2), ("b", 3)):
+            turns.add(session, text)
+        turns.next(0)
+        self.assertEqual(turns.drop("a"), [2])
+        self.assertEqual(turns.next(0), ("b", 3))
+
+
+class Program:
+    """A client, the way another program would write one."""
+
+    def __init__(self, port, name="tester", **more):
+        self.port, self.events = port, []
+        self.link = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
+        self.link.connect()
+        self.socket = self.link.sock
+        self.link.request("POST", "/v1/connect", json.dumps({"cmd": "hello", "protocol": 1, "client": name, **more}), {"Content-Type": "application/json"})
+        self.stream = self.link.getresponse()
+        self.status = self.stream.status
+        self.welcome = json.loads(self.stream.readline())
+        self.connection = self.welcome.get("connection")
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        try:
+            for line in self.stream:
+                if line.strip():
+                    self.events.append(json.loads(line))
+        except (OSError, ValueError):
+            pass
+
+    def __call__(self, cmd, **more):
+        return post(self.port, "/v1/messages", {"cmd": cmd, **more}, Authorization=f"Bearer {self.connection}")[1]["errors"]
+
+    def wait(self, ev, **more):
+        end = time.monotonic() + 8
+        while time.monotonic() < end:
+            for event in list(self.events):
+                if event["ev"] == ev and all(event.get(k) == v for k, v in more.items()):
+                    return event
+            time.sleep(0.01)
+        raise AssertionError(f"no {ev} {more} in {self.events}")
+
+    def leave(self):
+        import socket
+        self.socket.shutdown(socket.SHUT_RDWR)
+        self.stream.close()
+
+
+def post(port, path, content, method="POST", **headers):
+    link = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    link.request(method, path, json.dumps(content), {"Content-Type": "application/json", **{k.replace("_", "-"): v for k, v in headers.items()}})
+    answer = link.getresponse()
+    return answer.status, json.loads(answer.read() or b"{}")
+
+
+class Served(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.host = hosting.Host(self.home)
+        self.started = []
+        self.host.summon = lambda: self.started.append(1)
+        self.service = web.open_service(self.host, 48200)
+        self.addCleanup(self.service.shutdown)
+        self.port = self.service.server_port
+        for work in (self.host.make, self.host.play, self.service.serve_forever):
+            threading.Thread(target=work, daemon=True).start()
+
+    def state(self, client, key):
+        return json.loads((self.home / f"avatar-now-{sessions.file_name(client, key)}.json").read_text())
+
+
+class Talking(Served):
+    def test_a_program_opens_speaks_and_closes(self):
+        me = Program(self.port, "backup tool")
+        self.assertEqual({a["id"] for a in me.welcome["avatars"]}, {"robot", "owl", "cat", "tabby"})
+        self.assertEqual(me("open", session="nightly", avatar="robot", label="Nightly backup"), [])
+        self.assertEqual(me.wait("opened")["character"]["name"], "Sprocket")
+        self.assertEqual((self.state("backup tool", "nightly")["doing"], len(self.started)), ("hello", 1))
+        me("state", doing="waiting")
+        self.assertEqual(self.state("backup tool", "nightly")["doing"], "curious")
+        me("say", id=1, text="The backup is done. Everything went well, as far as I can see.", mood="proud")
+        self.assertEqual(me.wait("done", id=1)["how"], "spoken")
+        self.assertEqual([e["ev"] for e in me.events], ["opened", "speaking", "done"])
+        me("close")
+        self.assertEqual(list(self.home.glob("avatar-now-*")), [])
+        self.assertEqual(me("say", text="Hello?")[0]["code"], "closed")
+
+    def test_stop_drops_what_waits_and_others_go_on(self):
+        a, b = Program(self.port, "a"), Program(self.port, "b")
+        for one in (a, b):
+            one("open", avatar="none", voice="bleep")
+        a("say", id=1, text="This is a long sentence that goes on for a while. " * 30)
+        b("say", id=2, text="My turn.")
+        a.wait("speaking")
+        self.assertFalse([e for e in b.events if e["ev"] == "speaking"])
+        a("stop")
+        self.assertEqual(a.wait("done")["how"], "stopped")
+        self.assertEqual(b.wait("done")["how"], "spoken")
+
+    def test_a_click_stops_only_the_one_who_speaks(self):
+        me = Program(self.port)
+        me("open", session="x", avatar="cat"), me("open", session="y", avatar="owl", voice="bleep")
+        me("say", session="x", id=1, text="Meow, meow and more of it, my dear friend. " * 30)
+        me("say", session="y", id=2, text="Hoo.")
+        me.wait("speaking", session="x")
+        self.host.stage.click()
+        me.wait("clicked", session="x")
+        self.assertEqual(me.wait("done", session="x")["how"], "stopped")
+        self.assertEqual(me.wait("done", session="y")["how"], "spoken")
+
+    def test_words_in_a_bubble_are_read(self):
+        me = Program(self.port)
+        me("open", avatar="robot", show="bubbles")
+        self.assertEqual(self.state("tester", "main")["show"], "bubbles")
+        me("say", id=1, text="Psst.")
+        self.assertEqual(me.wait("done")["how"], "read")
+
+    def test_an_avatar_has_lines_of_his_own(self):
+        me = Program(self.port)
+        me("open", avatar="Quill", voice="bleep")
+        me("remark", occasion="hello", id=5)
+        me.wait("done", id=5)
+        self.assertEqual(me("remark", occasion="nonsense"), [])
+
+
+class Settings(Served):
+    def test_the_persons_choice_goes_before_the_suggestion_and_that_before_the_global_one(self):
+        (self.home / "avatar-usual.json").write_text('"tabby"')
+        me = Program(self.port)
+        me("open", session="plain")
+        self.assertEqual(me.wait("opened", session="plain")["avatar"], "tabby")
+        me("open", session="s", avatar="robot", speed=1.2)
+        self.assertEqual(me.wait("opened", session="s")["settings"]["speed"], 1.2)
+        me("choose", session="s", avatar="owl", voice="bm_lewis", hideAfter=5)
+        changed = me.wait("settings")
+        self.assertEqual((changed["avatar"], changed["settings"]["voice"], changed["settings"]["hideAfter"]), ("owl", "bm_lewis", 5))
+        me("close", session="s"), me.events.clear()
+        me("open", session="s", avatar="robot")  # another day
+        self.assertEqual(me.wait("opened")["avatar"], "owl")
+        me("reset", session="s")
+        self.assertEqual(me.wait("settings")["avatar"], "robot")
+
+    def test_nonsense_is_not_kept_and_global_settings_are_not_theirs(self):
+        me = Program(self.port)
+        me("open", avatar="robot", voice="../../x", speed="fast", show=[], hideAfter=True)
+        self.assertEqual(me.wait("opened")["settings"], {"voice": "bleep", "speed": 1.0, "show": "both", "hideAfter": 15})
+        self.assertEqual(me("choose", scope="all", avatar="owl")[0]["code"], "scope")
+
+    def test_what_avatars_kept_before_there_was_a_host_still_counts(self):
+        voices.choose(self.home, "owl", "am_adam", "abc-123")
+        me = Program(self.port, "Claude Code")
+        me("open", session="abc-123", avatar="owl")
+        self.assertEqual(me.wait("opened")["settings"]["voice"], "am_adam")
+        self.assertTrue((self.home / "avatar-now-abc-123.json").exists())
+
+    def test_file_names_are_safe_and_differ(self):
+        names = [sessions.file_name(*who) for who in (("a", "../../x"), ("a", "x"), ("a x", ""), ("Claude Code", "../x"), ("b", "å ä"), ("b", "ä å"))]
+        self.assertEqual(len(set(names)), len(names))
+        for name in names:
+            self.assertRegex(name, r"^[a-z0-9-]+$")
+
+
+class Guard(Served):
+    def test_web_pages_do_not_get_in(self):
+        hello, port = {"protocol": 1, "client": "page"}, self.port
+        for headers in (
+            {"Origin": "https://example.com"}, {"Origin": "null"}, {"Sec_Fetch_Site": "cross-site"}, {"Sec_Fetch_Site": "same-origin"},
+            {"Host": f"evil.example:{port}"}, {"Host": "127.0.0.1"}, {"Host": f"127.0.0.1.evil.example:{port}"},
+        ):
+            for method in ("POST", "GET", "OPTIONS"):
+                self.assertEqual(post(port, "/v1/connect", hello, method, **headers)[0], 403, (method, headers))
+        self.assertEqual(post(port, "/v1/connect", hello, Content_Type="text/plain")[0], 415)
+        self.assertEqual(self.host.clients, {})
+
+    def test_requests_that_are_too_large_or_not_json(self):
+        self.assertEqual(post(self.port, "/v1/messages", "x" * 70_000)[0], 413)
+        link = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        link.request("POST", "/v1/connect", b"{", {"Content-Type": "application/json"})
+        self.assertEqual(link.getresponse().status, 400)
+
+    def test_only_the_connection_that_opened_a_session_controls_it(self):
+        a, b = Program(self.port, "same"), Program(self.port, "same")
+        a("open", session="mine", avatar="robot")
+        self.assertEqual(post(self.port, "/v1/messages", {"cmd": "stop"}, Authorization="Bearer guess")[0], 401)
+        self.assertEqual(b("say", session="mine", text="Boo")[0]["code"], "closed")
+        self.assertEqual(b("open", session="mine")[0]["code"], "taken")
+        a("say", session="mine", id=1, text="Secret.")
+        a.wait("done")
+        self.assertEqual(b.events, [])
+
+    def test_limits(self):
+        me = Program(self.port)
+        errors = [me("open", session=str(n), avatar="none") for n in range(9)]
+        self.assertEqual([e[0]["code"] for e in errors if e], ["full"])
+        self.assertEqual(me("say", session="0", text="Word and word and word and word and word. " * 400)[0]["code"], "busy")
+        for wrong in ({"cmd": []}, 5, {"cmd": "say", "session": {}}, {"cmd": "state", "session": "1", "doing": []}):
+            self.assertEqual(len(post(self.port, "/v1/messages", [wrong], Authorization=f"Bearer {me.connection}")[1]["errors"]), 1, wrong)
+
+    def test_nobody_else_can_listen_on_the_port(self):
+        other = web.open_service(self.host, self.port)
+        self.addCleanup(other.server_close)
+        self.assertNotEqual(other.server_port, self.port)
+
+
+class Leaving(Served):
+    def test_a_session_waits_for_its_client_and_then_leaves(self):
+        me = Program(self.port, "same")
+        me("open", session="s", avatar="robot")
+        me.wait("opened")
+        me.leave()
+        again = Program(self.port, "same")
+        for _ in range(100):
+            errors = again("open", session="s", avatar="robot")
+            if not errors:
+                break
+            time.sleep(0.02)
+        self.assertEqual(errors, [])
+        self.host.live()
+        self.assertEqual(len(self.host.sessions), 1)
+        again.leave()
+        while self.host.clients:
+            time.sleep(0.02)
+        self.host.live()
+        self.assertEqual(len(self.host.sessions), 1)
+        for session in self.host.sessions.values():
+            session.missing_since -= hosting.GRACE + 1
+        self.host.live()
+        self.assertEqual((self.host.sessions, list(self.home.glob("avatar-now-*"))), ({}, []))
+
+    def test_only_a_newer_plugin_with_the_secret_replaces_the_host(self):
+        self.assertEqual(Program(self.port, build=99).status, 200)
+        self.assertTrue(self.host.live())
+        self.assertEqual(post(self.port, "/v1/connect", {"client": "x", "protocol": 1, "build": 99, "panel": self.host.panel})[1]["code"], "retiring")
+        self.assertFalse(self.host.live())
+
+
+class Relayed(unittest.TestCase):
+    """The programs as they really run: the relay starts the host, and brings everything back when that ends."""
+
+    def test_the_relay_survives_the_end_of_the_host(self):
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home, True)
+        (home / "avatar-hidden.json").write_text("true")
+        relay = subprocess.Popen([sys.executable, str(ROOT / "claude" / "connect.py"), str(home)], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        lines = []
+        threading.Thread(target=lambda: lines.extend(json.loads(line) for line in iter(relay.stdout.readline, b"")), daemon=True).start()
+
+        def send(**message):
+            relay.stdin.write(json.dumps(message).encode() + b"\n")
+            relay.stdin.flush()
+
+        def opened(times):
+            end = time.monotonic() + 25
+            while time.monotonic() < end:
+                if len([line for line in lines if line["ev"] == "opened"]) >= times:
+                    return json.loads((home / "host.json").read_text())["pid"]
+                time.sleep(0.05)
+            raise AssertionError(lines)
+
+        pid = None
+        try:
+            send(cmd="open", session="s1", avatar="robot")
+            send(cmd="state", session="s1", doing="working")
+            pid = opened(1)
+            state = home / "avatar-now-s1.json"
+            time.sleep(6)  # quiet for longer than any answer may take
+            os.kill(pid, 9)
+            pid, before = opened(2), pid
+            self.assertNotEqual(pid, before)
+            time.sleep(0.3)
+            self.assertEqual((json.loads(state.read_text())["doing"], json.loads(state.read_text())["pid"]), ("working", pid))
+            send(cmd="close", session="s1")
+            time.sleep(0.5)
+            self.assertFalse(state.exists())
+            relay.stdin.close()
+            self.assertEqual(relay.wait(5), 0)
+        finally:
+            relay.kill()
+            relay.stdout.close()
+            if pid:
+                os.kill(pid, 9)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,9 +8,10 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "speaker"))
-import avatar  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "host"))
+import figure  # noqa: E402
 import bleep  # noqa: E402
+import head  # noqa: E402
 import voices  # noqa: E402
 from stage import Stage  # noqa: E402
 
@@ -69,7 +70,7 @@ class Avatars(unittest.TestCase):
 
     def test_the_avatars_here_are_complete(self):
         for name in NAMES:
-            look = avatar.load_avatar(self.FOLDER / name)
+            look = figure.load_avatar(self.FOLDER / name)
             self.assertLessEqual({
                 "idle", "hello", "working", "happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined",
                 "worried", "asleep",
@@ -86,99 +87,99 @@ class Avatars(unittest.TestCase):
             ):
                 (folder / "avatar.json").write_text(json.dumps({**good, **change}))
                 with self.assertRaisesRegex(ValueError, words):
-                    avatar.load_avatar(folder)
+                    figure.load_avatar(folder)
 
     def test_the_pose_follows_speech_then_work_then_sleep(self):
         poses = dict.fromkeys(("idle", "happy", "working", "asleep"))
         working = {"doing": "working", "at": 100}
-        self.assertEqual(avatar.pose_for(101, poses, ("happy", 100, 103), working)[0], "happy")
-        self.assertEqual(avatar.pose_for(110, poses, ("happy", 100, 103), working)[0], "working")
-        self.assertEqual(avatar.pose_for(101, poses, ("sheepish", 100, 103), working)[0], "idle")
-        self.assertEqual(avatar.pose_for(900, poses, None, {"doing": "idle", "at": 100})[0], "asleep")
-        self.assertEqual(avatar.pose_for(9000, poses, None, working)[0], "asleep")
+        self.assertEqual(figure.pose_for(101, poses, ("happy", 100, 103), working)[0], "happy")
+        self.assertEqual(figure.pose_for(110, poses, ("happy", 100, 103), working)[0], "working")
+        self.assertEqual(figure.pose_for(101, poses, ("sheepish", 100, 103), working)[0], "idle")
+        self.assertEqual(figure.pose_for(900, poses, None, {"doing": "idle", "at": 100})[0], "asleep")
+        self.assertEqual(figure.pose_for(9000, poses, None, working)[0], "asleep")
 
     def test_the_bubble_shows_what_has_been_said(self):
-        self.assertEqual(avatar.bubble_lines("Hello there", 5), (["Hello"], 1, 11))
-        said, count, columns = avatar.bubble_lines("word " * 60, 299)
+        self.assertEqual(figure.bubble_lines("Hello there", 5), (["Hello"], 1, 11))
+        said, count, columns = figure.bubble_lines("word " * 60, 299)
         self.assertEqual((len(said), count), (4, 4))
-        self.assertLessEqual(columns, avatar.COLUMNS)
+        self.assertLessEqual(columns, figure.COLUMNS)
 
 
 class Sleep(unittest.TestCase):
     def test_he_hides_when_nothing_happens_for_a_while(self):
         idle = {"doing": "idle", "at": 1000, "hideAfter": 15}
-        self.assertFalse(avatar.should_hide(1000 + 890, idle, 0))
-        self.assertTrue(avatar.should_hide(1000 + 910, idle, 0))
-        self.assertFalse(avatar.should_hide(1000 + 910, idle, 1500))  # touched or heard since
-        self.assertFalse(avatar.should_hide(9e9, {**idle, "hideAfter": 0}, 0))
+        self.assertFalse(figure.should_hide(1000 + 890, idle, 0))
+        self.assertTrue(figure.should_hide(1000 + 910, idle, 0))
+        self.assertFalse(figure.should_hide(1000 + 910, idle, 1500))  # touched or heard since
+        self.assertFalse(figure.should_hide(9e9, {**idle, "hideAfter": 0}, 0))
 
     def test_he_stays_while_claude_works_or_waits_for_an_answer(self):
         for doing, seconds in (("working", 7200), ("background", 7200), ("curious", 1800)):
             state = {"doing": doing, "at": 1000, "hideAfter": 5}
-            self.assertFalse(avatar.should_hide(1000 + seconds - 10, state, 0))
-            self.assertTrue(avatar.should_hide(1000 + seconds + 10, state, 0))
-            self.assertNotEqual(avatar.pose_for(1000 + seconds - 10, {"idle": {}, "asleep": {}, "working": {}}, None, state)[0], "asleep")
-        self.assertEqual(avatar.pose_for(1100, {"idle": {}, "working": {}}, None, {"doing": "background", "at": 1000})[0], "working")
+            self.assertFalse(figure.should_hide(1000 + seconds - 10, state, 0))
+            self.assertTrue(figure.should_hide(1000 + seconds + 10, state, 0))
+            self.assertNotEqual(figure.pose_for(1000 + seconds - 10, {"idle": {}, "asleep": {}, "working": {}}, None, state)[0], "asleep")
+        self.assertEqual(figure.pose_for(1100, {"idle": {}, "working": {}}, None, {"doing": "background", "at": 1000})[0], "working")
 
     def test_every_way_out_starts_in_his_place_and_ends_past_the_edge(self):
-        for by in avatar.LEAVES:
-            self.assertEqual(avatar.way_out(by, 0, -500), (0, 0))
+        for by in figure.LEAVES:
+            self.assertEqual(figure.way_out(by, 0, -500), (0, 0))
             if by != "sink":
-                self.assertEqual(avatar.way_out(by, 1, -500)[0], -500)
+                self.assertEqual(figure.way_out(by, 1, -500)[0], -500)
         for name in NAMES:
-            look = avatar.load_avatar(Avatars.FOLDER / name)
+            look = figure.load_avatar(Avatars.FOLDER / name)
             self.assertIn(look["leaves"]["face"], look["poses"])
 
     def test_he_dozes_before_he_hides(self):
         poses = {"idle": {}, "asleep": {}}
-        self.assertEqual(avatar.pose_for(1000 + 110, poses, None, {"doing": "idle", "at": 1000, "hideAfter": 5})[0], "asleep")
-        self.assertEqual(avatar.pose_for(1000 + 250, poses, None, {"doing": "idle", "at": 1000, "hideAfter": 15})[0], "idle")
+        self.assertEqual(figure.pose_for(1000 + 110, poses, None, {"doing": "idle", "at": 1000, "hideAfter": 5})[0], "asleep")
+        self.assertEqual(figure.pose_for(1000 + 250, poses, None, {"doing": "idle", "at": 1000, "hideAfter": 15})[0], "idle")
 
 
 class Pokes(unittest.TestCase):
     ROUNDS = [[{"say": "a"}, {"say": "b", "show": "spin"}], [{"say": "c"}]]
 
     def test_a_round_goes_on_until_its_special_end_and_then_changes(self):
-        first = avatar.next_poke(None, 100, self.ROUNDS, min)
+        first = figure.next_poke(None, 100, self.ROUNDS, min)
         self.assertEqual(first, (0, 0, 100))
-        last = avatar.next_poke(first, 101, self.ROUNDS, min)
+        last = figure.next_poke(first, 101, self.ROUNDS, min)
         self.assertEqual(last, (0, 1, 101))
-        self.assertIsNone(avatar.next_poke(last, 102, self.ROUNDS, min))
-        self.assertEqual(avatar.next_poke(last, 104, self.ROUNDS, min), (1, 0, 104))
+        self.assertIsNone(figure.next_poke(last, 102, self.ROUNDS, min))
+        self.assertEqual(figure.next_poke(last, 104, self.ROUNDS, min), (1, 0, 104))
 
     def test_he_forgives_after_a_while(self):
-        self.assertEqual(avatar.next_poke((0, 0, 100), 120, self.ROUNDS, min), (1, 0, 120))
-        self.assertEqual(avatar.next_poke((0, 0, 100), 120, self.ROUNDS[:1], min), (0, 0, 120))
+        self.assertEqual(figure.next_poke((0, 0, 100), 120, self.ROUNDS, min), (1, 0, 120))
+        self.assertEqual(figure.next_poke((0, 0, 100), 120, self.ROUNDS[:1], min), (0, 0, 120))
 
     def test_the_avatars_use_only_faces_and_shows_that_exist(self):
         for name in NAMES:
-            look = avatar.load_avatar(Avatars.FOLDER / name)
+            look = figure.load_avatar(Avatars.FOLDER / name)
             for line in (line for lines in (*look["pokes"], *look["lines"].values()) for line in lines):
                 self.assertIn(line["mood"], look["poses"])
                 self.assertIn(line.get("show"), (None, "tumble", "spin", "knock"))
-                self.assertIn(line.get("bits"), (None, *avatar.BITS))
+                self.assertIn(line.get("bits"), (None, *head.BITS))
                 if "sound" in line:
-                    self.assertIsNotNone(avatar.sound_file(Avatars.FOLDER / name, line["sound"]))
+                    self.assertIsNotNone(figure.sound_file(Avatars.FOLDER / name, line["sound"]))
 
     def test_the_avatars_share_no_lines_and_have_enough(self):
         said = []
         for name in NAMES:
-            look = avatar.load_avatar(Avatars.FOLDER / name)
+            look = figure.load_avatar(Avatars.FOLDER / name)
             self.assertGreaterEqual(min(map(len, look["lines"].values())), 6)
             self.assertRegex(look["human"], "[ab][fm]_[a-z]+")
             said += [line["say"] for lines in (*look["pokes"], *look["lines"].values()) for line in lines]
         self.assertEqual(len(said), len(set(said)))
 
     def test_a_line_does_not_come_straight_back(self):
-        head = avatar.Head.__new__(avatar.Head)
-        head.recent = {}
-        picks = [head.pick("woken", range(6)) for _ in range(60)]
+        one = head.Head.__new__(head.Head)
+        one.recent = {}
+        picks = [one.pick("woken", range(6)) for _ in range(60)]
         self.assertTrue(all(len(set(picks[i:i + 5])) == 5 for i in range(56)))
-        self.assertEqual([head.pick("one", range(1)) for _ in range(3)], [0, 0, 0])
+        self.assertEqual([one.pick("one", range(1)) for _ in range(3)], [0, 0, 0])
 
     def test_a_sound_is_only_ever_a_name(self):
         for name in (None, 3, "", "../sounds/pop", "nothing"):
-            self.assertIsNone(avatar.sound_file(Avatars.FOLDER / "owl", name))
+            self.assertIsNone(figure.sound_file(Avatars.FOLDER / "owl", name))
 
 
 class Voices(unittest.TestCase):

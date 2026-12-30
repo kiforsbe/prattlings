@@ -4,6 +4,14 @@ Notable changes to Spoken replies are recorded here.
 
 ## [Unreleased]
 
+### Changed
+
+- One host speaks for all sessions, instead of a speech program for each. The human voice is loaded once, about 230 MB, instead of once for every session, and given back after five quiet minutes.
+- Sessions take turns in the order they asked.
+- An avatar leaves within ten seconds when the app of his session crashes.
+- The host is a local web service that other programs on this computer can already use. A guide and a command line for that are still to come; websites are refused.
+- The project's folders: `host/` for what is shared, `claude/` for what only the plugin needs.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added

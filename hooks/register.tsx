@@ -121,7 +121,13 @@ let plainVoice = 'af_heart'
 let hasThinkingFeatures = false
 let folderOption = '~/.claude-speech'
 
+/** The relay to the host, which speaks for all sessions; see claude/connect.py. */
 let child: Child | null = null
+/** What this session was opened with there. */
+let opened = ''
+/** Sentences on their way, by number, until the host says that they are done. */
+let underWay = new Set<number>()
+let sayings = 0
 let sends: Promise<unknown> = Promise.resolve()
 /** Raised whenever speech is cut off, so that late work knows it is no longer wanted. */
 let round = 0
@@ -162,15 +168,20 @@ const listen = async ($: EngineInterface, token: Child) => {
       const lines = (held + piece.text).split('\n')
       held = lines.pop() ?? ''
       for (const line of lines.filter(Boolean)) {
-        const { ev, message } = JSON.parse(line) as { ev: string; message?: string }
-        if (ev === 'speaking' || ev === 'idle') await update($, isSpeaking, () => ev === 'speaking')
-        if (ev === 'error') note($, `speech program: ${message}`)
+        const { ev, id, message } = JSON.parse(line) as { ev: string; id?: number; message?: string }
+        if (ev === 'done' && id !== undefined) underWay.delete(id)
+        if (ev === 'speaking') await update($, isSpeaking, () => true)
+        if (ev === 'done' && underWay.size === 0) await update($, isSpeaking, () => false)
+        if (ev === 'error') note($, `host: ${message}`)
       }
     }
   } catch (error) {
     note($, `speech program ended: ${error}`)
   }
-  if (child === token) child = null
+  if (child === token) {
+    child = null
+    underWay = new Set()
+  }
   await update($, isSpeaking, () => false)
 }
 
@@ -198,7 +209,7 @@ const isWindowHidden = async ($: EngineInterface): Promise<boolean> => {
   try {
     const { CLAUDE_PLUGIN_ROOT: root } = await $.process.hookEnv()
     const python = `${await speechFolder($)}/venv/Scripts/python.exe`
-    const { stdout } = await $.process.run([python, `${root}/speaker/window.py`], { timeoutMs: 3000 })
+    const { stdout } = await $.process.run([python, `${root}/claude/window.py`], { timeoutMs: 3000 })
     note($, `window: ${stdout.trim()}`)
     return /background|minimized/.test(stdout)
   } catch (error) {
@@ -222,21 +233,46 @@ const start = async ($: EngineInterface): Promise<Child> => {
   const folder = await speechFolder($)
   const { CLAUDE_PLUGIN_ROOT: root } = await $.process.hookEnv()
   const { token } = await $.process.open({
-    argv: [`${folder}/venv/Scripts/python.exe`, '-u', `${root}/speaker/speaker.py`, folder],
+    argv: [`${folder}/venv/Scripts/python.exe`, '-u', `${root}/claude/connect.py`, folder],
   })
   child = token
+  opened = ''
   aside($, listen($, token))
   return token
 }
 
-/** Sends one line to the speech program, in order. Never throws: speech must not hurt a reply. */
-const send = ($: EngineInterface, message: Record<string, unknown> | null) => {
+/** Who this session is to the host: its avatar or voice, and how it wants them. */
+const introduction = async ($: EngineInterface, session: string) => {
+  const now = { ...DEFAULTS, ...(await read($, controls)) }
+  const avatar = await wornAvatar($)
+  return JSON.stringify({
+    cmd: 'open',
+    session,
+    label: (await $.session.cwd()).split(/[\\/]/).at(-1),
+    avatar: avatar?.id ?? 'none',
+    ...(!avatar && { voice: await voiceOf($, avatar) }),
+    speed: now.speed ?? speed,
+    hideAfter: now.hideAfter ?? HIDE_AFTER,
+    quiet: now.isMuted,
+  })
+}
+
+/**
+ * Sends one message to the host, in order, and before it what this session is when that changed.
+ * Never throws: speech must not hurt a reply.
+ */
+const send = ($: EngineInterface, message: { cmd: string } & Record<string, unknown>, of?: string) => {
   sends = sends.then(async () => {
-    if (message?.cmd === 'stop' && !child) return
+    const isLast = message.cmd === 'stop' || message.cmd === 'close'
+    if (isLast && !child) return
     for (const isRetry of [false, true]) {
       try {
+        const session = of ?? (await $.session.id())
         const token = await start($)
-        if (message) await $.process.send({ token, text: `${JSON.stringify(message)}\n` })
+        const open = isLast ? opened : await introduction($, session)
+        const lines = [...(open === opened ? [] : [open]), JSON.stringify({ ...message, session })]
+        await $.process.send({ token, text: lines.map(line => `${line}\n`).join('') })
+        opened = message.cmd === 'close' ? '' : open
         return
       } catch (error) {
         child = null
@@ -289,58 +325,37 @@ const findAvatars = async ($: EngineInterface) => {
 }
 
 /** 'background': Claude has answered, but something it started still runs. */
-type Doing = 'idle' | 'hello' | 'working' | 'background' | 'curious' | 'worried' | 'gone'
+type Doing = 'idle' | 'hello' | 'working' | 'background' | 'curious' | 'worried'
 
 /** What the head was told last, and when: during long work he hears it again now and then. */
 let told: { doing: Doing; at: number } = { doing: 'idle', at: 0 }
 const TELL_EVERY = 60_000
 
-/** Tells this session's head what Claude is doing. Never throws: he is only decoration. */
-const act = async ($: EngineInterface, doing: Doing, worn?: Avatar, session?: string) => {
-  told = { doing, at: await $.clock.now() }
-  try {
-    const avatar = worn ?? (await wornAvatar($))
-    if (!avatar) return
-    const { CLAUDE_PID: pid } = await $.process.hookEnv()
-    const state = {
-      doing,
-      at: (await $.clock.now()) / 1000,
-      folder: avatar.folder,
-      pid: Number(pid) || undefined,
-      hideAfter: (await read($, controls)).hideAfter ?? HIDE_AFTER,
-      label: (await $.session.cwd()).split(/[\\/]/).at(-1),
-    }
-    const id = session ?? (await $.session.id())
-    await $.fs.write(`${await speechFolder($)}/avatar-now-${id}.json`, JSON.stringify(state))
-  } catch (error) {
-    note($, `avatar: ${error}`)
-  }
+/** What the host calls it. */
+const STATES: Record<Doing, string> = {
+  idle: 'idle',
+  hello: 'hello',
+  working: 'working',
+  background: 'background',
+  curious: 'waiting',
+  worried: 'failed',
 }
 
-/** Starts the talking heads. When they are there already, the new program leaves at once. */
-const summon = async ($: EngineInterface) => {
-  try {
-    if (!(await wornAvatar($))) return
-    const { CLAUDE_PLUGIN_ROOT: root } = await $.process.hookEnv()
-    const folder = await speechFolder($)
-    const python = `${folder}/venv/Scripts/python.exe`
-    await $.process.run([python, `${root}/speaker/avatar.py`, folder, '--start'], { timeoutMs: 8000 })
-  } catch (error) {
-    note($, `avatar: ${error}`)
-  }
+/** Tells the host what Claude is doing, for this session's head; and so that the voice is ready in time. */
+const act = async ($: EngineInterface, doing: Doing) => {
+  told = { doing, at: await $.clock.now() }
+  // A session that neither speaks nor has an avatar needs no host, unless it has one to tell that this changed.
+  if (!child && (await read($, controls)).isMuted && !(await wornAvatar($))) return
+  await send($, { cmd: 'state', doing: STATES[doing] })
 }
 
 const say = async ($: EngineInterface, text: string, spokenRound = round, mood?: string, kind?: 'thought') => {
   const { isMuted } = await read($, controls)
   if (isMuted || !text.trim() || spokenRound !== round) return
   const avatar = await wornAvatar($)
-  await send($, {
-    cmd: 'say',
-    text,
-    voice: await voiceOf($, avatar),
-    speed: (await read($, controls)).speed ?? speed,
-    ...(avatar && { mood, kind, session: await $.session.id(), avatar: avatar.folder, bleep: avatar.bleep }),
-  })
+  sayings += 1
+  underWay.add(sayings)
+  await send($, { cmd: 'say', id: sayings, text, ...(avatar && { mood, kind }) })
 }
 
 /** Claude is stopped until the person answers: critical by itself, with no need to ask Haiku. */
@@ -595,10 +610,9 @@ const forgetOwn = async ($: EngineInterface) => {
 const follow = async ($: EngineInterface, before: Avatar | undefined) => {
   const now = await wornAvatar($)
   if (now?.folder === before?.folder) return
-  if (!now) return act($, 'gone', before)
+  if (!now) return send($, { cmd: 'state', doing: 'idle' })
   await $.fs.write(`${await speechFolder($)}/avatar-hidden.json`, 'false').catch(() => {})
   await act($, 'hello')
-  await summon($)
 }
 
 const tryVoice = async ($: EngineInterface) => {
@@ -627,7 +641,6 @@ const pickAvatar = async ($: EngineInterface, picked: string, to: Scope = 'sessi
   if (now.folder === before?.folder) {
     await $.fs.write(`${await speechFolder($)}/avatar-hidden.json`, 'false').catch(() => {})
     await act($, 'hello')
-    await summon($)
   }
   const hello = await lineFor($, 'hello')
   if (hello) await say($, hello.say, round, hello.mood)
@@ -663,7 +676,6 @@ export const register: Register = (on, options) => {
     await refresh($)
     await findAvatars($)
     await act($, 'hello')
-    aside($, summon($))
     const summaries = await $.settings.read({ key: 'showThinkingSummaries' })
     await update($, hasSummaries, () => summaries === true)
     return started
@@ -671,7 +683,7 @@ export const register: Register = (on, options) => {
 
   on('session.end', async ($, e, next) => {
     // A reload of the plugin is no end: he would only leave and come straight back.
-    if (e.reason !== 'unload') await act($, 'gone', undefined, e.sessionId)
+    if (e.reason !== 'unload') await send($, { cmd: 'close' }, e.sessionId)
     return next(e)
   })
 
@@ -682,15 +694,8 @@ export const register: Register = (on, options) => {
       aside($, hush($))
       // A reload does not start the plugin again when only avatars are new, so look for them here too.
       await findAvatars($).catch(error => note($, `avatars: ${error}`))
-      const before = await wornAvatar($)
       await refresh($)
-      if (before && !(await wornAvatar($))) await act($, 'gone', before)
-      // Load the voice while Claude is thinking, so that it is ready for the answer.
-      if (!(await read($, controls)).isMuted) {
-        const avatar = await wornAvatar($)
-        aside($, send($, { cmd: 'warm', voice: await voiceOf($, avatar), avatar: avatar?.folder, session: await $.session.id() }))
-      }
-      aside($, act($, 'working').then(() => summon($)))
+      aside($, act($, 'working')) // the host loads the voice now, so that it is ready for the answer
     }
     return next(e)
   })

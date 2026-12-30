@@ -19,7 +19,6 @@ export type Avatar = {
   name: string
   folder: string
   voice: string
-  bleep?: Record<string, number>
   /** A Kokoro voice that suits him, and what his mumbling is called. */
   human?: string
   mumble?: string

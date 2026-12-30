@@ -4,6 +4,7 @@ It lives in memory only, so nothing that was said is ever written to disk.
 """
 import json
 import mmap
+import os
 import struct
 import time
 
@@ -12,7 +13,8 @@ HEAD = struct.Struct("<III")  # changes (odd while writing), length, how often t
 
 
 class Stage:
-    def __init__(self, name="SpokenRepliesStage"):
+    def __init__(self, name=None):
+        name = name or os.environ.get("SPOKEN_REPLIES_STAGE", "SpokenRepliesStage")  # another one is for tests
         self.memory = mmap.mmap(-1, SIZE, tagname=name)
 
     def show(self, text, letters, mouth, delay=0.0, mood=None, avatar=None, kind=None, session=None):

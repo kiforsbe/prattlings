@@ -1,5 +1,6 @@
 """What the person chose in the avatar's menu: another voice for him, and whether he is heard, read or both."""
 import json
+import os
 import re
 import time
 import zipfile
@@ -27,9 +28,28 @@ def own_choices(home, session):
     return found if isinstance(found, dict) else {}
 
 
-def _keep_own(home, session, change):
+def keep_own(home, session, change):
     path = _own_file(home, session)
     path.write_text(json.dumps({**own_choices(home, session), **change}), encoding="utf-8")
+
+
+def touch(home, session):
+    """It is in use, so forget_old() leaves it alone."""
+    path = _own_file(home, session)
+    if path and path.exists():
+        os.utime(path)
+
+
+def forget_own(home, session):
+    path = _own_file(home, session)
+    if path:
+        path.unlink(missing_ok=True)
+
+
+def usual_avatar(home):
+    """What sessions have that chose nothing: an avatar, "none", or a plain voice such as "voice:af_heart"."""
+    found = _read(Path(home) / "avatar-usual.json")
+    return found if isinstance(found, str) and found else "none"
 
 
 def all_choices(home):
@@ -49,26 +69,29 @@ def chosen(home, folder, usual, session=None):
 def choose(home, folder, voice, session):
     """For this session only; "" is the avatar's own voice."""
     voices = own_choices(home, session).get("voices")
-    _keep_own(home, session, {"voices": {**(voices if isinstance(voices, dict) else {}), Path(folder).name: voice}})
+    keep_own(home, session, {"voices": {**(voices if isinstance(voices, dict) else {}), Path(folder).name: voice}})
 
 
 SHOWS = ("both", "voice", "bubbles", "silent thoughts")
 
 
-def show(home, session=None):
-    """Whether an avatar is heard, read, or both; "silent thoughts" are read only, answers are both."""
+def show(home, session=None, suggested=None):
+    """Whether an avatar is heard, read, or both; "silent thoughts" are read only, answers are both.
+
+    What the person chose for the session goes first, then what its client suggests, then what is chosen for all.
+    """
     own = own_choices(home, session).get("show")
-    found = own if own in SHOWS else _read(Path(home) / "avatar-show.json")
+    found = own if own in SHOWS else suggested if suggested in SHOWS else _read(Path(home) / "avatar-show.json")
     return found if found in SHOWS else "both"
 
 
 def choose_show(home, value, session):
-    _keep_own(home, session, {"show": value})
+    keep_own(home, session, {"show": value})
 
 
-def is_heard(home, kind, session=None):
+def is_heard(home, kind, session=None, suggested=None):
     """False when these words are only to be read. A hidden avatar cannot be read, so then he is heard."""
-    choice = show(home, session)
+    choice = show(home, session, suggested)
     silent = choice == "bubbles" or (choice == "silent thoughts" and kind == "thought")
     return not silent or _read(Path(home) / "avatar-hidden.json") is True
 

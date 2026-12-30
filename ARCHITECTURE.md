@@ -1,14 +1,16 @@
 # Architecture
 
 Spoken replies is a Claude Code plugin with two helper programs in Python. The plugin decides *what*
-is said and *when*; the speech program makes the sound; the avatar program draws the characters.
+is said and *when*; the host speaks, for all sessions together; the avatar program draws the
+characters. The host does not depend on Claude: [a proposal](docs/proposals/shared-host.md) describes
+how other programs will use it too. This page describes what is there now.
 
 - [Overview](#overview)
 - [From a reply to a voice](#from-a-reply-to-a-voice)
 - [When to speak](#when-to-speak)
 - [Characters](#characters)
 - [Settings](#settings)
-- [The speech program](#the-speech-program)
+- [The host](#the-host)
 - [The avatar program](#the-avatar-program)
 - [Files](#files)
 - [When something fails](#when-something-fails)
@@ -19,11 +21,12 @@ is said and *when*; the speech program makes the sound; the avatar program draws
 flowchart TB
     subgraph session["Each Code session"]
         plugin["«plugin» register.tsx<br/>what is said, and when"]
-        speaker["«program» speaker.py<br/>text to sound"]
+        relay["«relay» connect.py<br/>keeps the connection"]
     end
     model["Claude model<br/>Haiku by default"]
     view["In view?<br/>«app» ccd_window<br/>«program» window.py"]
     subgraph shared["Shared by all sessions"]
+        host["«program» host.py<br/>sessions, turns, text to sound"]
         files[("~/.claude-speech<br/>choices and states")]
         stage[("«shared memory» Stage<br/>what is being said")]
         avatar["«program» avatar.py<br/>the characters"]
@@ -33,17 +36,23 @@ flowchart TB
 
     plugin <-->|"words it"| model
     plugin <-->|"asks"| view
-    plugin -->|"JSON lines"| speaker
-    plugin -->|"what Claude is doing"| files
-    speaker --> sound
-    speaker -->|"sentence, letters, mouth"| stage
+    plugin <-->|"JSON lines"| relay
+    relay <-->|"local web service"| host
+    plugin <-->|"choices"| files
+    host <-->|"choices, what goes on"| files
+    host --> sound
+    host -->|"sentence, letters, mouth"| stage
     files --> avatar
     stage <-->|"clicks go back"| avatar
     avatar --> desk
 ```
 
-Each session has its own copy of the plugin and its own speech program. The avatar program is shared,
-because the characters stand in one stack.
+Each session has its own copy of the plugin, and a small relay because a plugin cannot hold a
+connection itself. The host and the avatar program are shared: there is one voice model, one queue and
+one stack of characters.
+
+The folders follow that: `host/` knows nothing of Claude, and what only the plugin needs is in
+`claude/`. Claude Code expects `hooks/`, `types/` and `.claude-plugin/` where they are.
 
 | Part | Responsibility |
 |---|---|
@@ -54,14 +63,21 @@ because the characters stand in one stack.
 | `hooks/layout.ts` | Reads the app's layout report: is this session the selected one? |
 | `hooks/settings.ts` | Changes one line of Claude's settings (hidden feature) |
 | `types/index.d.ts` | The plugin's types and its kept state |
-| `speaker/speaker.py` | Text to sound with Kokoro or the mumbling voice, and playback |
-| `speaker/bleep.py` | The mumbling voice: rhythm, tune and sound, with meows and purrs for cats |
-| `speaker/voices.py` | Which voice an avatar has, and whether he is heard, read or both |
-| `speaker/stage.py` | The shared memory |
-| `speaker/avatar.py` | The characters on the desktop |
-| `speaker/thing.py` | What a cat pushes off the edge: a small window that falls down the screen |
-| `speaker/window.py` | Is the Claude window in front, visible, covered or minimized? |
-| `speaker/sounds/`, `tools/make-sounds.py` | The noises of the avatars, and the program that makes them |
+| `claude/connect.py` | The relay: from the plugin to the host and back |
+| `claude/window.py` | Is the Claude window in front, visible, covered or minimized? |
+| `host/host.py` | The clients and their sessions, what they can ask for, making and playing sound |
+| `host/web.py` | The web service, and who may use it |
+| `host/turns.py` | The queue: whose turn it is |
+| `host/sessions.py` | One session: its avatar or voice, its settings and what goes on |
+| `host/looks.py` | Reads an `avatar.json` for the host |
+| `host/speech.py`, `host/bleep.py` | Text to sound: with Kokoro, or by mumbling, with meows and purrs for cats |
+| `host/voices.py` | What was chosen: which voice an avatar has, and whether he is heard, read or both |
+| `host/avatar.py`, `head.py`, `figure.py` | The characters on the desktop |
+| `host/thing.py` | What a cat pushes off the edge: a small window that falls down the screen |
+| `host/speaker.py` | What avatars say of themselves |
+| `host/stage.py` | The memory that the host and the avatars share |
+| `host/alone.py` | Starting programs that go on by themselves, and the log |
+| `host/sounds/`, `tools/make-sounds.py` | The noises of the avatars, and the program that makes them |
 | `avatars/` | The avatars themselves: [the format](avatars/README.md) |
 | `tools/art/` | Turns generated pictures into the avatars' sheets |
 
@@ -73,13 +89,14 @@ sequenceDiagram
     participant C as Claude Code
     participant R as register.tsx
     participant H as Claude model
-    participant S as speaker.py
+    participant S as host.py
     participant A as avatar.py
 
     P->>C: message
     C->>R: prompt.submit
-    R->>S: stop, then warm (loads the voice)
-    R->>A: state file: working
+    R->>S: stop, then state: working
+    S->>S: loads the voice, if it is a human one
+    S->>A: state file: working
     loop each step of the turn
         C->>R: turn.step (text as it is written)
         alt text before a tool call: a note
@@ -91,20 +108,21 @@ sequenceDiagram
                 R->>H: last message + answer + character
                 H-->>R: [feeling] sentence, one by one
             end
-            R->>S: say, with feeling, avatar and session
+            R->>S: say, with feeling
         end
     end
-    S->>S: waits for its turn (speaking.lock)
+    S->>S: waits for the session's turn
     S->>A: Stage: sentence, letters, mouth movements
     S-->>P: sound
     A-->>P: face, mouth and bubble
     C->>R: classic.Stop
     opt background tasks still run
-        R->>A: state file: background
+        R->>S: state: background
+        S->>A: state file: background
     end
 ```
 
-1. A new message stops the voice and loads the speech program while Claude is thinking.
+1. A new message stops the voice, and lets the host load it while Claude is thinking.
 2. Text before a tool call is a *note*, and the first note is Claude's opening line. The app can hand
    notes over as thinking, so text of that kind counts too.
 3. Text of a step without tool calls is the *answer*. With Smart, one call decides whether it is
@@ -199,67 +217,100 @@ classDiagram
   changes it too, and that menu belongs to another program.
 - `change()`, `pickShow()` and `pickVoice()` write one layer; `forgetOwn()` empties the session's.
 
-## The speech program
+## The host
 
-One process per session, started when first needed, gone after five idle minutes or when its input
-closes. It takes one JSON object per line: `say`, `stop`, `warm` or `log`.
+One process for all sessions. The first relay starts it, `host.lock` keeps it single, and it ends five
+minutes after the last client has gone.
 
 ```mermaid
 classDiagram
     direction LR
-    class Speaker {
-        -generation : int
-        -texts : Queue
-        -sounds : Queue
-        +warm(voice)
-        +say(message)
-        +stop()
-        +generate()
+    class Host {
+        +clients : connection → Client
+        +sessions : id → Session
+        +connect(hello)
+        +receive(client, messages) errors
+        +make()
         +play()
+        +live() bool
     }
-    class OneVoice {
-        -held : bool
-        +acquire(still_wanted) bool
-        +release()
+    class WebService {
+        +may_enter(headers, port)
+        +connect()
+        +messages()
     }
-    class Stage {
-        +clicks : int
-        +show(text, letters, mouth, …)
-        +clear()
-        +read(seen)
-        +click()
+    class Client {
+        +name : string
+        -connection : secret
+        +send(event)
     }
-    class bleep {
-        <<module>>
-        +plan(text) grunts, letters, seconds
-        +create(text, meow, purr) samples, letters, mouth
+    class Session {
+        +key, label : string
+        +doing : string
+        +suggested : settings
+        +round : int
+        +voice, speed
+        +choose(change)
+        +reset()
+        +tell()
     }
-    class voices {
-        <<module>>
-        +chosen(home, folder, usual, session) voice
-        +is_heard(home, kind, session) bool
+    class Said {
+        +id, text, mood, kind
+        +begin()
+        +end(how)
     }
-    class Kokoro {
-        <<library>>
-        +create(text, voice, speed) samples
+    class Turns {
+        -waiting : session → sentences
+        -holder : session
+        +add(session, sentence)
+        +next(now)
+        +drop(session)
     }
-    Speaker *-- Stage
-    Speaker ..> OneVoice : one speaks at a time
-    Speaker ..> bleep
-    Speaker ..> voices
-    Speaker ..> Kokoro : loaded when needed
+    class Maker {
+        +make(text, voice, speed) sound
+        +warm(voice)
+        +rest()
+    }
+    class Look {
+        +voice, bleep
+        +character
+        +line(occasion)
+    }
+    class Stage
+    Host *-- WebService
+    Host *-- "*" Client
+    Client *-- "*" Session
+    Session --> "0..1" Look : wears
+    Said --> Session
+    Host *-- Turns
+    Turns o-- "*" Said : sentence by sentence
+    Host *-- Maker
+    Host *-- Stage : what is being said
 ```
 
-- One thread reads the commands, one makes sound and one plays it, a sentence at a time, so that the
-  first is heard while the next is made. `stop` raises `generation`, and all older work is dropped.
-- `speaking.lock` makes sessions take turns. A session keeps its turn for a moment between sentences.
+- **A client** is a program that connects, **a session** one thing it is represented by. Each Claude
+  Code session is a client called `Claude Code` with one session, whose key is the session's id.
+- `POST /v1/connect` stays open and carries the events; `POST /v1/messages` carries what the client
+  says. [The proposal](docs/proposals/shared-host.md#the-protocol) lists the messages.
+- **Settings.** What the person chose for the session counts first, then what the client suggests in
+  `open`, then what is chosen for all. The plugin still keeps its own settings and puts the avatar,
+  speed and hiding time that count into `open`, again whenever they change.
+- **Turns.** Sessions speak in the order they asked. One keeps its turn while it has more to say, and
+  for 1.2 seconds after, as the model's next sentence may be on its way.
+- One thread makes sound and one plays it, a sentence at a time, so that the first is heard while the
+  next is made. `stop` raises the session's `round`, and all its older work is dropped.
+- The voice model, about 230 MB of memory, is loaded when a session with a human voice starts to work,
+  and let go after five quiet minutes.
 - The mumbling voice knows when each letter is said. For a real voice, the mouth and the letters are
-  read off the loudness of the sound.
-- Words that are only to be read take the same time, in silence.
-
+  read off the loudness of the sound. Words that are only to be read take the same time, in silence.
+- **The relay** remembers how each session was opened and what goes on in it, and tells a new host when
+  the old one ended.
 ## The avatar program
 
-One process for all sessions, started by whichever needs it and kept single by `avatar.lock`.
+One process for all sessions, started by the host and kept single by `avatar.lock`. It is in three
+files: `figure.py` has the rules, without anything on the screen, `head.py` one head, and `avatar.py`
+the crowd. For what a head says himself, when he is poked say, it starts `speaker.py`, a small speech
+program that shares the host's code and waits for `speaking.lock`.
 
 ```mermaid
 classDiagram
@@ -299,7 +350,7 @@ classDiagram
     Crowd *-- Stage : reads what is said
     Head o-- "0..1" Thing : pushes off the edge
     Head ..> voices : menu choices
-    Crowd ..> Speaker : a program for lines of their own
+    Crowd ..> Speaker : speaker.py, for lines of their own
 ```
 
 About thirty times a second `tick()` looks at the stage and lets every head live; five times a second
@@ -326,7 +377,7 @@ stateDiagram-v2
     Leaving --> Away : off the screen
     Leaving --> Coming : something happens
     Away --> Coming : something happens, or he speaks
-    Idle --> [*] : session ends, or its process is gone
+    Idle --> [*] : session ends, or its client is gone for 10 seconds
     Away --> [*]
 ```
 
@@ -346,14 +397,15 @@ All are in the speech folder, `~/.claude-speech` unless set otherwise.
 
 | File | Written by | Holds |
 |---|---|---|
-| `avatar-now-<session>.json` | plugin | What Claude is doing, since when, the avatar's folder, the name of the project's folder for his menu, the process, and when he hides |
-| `avatar-own-<session>.json` | plugin, avatar | The session's own voices and way to show; forgotten after 90 days |
+| `avatar-now-<session>.json` | host | What goes on in the session, since when, the avatar's folder, the name of the project's folder for his menu, the host's process, and when he hides |
+| `avatar-own-<session>.json` | plugin, avatar, host | The session's own voices and way to show; forgotten after 90 days |
 | `avatar-voices.json`, `avatar-show.json` | plugin | The same for all sessions |
 | `avatar-usual.json` | plugin, avatar | The avatar of all sessions |
 | `avatar-place.json` | avatar | Place, size and options of the stack, and of each head when split |
 | `avatar-hidden.json` | plugin, avatar | Whether all are hidden |
-| `avatar.lock`, `speaking.lock` | programs | One avatar program; one voice at a time |
-| `speech.log` | speaker, avatar | Timings and faults, never what was said; starts over at 200 KB |
+| `host.json` | host | Its port, its process and the secret with which a newer plugin may replace it; gone when it ends |
+| `avatar.lock`, `host.lock`, `speaking.lock` | programs | One avatar program; one host; one voice at a time |
+| `speech.log` | all | Timings and faults, never what was said; starts over at 200 KB |
 
 The other settings are in the plugin's store, kept by Claude Code. What is being said is only ever in
 the shared memory `SpokenRepliesStage`, 64 KB that vanish with the programs.
@@ -366,7 +418,11 @@ Speech is an extra, so nothing here may hurt a reply.
 |---|---|
 | The chosen model cannot be reached | Haiku words the answer |
 | Haiku cannot be reached either | The answer's own first sentence and closing question are spoken |
-| The speech program ends | It is started once more; then a single notice, and silence |
+| The host ends | The relays start it again and open their sessions once more; sentences that were waiting are lost |
+| The relay ends | It is started once more; then a single notice, and silence |
+| A session's app crashes | Its avatar leaves after ten seconds |
+| Port 47800 is taken | The host uses the next free one |
+| The plugin is newer than the host | The host makes room for the new one, after the sentence |
 | One sentence cannot be spoken | It is logged, and the next one is spoken |
 | An `avatar.json` is wrong | It is logged with the reason, and he is not shown |
 | Work outlives the plugin, as in a reload | `aside()` logs it |

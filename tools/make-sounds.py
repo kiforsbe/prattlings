@@ -1,4 +1,4 @@
-"""Makes the sound effects of poked avatars, speaker/sounds/*.wav, out of nothing but arithmetic.
+"""Makes the sound effects of poked avatars, host/sounds/*.wav, out of nothing but arithmetic.
 
     python tools/make-sounds.py      (needs numpy)
 """
@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "speaker"))
+sys.path.insert(0, str(ROOT / "host"))
 from bleep import RATE, band_pass, filtered, meowed  # noqa: E402
 
 chance = np.random.default_rng(7)
@@ -185,7 +185,7 @@ SOUNDS = {
 
 
 def main():
-    folder = ROOT / "speaker" / "sounds"
+    folder = ROOT / "host" / "sounds"
     folder.mkdir(exist_ok=True)
     for name, make in SOUNDS.items():
         samples = make()

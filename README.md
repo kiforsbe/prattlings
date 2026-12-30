@@ -111,7 +111,9 @@ Needs Windows, a Claude Code version with hooks modules (built on 2.1.358) and
 
 ## Cost and privacy
 
-- Speech is generated on your computer. The program that speaks opens no network port.
+- Speech is generated on your computer. One program speaks for all sessions. It listens on this computer
+  only: other computers cannot reach it, and websites are refused. [Security](SECURITY.md) has the
+  details.
 - **Smart** sends your last message, Claude's reply or note, and the avatar's character to the model
   chosen under **Models for Smart**, through Claude Code's own sign-in: one small call per spoken
   answer, and one per note with Thoughts on Smart. **Off** and **Basic** make no calls.

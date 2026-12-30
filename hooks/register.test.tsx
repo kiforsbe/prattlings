@@ -11,7 +11,7 @@ const world = (
   on: On,
   { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, avatar = 'none', ownAvatars = {} as Record<string, string>, isOpen = true as boolean | undefined, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
 ) => {
-  const seen = { hideAfter: -1, models: [] as string[], room: 0, files: {} as Record<string, string>, isOpen: false, added: [] as string[], warmed: [] as string[], doing: [] as string[], started: 0, settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
+  const seen = { tell: (_: object) => {}, opened: undefined as undefined | { avatar: string; voice?: string; hideAfter: number; quiet: boolean }, models: [] as string[], room: 0, files: {} as Record<string, string>, isOpen: false, added: [] as string[], doing: [] as string[], settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
   const clock = mock.clock(on)
   mock.store(on, { controls: { isMuted, aloud, presence, hasHaiku, hasReasons, avatar }, avatars: ownAvatars })
   on('session.id', () => ({ value: 's1' }))
@@ -39,11 +39,7 @@ const world = (
   on('fs.write', (_, e) => {
     const written = e as unknown as { path: string; content?: unknown; data?: unknown; text?: unknown }
     const text = String(written.content ?? written.data ?? written.text)
-    if (written.path.endsWith('avatar-now-s1.json')) {
-      seen.doing.push(JSON.parse(text).doing)
-      seen.hideAfter = JSON.parse(text).hideAfter
-    }
-    else if (written.path.endsWith('settings.json')) seen.settings = text
+    if (written.path.endsWith('settings.json')) seen.settings = text
     else {
       const name = /avatar-(usual|voices|show|own-s1)\.json$/.exec(written.path)?.[1]
       if (name) seen.files[name] = text
@@ -73,15 +69,25 @@ const world = (
     const text = JSON.stringify({ this_session: { on_screen: isOpen } })
     return { value: { content: [{ type: 'text', text }] } } as never
   })
-  on('process.run', (_, e) => {
-    if (e.argv.some(part => part.endsWith('avatar.py'))) seen.started += 1
+  on('process.run', () => {
     return ({ value: { exitCode: 0, stdout: `${window}\r\n`, stderr: '' } }) as never
   })
-  on('process.read', () => new Promise(() => {}))
+  on('process.read', () => new Promise(resolve => {
+    seen.tell = event => resolve({ value: { stream: 'stdout', text: `${JSON.stringify(event)}\n` } } as never)
+  }))
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }) as never)
   on('process.send', (_, e) => {
-    const message = JSON.parse(e.text)
-    if (message.cmd !== 'log' && message.cmd !== 'warm') seen.sent.push(message)
-    if (message.cmd === 'warm') seen.warmed.push(message.voice)
+    for (const line of e.text.trim().split('\n')) {
+      const { session, label, id, ...message } = JSON.parse(line)
+      if (message.cmd === 'log') continue
+      if (session !== 's1') throw new Error('for which session?')
+      if (message.cmd === 'open') seen.opened = message
+      if (message.cmd === 'state' && seen.opened?.avatar !== 'none') seen.doing.push(message.doing)
+      if (message.cmd === 'close') seen.opened = undefined
+      if (message.cmd === 'stop') seen.sent.push(message)
+      // The host speaks as the session was opened, so that has to come first.
+      if (message.cmd === 'say') seen.sent.push({ ...seen.opened, ...message })
+    }
     return { value: undefined }
   })
   on('model.complete', (_, e) => {
@@ -199,14 +205,12 @@ test('the menus mute, and an avatar brings its own voice', async ($, on) => {
     const ui = await $.ui.mount({ plugin: 'spoken-replies', surface, component: 'AbovePrompt', props: {} } as never)
     await ui.select({ key: 'avatar', value: 'owl' })
     await ui.press({ key: 'read' })
-    expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', voice: 'bf_emma', avatar: 'C:/mod/avatars/owl' })
+    expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', avatar: 'owl' })
     await ui.select({ key: 'mode', value: 'off' })
     expect(await ui.find({ key: 'read' })).toBeUndefined()
     await ui.select({ key: 'mode', value: 'haiku' })
     await ui.select({ key: 'avatar', value: 'voice:bm_george' })
-    expect(seen.doing.at(-1)).toBe('gone')
-    expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', voice: 'bm_george' })
-    expect(seen.sent.at(-1)?.avatar).toBeUndefined()
+    expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', avatar: 'none', voice: 'bm_george' })
     await ui.unmount()
   }
 })
@@ -450,9 +454,9 @@ test('with an avatar, Haiku also picks a feeling for each sentence, which is not
   await run($)
   expect(seen.asked).toBe(1)
   expect(seen.systems[0]).toContain('[surprised]')
-  expect(seen.sent.filter(m => m.cmd === 'say').map(m => [m.text, m.mood, m.voice])).toEqual([
-    ['All fixed.', 'happy', 'bleep'],
-    ['Want me to ship it?', 'curious', 'bleep'],
+  expect(seen.sent.filter(m => m.cmd === 'say').map(m => [m.text, m.mood, m.avatar])).toEqual([
+    ['All fixed.', 'happy', 'robot'],
+    ['Want me to ship it?', 'curious', 'robot'],
   ])
 })
 
@@ -460,7 +464,6 @@ test('without an avatar, Haiku is not asked for feelings and no head is started'
   const seen = world(on)
   await run($)
   expect(seen.systems[0]).not.toContain('[surprised]')
-  expect(seen.started).toBe(0)
   expect(seen.doing).toEqual([])
 })
 
@@ -476,18 +479,16 @@ test('silence with an avatar', async ($, on) => {
   expect(said(seen)).toEqual([])
 })
 
-test('the head follows the work, and the bleep voice needs no speech model', async ($, on) => {
+test('the head follows the work', async ($, on) => {
   const seen = world(on, { avatar: 'robot' })
   await run($)
   expect(seen.doing).toEqual(['hello', 'working', 'idle'])
-  expect(seen.started).toBeGreaterThan(0)
-  expect(seen.warmed).toEqual(['bleep'])
 })
 
 test('a session keeps its own avatar, whatever new sessions start with', async ($, on) => {
   const seen = world(on, { avatar: 'robot', ownAvatars: { s1: 'owl', s2: 'none' } })
   await run($)
-  expect(seen.sent.at(-1)?.voice).toBe('bf_emma')
+  expect(seen.sent.at(-1)?.avatar).toBe('owl')
   const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
   const options = (await ui.find({ key: 'avatar' }))?.props.options as { label: string }[]
   expect(options.map(({ label }) => label)).toEqual(expect.arrayContaining(['Robot', 'Owl', 'Voice: Heart US', 'Voice: Bleep']))
@@ -509,7 +510,7 @@ test('an avatar chosen for new sessions in his own menu is used', async ($, on) 
   const seen = world(on, { avatar: 'robot' })
   seen.files.usual = '"owl"'
   await run($)
-  expect(seen.sent.at(-1)?.voice).toBe('bf_emma')
+  expect(seen.sent.at(-1)?.avatar).toBe('owl')
 })
 
 test('the settings button opens the panel, and closes it', async ($, on) => {
@@ -535,12 +536,12 @@ test('the panel changes everything the row does not show', async ($, on) => {
   expect((await labels('voice')).slice(0, 2)).toEqual(['Beep-speak', 'Human: Puck US'])
   await ui.select({ key: 'voice', value: 'am_puck' })
   expect(JSON.parse(seen.files['own-s1']!)).toEqual({ voices: { robot: 'am_puck' } })
-  expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', text: 'Testing.', avatar: 'C:/mod/avatars/robot' })
+  expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', text: 'Testing.', avatar: 'robot' })
   await ui.select({ key: 'speed', value: '1.2' })
   expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', speed: 1.2 })
   expect(await value('hide')).toBe('15')
   await ui.select({ key: 'hide', value: '5' })
-  expect([await value('hide'), seen.hideAfter]).toEqual(['5', 5])
+  expect([await value('hide'), seen.opened?.hideAfter]).toEqual(['5', 5])
   await ui.select({ key: 'show', value: 'bubbles' })
   expect(JSON.parse(seen.files['own-s1']!)).toEqual({ voices: { robot: 'am_puck' }, show: 'bubbles' })
   expect([seen.files.voices, seen.files.show, seen.files.usual]).toEqual([undefined, undefined, undefined])
@@ -616,7 +617,7 @@ test('a session has its own settings over the global ones, and can go back to th
   await ui.press({ key: 'scope-all' })
   await ui.select({ key: 'avatar', value: 'owl' })
   expect(seen.files.usual).toBe('"owl"')
-  expect(seen.sent.at(-1)).toMatchObject({ text: 'Hello from owl.', avatar: 'C:/mod/avatars/owl' })
+  expect(seen.sent.at(-1)).toMatchObject({ text: 'Hello from owl.', avatar: 'owl' })
   await ui.unmount()
 })
 
@@ -661,4 +662,31 @@ test('notes come as thoughts, the first line and answers as speech', async ($, o
   const seen = world(on, { avatar: 'robot', tools: 1, aloud: 'every', answer: 'Looking into it.' })
   await twoNotes($, seen)
   expect(seen.sent.filter(m => m.cmd === 'say').map(m => m.kind)).toEqual([undefined, 'thought'])
+})
+
+test('the stop button is there from the first sentence until the last is done', async ($, on) => {
+  const seen = world(on)
+  const hear = async (event: object) => (seen.tell(event), settle($))
+  await run($)
+  expect(said(seen).length).toBe(2)
+  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  const isThere = async () => (await ui.find({ key: 'stop' })) !== undefined
+  expect(await isThere()).toBe(false)
+  await hear({ ev: 'speaking', id: 1 })
+  await hear({ ev: 'done', id: 1 })
+  expect(await isThere()).toBe(true)
+  await hear({ ev: 'speaking', id: 2 })
+  await hear({ ev: 'done', id: 2 })
+  expect(await isThere()).toBe(false)
+  await ui.unmount()
+})
+
+test('a session that ends says so, and a reload does not', async ($, on) => {
+  const seen = world(on, { avatar: 'robot' })
+  await run($)
+  await $.session.end({ reason: 'unload', sessionId: 's1' } as never)
+  expect(seen.opened).toBeDefined()
+  await $.session.end({ reason: 'other', sessionId: 's1' } as never)
+  await settle($)
+  expect(seen.opened).toBeUndefined()
 })

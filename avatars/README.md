@@ -103,7 +103,7 @@ turn.
 
 ## Sounds
 
-`sound` names a `.wav` in the avatar's folder, or one from `speaker/sounds`, without the ending:
+`sound` names a `.wav` in the avatar's folder, or one from `host/sounds`, without the ending:
 
 - For anyone: `boing`, `clatter`, `giggle`, `hmph`, `honk`, `laugh`, `pop`, `sparkle`, `squeak`, `tumble`, `whirl`
 - For machines: `beeps`, `whirr`
