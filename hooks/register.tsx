@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
-import type { Aloud, Avatar, Controls, Layers, Line, LineFor, Listener, Presence, Scope, Show, Table, WhenHeard } from '../types'
+import type { Aloud, Avatar, Comes, Controls, Layers, Line, LineFor, Listener, Presence, Scope, Show, Table, WhenHeard } from '../types'
 import { BLEEP, parseAvatar } from './avatars'
 import { ACTING, ask, askAloud, AWAY, feeling, inManner, limits, MODEL, MODELS, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
 import { isSelected } from './layout'
@@ -56,6 +56,11 @@ const SHOWS: { value: Show; label: string }[] = [
   { value: 'voice', label: 'Voice only' },
   { value: 'bubbles', label: 'Bubbles only' },
   { value: 'silent thoughts', label: 'Silent thoughts' },
+]
+const COMES: { value: Comes; label: string }[] = [
+  { value: 'speaking', label: 'When you speak' },
+  { value: 'spoken to', label: 'When somebody speaks' },
+  { value: 'always', label: 'Always' },
 ]
 const TABLES: { value: Table; label: string }[] = [
   { value: 'apart', label: 'Across the screen' },
@@ -622,6 +627,7 @@ const HOSTED = ['avatar', 'speed', 'hideAfter'] as const
 const hosted = (found: Record<string, never>): Partial<Layers['all']> => ({
   ...(typeof found.avatar === 'string' && { avatar: found.avatar }),
   ...(typeof found.you === 'string' && { you: found.you }),
+  ...(COMES.some(({ value }) => value === found.comes) && { comes: String(found.comes) as Comes }),
   ...(TABLES.some(({ value }) => value === found.table) && { table: String(found.table) as Table }),
   ...(isShow(found.show) && { show: found.show }),
   ...(Object.keys(record(found.voices)).length > 0 && { voices: record(found.voices) }),
@@ -670,7 +676,7 @@ const refresh = async ($: EngineInterface) => {
   const { listensWith } = record(await readFile($, 'choices/all')) as { listensWith?: string }
   if (!child && listensWith) await update($, listener, () => ({ with: listensWith, status: 'none' }) as Listener)
   if (JSON.stringify(next) !== JSON.stringify(await read($, layers))) await update($, layers, () => next)
-  const { show: _, voices: __, styles: ___, you: ____, table: _____, ...now } = { ...next.all, ...next.own }
+  const { show: _, voices: __, styles: ___, you: ____, table: _____, comes: ______, ...now } = { ...next.all, ...next.own }
   if (JSON.stringify(now) !== JSON.stringify(await read($, controls))) await update($, controls, () => now)
 }
 
@@ -1137,6 +1143,15 @@ export const register: Register = (on, options) => {
           {you && styleOf(you, all.styles ?? {}, 'all', 'your-style')}
           {you && (
             <Select
+              key="comes"
+              label="Comes up"
+              options={COMES}
+              value={all.comes ?? 'speaking'}
+              onSelect={comes => askHost($, { cmd: 'choose', scope: 'all', comes })}
+            />
+          )}
+          {you && (
+            <Select
               key="table"
               label="Sits"
               options={TABLES}
@@ -1146,7 +1161,7 @@ export const register: Register = (on, options) => {
           )}
           <Text size="footnote" dimColor>
             {people.length > 0
-              ? 'For all sessions. Your avatar comes up when somebody speaks or you do, and shows what you say. Across the screen, one of you may need a megaphone.'
+              ? 'For all sessions. Your avatar shows what you say, across from the one you talk to. Across the screen, one of you may need a megaphone.'
               : 'Ask Claude for one: "Make an avatar of me", with a picture or a description.'}
           </Text>
         </Box>

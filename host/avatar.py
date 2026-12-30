@@ -15,7 +15,7 @@ Out: {"did": "click"}                                    whoever is heard is to 
      {"did": "line", "session": "...", "text": "...", "mood": "..."}   he says something of himself
      {"did": "choose", "session": "...", ...}            the person chose this in his menu
      {"did": "usual", "session": "...", "is": true}      he is to be the avatar of all sessions, or no longer
-     {"did": "you", "style": "..."}                      the person's own avatar: another style or "table", or "is": false to do without
+     {"did": "you", "style": "..."}                      the person's own avatar: another style, "table" or "comes", or "is": false to do without
      {"did": "hide"}
 
 The heads stand in one stack, with whoever speaks in front, or each in a place of his own. A click
@@ -226,7 +226,7 @@ class Crowd:
             self.talker.hear(content, now)
             if content:
                 self.to_front(self.talker)
-                if self.you and content.get("kind") != "poke":
+                if self.you and content.get("kind") != "poke" and self.you.comes != "speaking":
                     self.you.stay(content["at"] + (content["letters"] or [0])[-1])
 
     def meet(self, session, state):

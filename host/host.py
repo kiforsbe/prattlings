@@ -28,7 +28,7 @@ from turns import Turns
 from voices import BLEEP
 
 PROTOCOL = 1
-BUILD = 13  # raise it when the host changes: a plugin with a newer one replaces the host that runs
+BUILD = 14  # raise it when the host changes: a plugin with a newer one replaces the host that runs
 IDLE_EXIT, MODEL_RESTS, GRACE = 300, 300, 10  # seconds
 MOST_SESSIONS, MOST_IN_ALL, MOST_WAITING, LONGEST = 8, 64, 200, 20_000
 
@@ -253,7 +253,7 @@ class Host:
         state = None
         if self.you and not self.choices.are_hidden and any(one.look for one in self.sessions.values()):
             picked = self.choices.of().get("styles", {}).get(self.you.id)
-            state = {"folder": self.you.folder, "style": picked if picked in self.you.styles else self.you.styles[0], "table": self.choices.of().get("table", "apart")}
+            state = {"folder": self.you.folder, "style": picked if picked in self.you.styles else self.you.styles[0], "table": self.choices.of().get("table", "apart"), "comes": self.choices.of().get("comes", "speaking")}
         if state != self.you_shown:
             self.you_shown = state
             self.screen.update(YOU, state)
@@ -306,7 +306,7 @@ class Host:
         if is_for_all and not session.connection.is_panel:
             raise Refused("scope", "only this session's settings can be changed here")
         # Which model listens takes room on the disk and in memory, so that is one choice for all.
-        change = checked(given, *SUGGESTIONS, *(["listensWith", "comesWhenCalled", "you", "table"] if is_for_all else []))
+        change = checked(given, *SUGGESTIONS, *(["listensWith", "comesWhenCalled", "you", "table", "comes"] if is_for_all else []))
         whose = None if is_for_all else session.id
         voice, style = change.pop("voice", None), change.pop("style", None)
         if change:
@@ -381,7 +381,7 @@ class Host:
                     self.choices.change_for(self.you.id, "styles", str(message["style"]))
                 elif message.get("is") is False:
                     self.choices.change({"you": "none"})
-                self.choices.change(checked(message, "table"))
+                self.choices.change(checked(message, "table", "comes"))
                 self.find_you()
                 self.tell_you()
                 self.changed_for_all()

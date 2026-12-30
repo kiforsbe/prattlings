@@ -576,6 +576,9 @@ test("the person's own avatar is chosen under You, and is none of Claude's", asy
   expect((await props('you')).value).toBe('person') // the first there is, until something is chosen
   await ui.select({ key: 'your-style', value: 'anime' })
   expect(JSON.parse(seen.files.all!).styles).toEqual({ person: 'anime' })
+  expect((await props('comes')).value).toBe('speaking')
+  await ui.select({ key: 'comes', value: 'always' })
+  expect([(await props('comes')).value, JSON.parse(seen.files.all!).comes]).toEqual(['always', 'always'])
   await ui.select({ key: 'table', value: 'podcast' })
   expect([(await props('table')).value, JSON.parse(seen.files.all!).table]).toEqual(['podcast', 'podcast'])
   await ui.select({ key: 'you', value: 'none' })

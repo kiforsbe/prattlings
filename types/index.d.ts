@@ -66,7 +66,10 @@ export type Controls = {
 }
 
 /** What the avatars' own menus change too, so it lives in files in the speech folder. A voice '' is the avatar's own, a style '' his usual one. `you` is the person's avatar, for all sessions: without it, the first there is. */
-export type Shown = { show: Show; voices: Record<string, string>; styles?: Record<string, string>; you?: string; table?: Table }
+export type Shown = { show: Show; voices: Record<string, string>; styles?: Record<string, string>; you?: string; table?: Table; comes?: Comes }
+
+/** When the person's avatar comes up: when he speaks, also when somebody else does, or always. */
+export type Comes = 'speaking' | 'spoken to' | 'always'
 
 /** How far apart the person's avatar and the other one sit. */
 export type Table = 'apart' | 'conference' | 'dinner' | 'podcast'

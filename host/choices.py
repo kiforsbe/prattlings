@@ -9,6 +9,7 @@ and all.json only:
     listensWith the model that turns speech into text, or "none"
     you         the avatar that stands for the person, or "none"; without it, the first there is
     table       how far the two sit apart: "apart", "conference", "dinner" or "podcast"
+    comes       when the person's avatar comes up: "speaking", "spoken to" or "always"
     comesWhenCalled  whether the microphone waits for the avatars' names
 """
 import json
@@ -17,7 +18,7 @@ import re
 import time
 from pathlib import Path
 
-from figure import TABLES
+from figure import COMES, TABLES
 from models import MODELS
 from voices import is_voice
 
@@ -36,6 +37,7 @@ def is_style(value):
 FITS = {
     "avatar": lambda v: isinstance(v, str) and 0 < len(v) <= 100,
     "you": lambda v: isinstance(v, str) and 0 < len(v) <= 100,
+    "comes": lambda v: isinstance(v, str) and v in COMES,
     "table": lambda v: isinstance(v, str) and v in TABLES,
     "voice": lambda v: v == "" or is_voice(v),
     "speed": lambda v: _is_number(v, 0.5, 2),

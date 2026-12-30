@@ -69,6 +69,7 @@ def load_avatar(folder, style=None):
     return {**look, "image": str(image), "pokes": pokes, "lines": lines, "leaves": leaves}
 
 
+COMES = ("speaking", "spoken to", "always")  # when the person's avatar is there: when he speaks, also when somebody else does
 TABLES = {"apart": None, "conference": 2, "dinner": 2, "podcast": 0.5}  # how far the two sit apart, in widths of a figure; None is across the screen
 
 

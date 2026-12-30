@@ -360,7 +360,7 @@ You start as today: click the avatar you want to talk to, or call his name. What
 
 | | With an avatar of your own | Without |
 |---|---|---|
-| Baron Soot starts to speak | Yours comes up across from him, and leaves 15 seconds after the last word | |
+| Baron Soot starts to speak | Yours stays away, unless **Comes up** is set to **When somebody speaks** or **Always**. The first proved to be a bother | |
 | You click Baron Soot, or call him | He listens, and yours comes up to face him | He listens |
 | The moving line, and your words while you speak | In **your** bubble | In his bubble |
 | The half second to think again, before it is sent | In your bubble. A click on either of you stops it | In his |

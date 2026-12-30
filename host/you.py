@@ -1,17 +1,19 @@
 """The avatar of the person: he stands across from the one the person talks to, looks at him, and has the person's words in his bubble.
 
-He comes when somebody begins to speak, or when the person speaks to somebody, and leaves a little after the last word.
+He comes when the person speaks to somebody, and leaves a little after the last word. If the person wants that, he also comes
+when somebody else begins to speak, or is always there.
 """
 import os
 import time
 import tkinter as tk
 
-from figure import BOX, TABLES, across_from, mirrored_to_look
+from figure import BOX, COMES, TABLES, across_from, mirrored_to_look
 from head import CLEAR, SHOWN, STEP, Head
 from screen import YOU
 from table import Table
 
 STAYS = 15  # seconds after the last word: time to think of an answer
+STAYS_SHORT = 4  # when he is only there to speak
 
 
 class You(Head):
@@ -32,10 +34,14 @@ class You(Head):
         return next((head for head in there if head.ear), there[0] if there else None)
 
     def stay(self, last_word):
-        self.until = max(self.until, last_word + STAYS)
+        self.until = max(self.until, last_word + (STAYS_SHORT if self.comes == "speaking" else STAYS))
 
     def leaves_by(self):
         return "sink"  # quick, and his bubble is in its place at once
+
+    @property
+    def comes(self):
+        return (self.state or {}).get("comes") or "speaking"
 
     @property
     def sits(self):
@@ -109,7 +115,7 @@ class You(Head):
             self.appear()
 
     def wants_to_go(self, now, said_until):
-        return not self.ear and (now > self.until or not self.other)
+        return not self.ear and (not self.other or now > self.until and self.comes != "always")
 
     def release(self, event):
         other, grabbed, self.grabbed = self.other, self.grabbed, None
@@ -141,6 +147,11 @@ class You(Head):
         for name, label in zip(TABLES, ("Across the screen", "At a conference table", "At a dinner table", "At a podcast desk")):
             tables.add_radiobutton(label=label, variable=self.sits_at, value=name, command=lambda: self.crowd.tell({"did": "you", "table": self.sits_at.get()}))
         menu.add_cascade(label="Sits", menu=tables)
+        comes = tk.Menu(self.root, tearoff=0)
+        self.comes_up = tk.StringVar(self.root, self.comes)
+        for name, label in zip(COMES, ("When I speak", "When somebody speaks", "Always")):
+            comes.add_radiobutton(label=label, variable=self.comes_up, value=name, command=lambda: self.crowd.tell({"did": "you", "comes": self.comes_up.get()}))
+        menu.add_cascade(label="Comes up", menu=comes)
         menu.add_command(label="Straight across again", command=self.back, state="normal" if self.crowd.moved else "disabled")
         menu.add_command(label="Do without my avatar", command=lambda: self.crowd.tell({"did": "you", "is": False}))
         menu.tk_popup(event.x_root, event.y_root)

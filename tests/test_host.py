@@ -298,9 +298,9 @@ class Settings(Served):
         self.assertIsNone(panel.wait("opened")["avatar"])  # he speaks for nobody
         self.assertIsNone(you())  # and there is nobody to talk to yet
         panel("choose", avatar="cat")
-        self.assertEqual(you(), {"folder": folder.as_posix(), "style": "plush", "table": "apart"})
-        self.host.hear({"did": "you", "style": "anime"}), self.host.hear({"did": "you", "table": "podcast"})
-        self.assertEqual((you()["style"], you()["table"]), ("anime", "podcast"))
+        self.assertEqual(you(), {"folder": folder.as_posix(), "style": "plush", "table": "apart", "comes": "speaking"})
+        self.host.hear({"did": "you", "style": "anime"}), self.host.hear({"did": "you", "table": "podcast"}), self.host.hear({"did": "you", "comes": "always"}), self.host.hear({"did": "you", "comes": "never"})
+        self.assertEqual((you()["style"], you()["table"], you()["comes"]), ("anime", "podcast", "always"))
         self.assertEqual(panel("choose", scope="all", you="none"), [])
         self.assertIsNone(you())
         panel("choose", scope="all", you="me")
@@ -310,7 +310,7 @@ class Settings(Served):
         panel("choose", avatar="cat")
         self.host.hear({"did": "you", "is": False})
         self.assertIsNone(you())
-        self.assertEqual(self.host.choices.of(), {"you": "none", "table": "podcast", "styles": {"me": "anime"}})
+        self.assertEqual(self.host.choices.of(), {"you": "none", "table": "podcast", "comes": "always", "styles": {"me": "anime"}})
         panel("choose", scope="all", you="me"), panel("close", session="abc-1")
         self.assertIsNone(you())
 
