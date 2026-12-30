@@ -35,7 +35,9 @@ Running `scripts/setup.ps1` again repairs missing packages and model files.
 2. Does he say that he cannot use the microphone? In Windows, look under Settings > Privacy & security > Microphone:
    desktop apps must be allowed to use it. The one set as default is used.
 3. Do the bars in his bubble hardly move? Then the wrong microphone is the default, or it is too quiet.
-4. Words in the bubble but not in the message box: open that session. They wait until a question that is in the way has
+4. He does not come when you call him? Say "Hey" first, and the whole name. Only avatars that are there come, and none
+   while a message from another is being listened to. `names: ...` in the log means trouble with the microphone.
+5. Words in the bubble but not in the message box: open that session. They wait until a question that is in the way has
    been answered.
 
 ## Keep reports safe

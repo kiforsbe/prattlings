@@ -18,6 +18,7 @@ from pathlib import Path
 import looks
 import web
 from alone import log, start_alone
+from calling import Calling
 from choices import Choices, checked
 from listening import Listening
 from screen import Screen
@@ -27,7 +28,7 @@ from turns import Turns
 from voices import BLEEP
 
 PROTOCOL = 1
-BUILD = 4  # raise it when the host changes: a plugin with a newer one replaces the host that runs
+BUILD = 5  # raise it when the host changes: a plugin with a newer one replaces the host that runs
 IDLE_EXIT, MODEL_RESTS, GRACE = 300, 300, 10  # seconds
 MOST_SESSIONS, MOST_IN_ALL, MOST_WAITING, LONGEST = 8, 64, 200, 20_000
 
@@ -94,7 +95,7 @@ class Host:
         self.passing = {}  # by name: clients that only say something, and how many of their sentences are not over yet
         self.choices, self.turns, self.maker = Choices(home), Turns(), Maker(home)
         self.screen, self.heard = Screen(home, self.hear), None  # who is being heard just now
-        self.listening = Listening(self)
+        self.listening, self.calling = Listening(self), Calling(self)
         self.sounds = queue.Queue(maxsize=3)  # small, so that sound is made only a little ahead of what is heard
         self.warm_up = threading.Event()
         self.panel, self.last_needed, self.last_spoken = secrets.token_urlsafe(24), time.monotonic(), time.monotonic()
@@ -286,13 +287,16 @@ class Host:
         if is_for_all and not session.connection.is_panel:
             raise Refused("scope", "only this session's settings can be changed here")
         # Which model listens takes room on the disk and in memory, so that is one choice for all.
-        change = checked(given, *SUGGESTIONS, *(["listensWith"] if is_for_all else []))
+        change = checked(given, *SUGGESTIONS, *(["listensWith", "comesWhenCalled"] if is_for_all else []))
         whose = None if is_for_all else session.id
         voice = change.pop("voice", None)
         if change:
             self.choices.change(change, whose)
         if "listensWith" in change:
             self.listening.prepare()
+        if change.get("comesWhenCalled"):
+            self.listening.prepare("names")
+        if "listensWith" in change or "comesWhenCalled" in change:
             self.tell_panels()
         if "avatar" in change and self.choices.are_hidden:  # who picks an avatar wants to see him
             self.choices.hide(False)
@@ -443,6 +447,7 @@ class Host:
                         stream.start()
                         stream_rate = rate
                     said.begin()
+                    self.calling.before_saying(text, len(samples) / rate)
                     self.heard = said
                     self.screen.send({"do": "words", "content": {
                         "text": text[:2000], "mood": said.mood, "kind": said.kind, "session": said.session.id,
@@ -489,6 +494,7 @@ class Host:
                 self.close(session)
             self.screen.check(now)
             self.listening.check(now)
+            self.calling.check(now)
             if self.is_retiring:
                 return self.turns.under_way > 0
             if self.clients or self.sessions or self.turns.is_held(now):

@@ -3,15 +3,21 @@
     python ears.py <speech folder> moonshine|parakeet
 
 In:  {"do": "listen"}   {"do": "finish"}   {"do": "forget"}
+     {"do": "listen", "name": "Baron Soot"}   he was called: the sound comes from names.py, not from the microphone, with
+         the name in it. That and what was said before it are taken out of the text
+     {"do": "sound", "data": "..."}
 Out: {"did": "hearing", "level": 0.4, "text": "so far"}     now and then, while the microphone is open
      {"did": "heard", "text": "..."}   {"did": "nothing"}   {"did": "failed", "message": "..."}
 
 A program of its own, because a model takes much memory: that is all given back when it ends, which it does with its
 input. What the microphone hears stays in memory, and is forgotten after each time.
 """
+import base64
+import difflib
 import json
 import os
 import queue
+import re
 import sys
 import threading
 import time
@@ -81,7 +87,8 @@ class Moonshine:
         self.model = moonshine_voice.Transcriber(models.moonshine_files(home), moonshine_voice.ModelArch.SMALL_STREAMING)
         self.stream = None
 
-    def begin(self):
+    def begin(self, name=None):
+        self.model.set_keyterms([name] if name else None)  # so that it is spelled as it should be
         self.stream = self.model.create_stream(update_interval=0.4)
         self.stream.start()
         self.lines = []
@@ -122,7 +129,7 @@ class Parakeet:
         folder = models.folder_of(home, "parakeet")
         self.model = onnx_asr.load_model("nemo-parakeet-tdt-0.6b-v3", folder, quantization="int8", providers=["CPUExecutionProvider"])
 
-    def begin(self):
+    def begin(self, name=None):
         pass
 
     def add(self, block):
@@ -181,6 +188,44 @@ class Recording(Microphone):
         self.is_open = False
 
 
+class Wire:
+    """Sound that names.py has heard already, and goes on hearing."""
+
+    def __init__(self):
+        self.blocks, self.rest = queue.Queue(), np.zeros(0, np.float32)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        pass
+
+    def put(self, data):
+        sound = np.concatenate([self.rest, np.frombuffer(base64.b64decode(data), "<i2").astype(np.float32) / 32767])
+        whole = len(sound) // BLOCK * BLOCK
+        for start in range(0, whole, BLOCK):
+            self.blocks.put(sound[start:start + BLOCK])
+        self.rest = sound[whole:]
+
+
+def after_name(text, name):
+    """What follows the name near the beginning of the text, however it was spelled there. The end of what was said before
+    he was called may stand in front of it."""
+    plain = lambda some: re.sub(r"[^a-z]", "", some.lower())
+    words, best, end = list(re.finditer(r"\S+", text)), 0.7 if " " in name else 0.85, 0  # a short name is like more words
+    for first in range(min(8, len(words))):
+        for last in range(first, min(first + 3, len(words))):
+            some = text[words[first].start():words[last].end()]
+            if re.search(r"[,.!?;:]\s", some):
+                break  # a name does not go on after that
+            alike = difflib.SequenceMatcher(None, plain(some), plain(name)).ratio()
+            alike += 0.15 * (last - first + 1 == len(name.split()))
+            if alike > best:
+                best, end = alike, words[last].end()
+    rest = text[end:].lstrip(" ,.!?;:-") if end else text
+    return rest[:1].upper() + rest[1:]
+
+
 class Ears:
     def __init__(self, home, kind, orders, tell):
         self.home, self.kind, self.orders, self.tell = home, kind, orders, tell
@@ -193,15 +238,16 @@ class Ears:
         except queue.Empty:
             return None
 
-    def listen(self):
+    def listen(self, wire=None, name=None):
         """Returns False when the host has gone."""
-        sound, pause, told = [], Pause(), 0.0
-        with (Recording if "SPOKEN_REPLIES_MICROPHONE" in os.environ else Microphone)() as microphone:
+        sound, pause, told, text = [], Pause(), 0.0, None
+        clean = (lambda text: after_name(text, name)) if name else (lambda text: text)
+        with wire or (Recording if "SPOKEN_REPLIES_MICROPHONE" in os.environ else Microphone)() as microphone:
             self.tell(did="hearing", level=0, text="")
             if not self.model:
                 self.is_speech, self.model = Silero(self.home), KINDS[self.kind](self.home)
             self.is_speech.forget()
-            self.model.begin()
+            self.model.begin(name)
             while True:
                 order = self.order()
                 if order == "finish":
@@ -220,22 +266,29 @@ class Ears:
                     self.model.forget()
                     self.tell(did="nothing")
                     return True
+                if over and name:
+                    text = clean(self.model.finish(np.concatenate(sound)).strip())
+                    if not text:  # only his name so far: the person waits for him to look up
+                        pause = Pause()
+                        self.model.begin(name)
+                        continue
                 if over:
                     break
                 if time.monotonic() - told > TELL_EVERY:
                     told = time.monotonic()
-                    self.tell(did="hearing", level=round(min(1.0, float(np.sqrt((block ** 2).mean())) * 12), 2), text=self.model.text)
+                    self.tell(did="hearing", level=round(min(1.0, float(np.sqrt((block ** 2).mean())) * 12), 2), text=clean(self.model.text))
         # The microphone is closed before the words are worked out.
-        text = self.model.finish(np.concatenate(sound)).strip() if sound and pause.speech else ""
+        if text is None:
+            text = clean(self.model.finish(np.concatenate(sound)).strip()) if sound and (pause.speech or name) else ""
         self.tell(did="heard", text=text) if text else self.tell(did="nothing")
         return True
 
     def run(self):
         while (order := self.orders.get()) != "end":
-            if order != "listen":
+            if order != "listen" and not isinstance(order, tuple):
                 continue
             try:
-                if not self.listen():
+                if not self.listen(*order[1:] if isinstance(order, tuple) else ()):
                     return
             except Exception as error:  # no microphone, or it was unplugged
                 self.tell(did="failed", message=f"{type(error).__name__}: {error}"[:300])
@@ -245,8 +298,17 @@ def main():
     orders = queue.Queue()
 
     def read():
+        wire = None
         for line in sys.stdin.buffer:
-            orders.put(json.loads(line).get("do"))
+            order = json.loads(line)
+            if order["do"] == "sound":
+                if wire:
+                    wire.put(order["data"])
+            elif order.get("name"):
+                wire = Wire()
+                orders.put(("listen", wire, order["name"]))
+            else:
+                orders.put(order["do"])
         orders.put("end")
 
     threading.Thread(target=read, daemon=True).start()

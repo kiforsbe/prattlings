@@ -8,6 +8,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tarfile
 import urllib.request
 from pathlib import Path
 
@@ -22,6 +23,13 @@ MODELS = {
         ("decoder_joint-model.int8.onnx", 23_543_873), ("encoder-model.int8.onnx", 636_386_400),
     )},
 }
+# Hears nothing but the names of avatars. It is there for calling them, beside one of the others.
+NAMES = {
+    "packages": ("sherpa-onnx==2.0.4", "sentencepiece==0.2.3"), "module": "sherpa_onnx",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2",
+    "digest": "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a",
+    "files": ("bpe.model", "tokens.txt", *(f"{part}-epoch-12-avg-2-chunk-16-left-64{small}.onnx" for part, small in (("encoder", ".int8"), ("decoder", ""), ("joiner", ".int8")))),
+}
 
 
 def folder_of(home, name):
@@ -30,7 +38,8 @@ def folder_of(home, name):
 
 def is_there(home, name):
     """Whether it can be used: the last thing that fetching leaves behind is a mark that all is there."""
-    return name in MODELS and (folder_of(home, name) / "ready").exists() and importlib.util.find_spec(MODELS[name]["module"]) is not None
+    known = {**MODELS, "names": NAMES}
+    return name in known and (folder_of(home, name) / "ready").exists() and importlib.util.find_spec(known[name]["module"]) is not None
 
 
 def moonshine_files(home):
@@ -58,17 +67,38 @@ def download(url, path, size, digest=None, tick=lambda count: None):
     part.replace(path)
 
 
-def install(package):
+def install(*packages):
     uv = shutil.which("uv") or next((str(path) for path in (Path.home() / ".local" / "bin").glob("uv*") if path.stem == "uv"), None)
     if not uv:
         raise FileNotFoundError("uv is needed: https://docs.astral.sh/uv/")
     quiet = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
-    done = subprocess.run([uv, "pip", "install", "--python", sys.executable, package], capture_output=True, text=True, **quiet)
+    done = subprocess.run([uv, "pip", "install", "--python", sys.executable, *packages], capture_output=True, text=True, **quiet)
     if done.returncode:
         raise RuntimeError((done.stderr.strip().splitlines() or ["the package could not be installed"])[-1][:200])
 
 
+def fetch_names(home):
+    folder = folder_of(home, "names")
+    folder.mkdir(parents=True, exist_ok=True)
+    install(*NAMES["packages"])
+    packed = folder / "packed.tar.bz2"
+    with urllib.request.urlopen(NAMES["url"], timeout=60) as source:
+        data = source.read()
+    if hashlib.sha256(data).hexdigest() != NAMES["digest"]:
+        raise ValueError("the model for names did not arrive as it should")
+    packed.write_bytes(data)
+    with tarfile.open(packed) as pack:
+        for member in pack:
+            file = Path(member.name).name
+            if member.isfile() and file in NAMES["files"]:  # by their names only, wherever the archive wants them
+                (folder / file).write_bytes(pack.extractfile(member).read())
+    packed.unlink()
+    (folder / "ready").write_text("")
+
+
 def fetch(home, name):
+    if name == "names":
+        return fetch_names(home)
     model, folder = MODELS[name], folder_of(home, name)
     folder.mkdir(parents=True, exist_ok=True)
     install(model["package"])

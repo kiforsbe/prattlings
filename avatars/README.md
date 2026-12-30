@@ -19,6 +19,7 @@ avatars/
 | `format` | Always `1`. |
 | `name` | As shown in the menu, up to 20 letters. |
 | `voice` | `"bleep"`, or a Kokoro voice such as `"af_heart"` or `"bm_george"`. The full list is in the plugin's settings. |
+| `called` | Optional: another name to call him by, when his own is hard to hear. Two words or three syllables work best. |
 | `mumble` | What his mumbling is called in his Voice menu, such as `Hoot-talk`. |
 | `human` | His human voice, a Kokoro one that suits him. It stands beside his mumbling at the top of his Voice menu. |
 | `bleep` | Only for the bleep voice, all optional: `pitch` in Hz (50 to 600), `letter` and `grunt` in seconds for each letter and syllable, `mouth` (0.4 to 2.5, higher sounds smaller), and for cats `meow` and `purr` (0 to 1). |

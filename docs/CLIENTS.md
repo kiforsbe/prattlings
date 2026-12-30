@@ -141,7 +141,7 @@ Open a session with `"listens": true`, and a click on its avatar lets the person
 - With `"confirm": 3` in `open`, the words are first shown for three seconds, at most ten. `isSure` is then `true`,
   or `false` when the person clicked in that time: they do not want it done just like that, so ask, or let them
   correct it.
-- Only a click opens the microphone. There is no message for it, and you get the words, never the sound.
+- Only the person opens the microphone, with a click or by calling the avatar. There is no message for it, and you get the words, never the sound.
 - Speech is misheard now and then. Do nothing that cannot be undone on the strength of it.
 
 ## Settings, and who decides

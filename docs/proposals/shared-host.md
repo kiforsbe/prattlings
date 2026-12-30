@@ -1,6 +1,6 @@
 # Proposal: a shared host that any program can use
 
-> **Steps 1, 2, 3a and 4 are built**, the rest is a draft: see [the way there](#the-way-there). What is there now is in
+> **Steps 1, 2, 3a, 4 and 5 are built**, the rest is a draft: see [the way there](#the-way-there). What is there now is in
 > [the architecture](../../ARCHITECTURE.md) and [the guide for clients](../CLIENTS.md); where they differ, those
 > are right. This describes how things look when programs other than Claude can show an avatar
 > and speak. Parts marked **new**, **changed**
@@ -415,6 +415,17 @@ flowchart LR
 - **It will be wrong now and then.** Names of two words are safer than short ones. An avatar can bring another name to be
   called by in his `avatar.json`. When he wakes for nothing, he goes quiet again after eight seconds, and nothing is sent.
 
+Measured with Kokoro's voices, noise added, and chatter before each name:
+
+| | Heard |
+|---|---|
+| "Hey" and the name | 36 of 40 |
+| The name and a request in one breath | 31 of 40 |
+| The name alone | 29 of 40 |
+| For nothing, in about six minutes of talk with words that sound alike | 3 times, always "Quill", for "quilt" and "quieter" |
+
+It takes 2 to 4 % of one processor core and 80 MB of memory.
+
 ### What it is not
 
 - **He does not listen by himself**, unless you switch on [his name](#calling-him-by-name). Without that, no microphone
@@ -750,7 +761,7 @@ client. The browser may still ask for permission of its own, or refuse.
 | 3a, **built** | [For other AIs](#other-ais): a skill and an MCP server | Other AIs can speak |
 | 3b | Muting programs, and allowing websites; until then every website is refused | You have a say in who speaks |
 | 4, **built** | Listening: measure both models, then `ears.py`, the click, `heard`, and the two settings | You can talk to Claude through his avatar |
-| 5 | Calling an avatar by his name | You can talk to Claude without touching anything |
+| 5, **built** | Calling an avatar by his name | You can talk to Claude without touching anything |
 
 The command line `speak` was dropped: one `curl` does the same.
 

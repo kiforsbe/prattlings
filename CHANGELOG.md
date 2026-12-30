@@ -7,6 +7,7 @@ Notable changes to Spoken replies are recorded here.
 ### Added
 
 - Talking to Claude: click an avatar and speak, and your words land in the message box of his session, or go to Claude at once. It is off until you choose a model in the settings panel: Moonshine for English, or Parakeet for 25 languages. Both run on your computer.
+- Calling an avatar by his name: "Hey Baron Soot, run the tests again." The name chooses the session. Off unless you switch on **Comes when called**, as the microphone is then always open.
 - Other programs can be spoken to as well, with `listens`, and can show something in the bubble without saying it, with `quietly`.
 
 ### Changed

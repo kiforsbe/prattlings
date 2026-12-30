@@ -21,6 +21,8 @@ Only when a model that listens is chosen in the settings panel, the host downloa
 | [Moonshine](https://github.com/moonshine-ai/moonshine) Small Streaming, English, and moonshine-voice 0.1.6 | MIT |
 | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, in the [ONNX version](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx) by istupakov, made smaller (int8) | CC-BY-4.0 |
 | [onnx-asr](https://github.com/istupakov/onnx-asr) 0.13.0 | MIT |
+| [Keyword model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models) zipformer-gigaspeech-3.3M, for calling by name, and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4 | Apache-2.0 |
+| [sentencepiece](https://github.com/google/sentencepiece) 0.2.3, for the same | Apache-2.0 |
 | [Silero VAD](https://github.com/snakers4/silero-vad) 6.2.1 | MIT |
 
 The avatars' pictures were generated with an image model from the prompts in `tools/art`. Their noises

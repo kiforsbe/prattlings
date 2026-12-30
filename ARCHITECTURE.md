@@ -77,6 +77,7 @@ The folders follow that: `host/` knows nothing of Claude, and what only the plug
 | `host/thing.py` | What a cat pushes off the edge: a small window that falls down the screen |
 | `host/listening.py` | Being spoken to: to whom, who is silent meanwhile, and where the words go |
 | `host/ears.py` | The microphone and speech to text, a program of its own |
+| `host/calling.py`, `host/names.py` | Calling an avatar by his name: whom to wait for, and the program that waits |
 | `host/models.py` | The models for that, and fetching them |
 | `host/helper.py` | What `avatar.py` and `ears.py` have in common: programs that the host starts and talks to |
 | `host/alone.py` | Starting the host so that it goes on by itself, and the log |
@@ -356,6 +357,12 @@ sequenceDiagram
 - Moonshine shows words while they are spoken, and works them out once more as a whole at the end. Parakeet only
   does the latter.
 - `hold()` stops the sound of other sessions in the middle of a sentence, and lets it go on afterwards.
+- **By name**: `names.py` runs as long as somebody can be called, with a model that knows only the names. On a call it
+  hands over the sound from before the name, so that no word is lost while the large model loads. `ears.py` turns all of
+  it into text and drops everything up to the name; where in the sound that ends cannot be told well enough to cut there.
+  When nothing follows, he goes on listening.
+- Two `Attention`s listen for names, one without end and one that begins afresh in quiet moments: each misses names that
+  the other hears. While an avatar says a name himself, both are deaf.
 - `takeIn()` keeps the words when the session has no message box on the screen, and tries again every two seconds.
 
 ## The avatar program

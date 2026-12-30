@@ -124,6 +124,11 @@ Then click an avatar and speak. Everybody falls silent, and he shows what he hea
 finishes, another click does so at once, and a right-click forgets it. Your words land in the message box of his session,
 or wait until you open it. With **When heard** on **Send** they go to Claude after half a second, unless you click him.
 
+Switch on **Comes when called**, and you need no click: "Hey Baron Soot, run the tests again." The name also chooses the
+session. For this the microphone is open all the time, and Windows shows it. A tiny model on your computer looks for the
+names in what it hears, and the rest is forgotten at once. He misses his name now and then, and seldom comes for
+nothing; "Hey" helps, and long names work better than short ones.
+
 **Shift** and click teases him, as a click does while no model is chosen.
 
 ## Avatars for your other programs

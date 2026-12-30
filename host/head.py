@@ -254,6 +254,8 @@ class Head:
 
     def listen(self, ear, now):
         """What he has heard so far, how loud it is, or for how long it is still shown; None when that is over."""
+        if ear and ear.get("was_called"):  # who called him may not be looking
+            self.crowd.play(sound_file(self.folder, "pop"))
         if ear and not self.ear:
             self.crowd.to_front(self)
             self.dismissed, self.levels = None, [0] * BARS

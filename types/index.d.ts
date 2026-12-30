@@ -14,7 +14,7 @@ export type Show = 'both' | 'voice' | 'bubbles' | 'silent thoughts'
 export type WhenHeard = 'fill' | 'send'
 
 /** The model that turns speech into text, for all sessions, and whether it can be used yet. */
-export type Listener = { with: string; status: 'none' | 'fetching' | 'ready' | 'failed'; done?: number | null; message?: string | null }
+export type Listener = { with: string; status: 'none' | 'fetching' | 'ready' | 'failed'; done?: number | null; message?: string | null; names?: 'off' | 'fetching' | 'ready' | 'failed' }
 
 export type Line = { say: string; mood?: string }
 

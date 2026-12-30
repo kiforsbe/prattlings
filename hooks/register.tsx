@@ -76,6 +76,16 @@ const LISTENS_ABOUT: Record<string, string> = {
   moonshine: 'Moonshine shows your words while you speak. A download of about 160 MB, and 350 MB of memory while in use.',
   parakeet: 'Parakeet is for other languages: good in English, weaker in Swedish. A download of about 660 MB, and 1.5 GB of memory while in use.',
 }
+const CALLED = [
+  { value: 'off', label: 'Off' },
+  { value: 'on', label: 'On' },
+]
+const CALLED_ABOUT = {
+  off: 'For all sessions. On: say "Hey NAME" and what you want, without a click. The microphone is then always open. The sound is only searched for the names, on this computer, and forgotten.',
+  fetching: 'For all sessions. A small model for the names is being fetched, about 40 MB.',
+  ready: 'For all sessions. Say "Hey NAME, run the tests again", or only his name and wait for the bubble. The microphone is open all the time.',
+  failed: 'The model for the names could not be fetched. Switch it off and on to try again.',
+} as const
 const WHEN_HEARD: { value: WhenHeard; label: string }[] = [
   { value: 'fill', label: 'Fill in' },
   { value: 'send', label: 'Send' },
@@ -1111,6 +1121,20 @@ export const register: Register = (on, options) => {
               }`}
             </Text>
           </Box>
+          {listening.with !== 'none' && (
+            <Box flexDirection="column" gap="xs">
+              <Select
+                key="called"
+                label="Comes when called"
+                options={CALLED}
+                value={(listening.names ?? 'off') === 'off' ? 'off' : 'on'}
+                onSelect={picked => askHost($, { cmd: 'choose', scope: 'all', comesWhenCalled: picked === 'on' })}
+              />
+              <Text size="footnote" dimColor>
+                {CALLED_ABOUT[listening.names ?? 'off'].replace('NAME', worn?.name ?? 'Baron Soot')}
+              </Text>
+            </Box>
+          )}
           {listening.with !== 'none' && (
             <Box flexDirection="column" gap="xs">
               <Select

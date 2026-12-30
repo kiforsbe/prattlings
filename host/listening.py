@@ -22,6 +22,7 @@ class Ear:
     def __init__(self, session):
         self.session, self.began = session, time.monotonic()
         self.is_open = True  # the microphone is
+        self.was_called = False
         self.is_decided = False
 
 
@@ -38,6 +39,11 @@ class Listening(Helper):
     def chosen(self):
         return self.host.choices.of().get("listensWith", "none")
 
+    @property
+    def names_status(self):
+        there = models.is_there(self.home, "names")
+        return "off" if not self.host.calling.is_wanted else "ready" if there else "fetching" if "names" in self.fetching else "failed"
+
     def can_hear(self, session):
         return session.listens and session.look is not None and models.is_there(self.home, self.chosen)
 
@@ -47,13 +53,14 @@ class Listening(Helper):
         is_there = models.is_there(self.home, name)
         return {
             "with": name, "status": "none" if name == "none" else "ready" if is_there else "fetching" if name in self.fetching else "failed",
-            "done": self.fetching.get(name), "message": None if is_there else self.trouble,
+            "done": self.fetching.get(name), "message": None if is_there else self.trouble, "names": self.names_status,
         }
 
-    def prepare(self):
-        """Another model was chosen: fetches it when it is not here yet."""
-        name = self.chosen
-        self.end()
+    def prepare(self, name=None):
+        """Another model was chosen, or "names": fetches it when it is not here yet."""
+        if not name:
+            name = self.chosen
+            self.end()
         if name != "none" and not models.is_there(self.home, name) and name not in self.fetching:
             self.fetching[name], self.trouble = 0, None
             threading.Thread(target=self.fetch, args=(name,), daemon=True).start()
@@ -95,8 +102,31 @@ class Listening(Helper):
             return
         if ear:
             self.forget()
-        if not self.can_hear(session):
-            return
+        if self.can_hear(session):
+            self.begin(session, {"do": "listen"})
+
+    def called(self, session, name):
+        """The same, but he was called by name. Returns whether he listens now."""
+        if self.is_open:
+            return False
+        if self.ear:
+            self.decide(self.ear, bool(self.ear.session.confirms) or None)
+        self.begin(session, {"do": "listen", "name": name})
+        self.ear.was_called = True
+        self.show(level=0, text="", was_called=True)
+        return True
+
+    def pass_on(self, data):
+        if self.is_open and self.ear.was_called:
+            self.send({"do": "sound", "data": data})
+
+    def close(self, ear):
+        """The microphone is not needed any more, at least not for this."""
+        ear.is_open = False
+        if ear.was_called:
+            self.host.calling.enough()
+
+    def begin(self, session, order):
         self.host.stop(session)
         self.host.quiet(session)
         self.ear, self.last = Ear(session), time.monotonic()
@@ -105,7 +135,7 @@ class Listening(Helper):
             self.kind = self.chosen
             self.start(self.kind)
         self.show(level=0, text="")
-        self.send({"do": "listen"})
+        self.send(order)
 
     def forget(self, session=None):
         ear = self.ear
@@ -114,6 +144,7 @@ class Listening(Helper):
             if ear.is_open:
                 self.send({"do": "forget"})
             self.show(None)
+            self.close(ear)
             self.ear = None
 
     def show(self, is_shown=True, **ear):
@@ -129,7 +160,7 @@ class Listening(Helper):
             if did == "hearing":
                 self.show(level=message["level"], text=message["text"])
                 return
-            ear.is_open = False
+            self.close(ear)
             if did == "heard":
                 wait = ear.session.confirms
                 self.show(text=message["text"], seconds=wait or SHOWN, is_asking=bool(wait))
@@ -144,7 +175,7 @@ class Listening(Helper):
             if did == "failed":
                 log(self.home, f"ears: {message.get('message')}")
                 self.host.speak(ear.session, {"text": "I cannot use the microphone. Is it plugged in and allowed?", "mood": "worried", "kind": "poke"})
-            else:
+            elif not ear.was_called:  # called for nothing, most likely, he goes quiet again without a word
                 self.host.remark_or(ear.session, "misheard", "I did not catch that.")
 
     def decide(self, ear, is_sure):

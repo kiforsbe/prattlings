@@ -6,6 +6,7 @@ all.json holds what counts for all, and <session>.json what counts for one. Both
     speed, hideAfter, show
 and all.json only:
     listensWith the model that turns speech into text, or "none"
+    comesWhenCalled  whether the microphone waits for the avatars' names
 """
 import json
 import os
@@ -30,6 +31,7 @@ FITS = {
     "show": lambda v: isinstance(v, str) and v in SHOWS,
     "hideAfter": lambda v: _is_number(v, 0, 10_000),
     "voices": lambda v: isinstance(v, dict),
+    "comesWhenCalled": lambda v: isinstance(v, bool),
     "listensWith": lambda v: isinstance(v, str) and v in ("none", *MODELS),
 }
 

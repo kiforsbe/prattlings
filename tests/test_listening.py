@@ -14,12 +14,13 @@ from test_host import ROOT, Program, Served, sessions
 
 import ears
 import models
+import names
 
 
 class Talked(Served):
     def setUp(self):
         super().setUp()
-        there = mock.patch.object(models, "is_there", lambda home, name: name in models.MODELS)
+        there = mock.patch.object(models, "is_there", lambda home, name: name in (*models.MODELS, "names"))
         there.start()
         self.addCleanup(there.stop)
         self.orders, self.started, self.ended = [], [], []
@@ -126,6 +127,125 @@ class Talked(Served):
         self.assertTrue(self.ended)
 
 
+class Called(Talked):
+    def setUp(self):
+        super().setUp()
+        self.names, calling = [], self.host.calling
+        calling.send = self.names.append
+        calling.start = lambda: setattr(calling, "process", mock.Mock(poll=lambda: None))
+        self.host.choices.change({"comesWhenCalled": True})
+
+    def call(self, name):
+        self.host.calling.heard({"did": "called", "name": name})
+
+    def test_he_is_called_by_name_and_hears_what_followed(self):
+        self.me("open", avatar="cat", listens=True)
+        self.host.calling.check(1000)
+        self.assertEqual(self.names, [{"do": "names", "names": ["Baron Soot"]}])
+        sent = self.host.listening.send = mock.Mock()
+        self.call("Baron Soot")
+        self.host.calling.heard({"did": "sound", "data": "AAAA"})
+        self.assertEqual([c.args[0] for c in sent.call_args_list], [{"do": "listen", "name": "Baron Soot"}, {"do": "sound", "data": "AAAA"}])
+        self.assertTrue(self.ear()["was_called"])
+        self.host.listening.heard({"did": "heard", "text": "Run the tests."})
+        self.assertEqual(self.me.wait("heard")["text"], "Run the tests.")
+        self.assertEqual(self.names[-1], {"do": "enough"})
+        self.host.calling.heard({"did": "sound", "data": "AAAA"})
+        self.assertEqual(sent.call_count, 2)
+
+    def test_for_nothing_he_goes_quiet_without_a_word(self):
+        self.me("open", avatar="cat", listens=True)
+        self.call("Baron Soot")
+        self.host.listening.heard({"did": "nothing"})
+        time.sleep(0.3)
+        self.assertEqual((self.ear(), [m for m in self.screen.told if m["do"] == "words"]), (None, []))
+
+    def test_who_is_not_there_does_not_come(self):
+        self.me("open", session="a", avatar="cat"), self.me("open", session="b", avatar="owl", listens=True)
+        self.assertEqual(list(self.host.calling.who_can_come()), ["Quill"])
+        for name in ("Baron Soot", "Nobody"):
+            self.call(name)
+            self.assertEqual((self.ear(), self.names[-1]), ("never", {"do": "enough"}))
+        self.host.choices.change({"comesWhenCalled": False})
+        self.call("Quill")
+        self.assertEqual(self.ear(), "never")
+
+    def test_of_two_the_one_that_did_something_last_comes(self):
+        for key in ("a", "b"):
+            self.me("open", session=key, avatar="cat", listens=True)
+        time.sleep(0.02)
+        self.me("state", session="a", doing="idle")
+        self.assertEqual(self.host.calling.who_can_come()["Baron Soot"].key, "a")
+
+    def test_his_own_name_from_his_own_mouth_does_not_count(self):
+        self.me("open", avatar="cat", listens=True)
+        self.host.calling.check(1000)
+        self.me("say", id=1, text="Nothing of note.")
+        self.me.wait("done", id=1)
+        self.assertEqual(len(self.names), 1)
+        self.me("say", id=2, text="Baron Soot is not amused.")
+        self.me.wait("done", id=2)
+        self.assertEqual(self.names[-1], {"do": "mute", "is": True})
+        self.host.calling.check(time.monotonic() + 60)
+        self.assertEqual(self.names[-1], {"do": "mute", "is": False})
+
+    def test_nobody_waits_for_names_when_there_is_nobody_to_call(self):
+        self.host.calling.check(1000)
+        self.assertFalse(self.host.calling.runs)
+        self.me("open", avatar="cat", listens=True)
+        self.host.calling.check(1001)
+        self.assertTrue(self.host.calling.runs)
+        self.host.calling.end = lambda: setattr(self.host.calling, "process", None)
+        self.me("close")
+        self.host.calling.check(1002)
+        self.assertFalse(self.host.calling.runs)
+
+
+class Name(unittest.TestCase):
+    def test_the_name_is_taken_out_however_it_was_spelled(self):
+        for text, name, rest in (
+            ("Baron Soot, can you run the tests?", "Baron Soot", "Can you run the tests?"), ("Hey Biscuit. Stop.", "Biscuit", "Stop."),
+            ("Baron suit make it blue.", "Baron Soot", "Make it blue."), ("Barensoot, no.", "Baron Soot", "No."), ("Baron Seward.", "Baron Soot", ""),
+            ("Quill!", "Quill", ""), ("Make it blue.", "Baron Soot", "Make it blue."), ("I will wait.", "Quill", "I will wait."), ("", "Quill", ""),
+            ("So, Sprocket, what does Sprocket say?", "Sprocket", "What does Sprocket say?"),
+            ("Bill tomorrow. Baron Soot, can you hear me?", "Baron Soot", "Can you hear me?"),
+        ):
+            self.assertEqual(ears.after_name(text, name), rest, text)
+
+    def test_names_in_letters_the_model_knows(self):
+        for name, plain in (("Baron Soot", "BARON SOOT"), ("Åke Öst-2", "AKE OST"), ("O'Malley", "O'MALLEY"), ("猫", ""), ("  a  b ", "A B")):
+            self.assertEqual(names.spelled(name), plain)
+
+
+class Waits(unittest.TestCase):
+    """names.py with sound that is made up, and somebody who finds a name in the 100th block."""
+
+    def test_the_sound_from_before_the_name_until_enough(self):
+        told, orders, count = [], queue.Queue(), [0]
+
+        def spot(block):
+            count[0] += 1
+            return ("Quill", 0.32) if count[0] == 100 else None
+
+        one = names.Waiting(mock.Mock(side_effect=spot), orders, lambda **what: told.append(what))
+        for n in range(110):
+            one.hear(np.full(ears.BLOCK, n / 1000, np.float32))
+        self.assertEqual(told[0]["did"], "called")
+        wire = ears.Wire()
+        for sound in told[1:]:
+            wire.put(sound["data"])
+        blocks = [round(float(wire.blocks.get()[0]) * 1000) for _ in range(wire.blocks.qsize())]
+        self.assertEqual(blocks, list(range(blocks[0], 110)))  # without a gap
+        self.assertAlmostEqual(len([b for b in blocks if b < 100]) * 0.032, 0.32 + names.LATE, delta=0.04)
+        orders.put({"do": "enough"}), orders.put({"do": "mute", "is": True})
+        one.obey()
+        one.hear(np.zeros(ears.BLOCK, np.float32))
+        self.assertEqual((count[0], len(told)), (100, 12))
+        orders.put(None)
+        one.obey()
+        self.assertTrue(one.has_ended)
+
+
 class Finished(unittest.TestCase):
     def after(self, *parts):
         """What comes of it, and after how many seconds. Parts are seconds of speech, and negative ones of silence."""
@@ -170,6 +290,19 @@ class Heard(unittest.TestCase):
                 goes_on = one.listen()
         self.assertTrue(microphone.__exit__.called)  # whatever happens, it is closed
         return goes_on, told[-1]
+
+    def test_after_his_name_alone_he_goes_on_listening(self):
+        blocks, texts = ears.Wire(), iter(["Baron Soot.", "Baron Soot. Make it blue."])
+        for n in range(round(8 * ears.RATE / ears.BLOCK)):
+            at = n * ears.BLOCK / ears.RATE
+            blocks.blocks.put(np.full(ears.BLOCK, 0.5 if at < 1 or 3.5 < at < 5 else 0, np.float32))
+        told = []
+        with tempfile.TemporaryDirectory() as home:
+            one = ears.Ears(Path(home), "none", queue.Queue(), lambda **what: told.append(what))
+            one.model = mock.Mock(text="", finish=lambda sound: next(texts))
+            one.is_speech = mock.Mock(side_effect=lambda block: float(np.abs(block).max() > 0.1))
+            self.assertTrue(one.listen(blocks, "Baron Soot"))
+        self.assertEqual(told[-1], {"did": "heard", "text": "Make it blue."})
 
     def test_how_it_ends(self):
         goes_on, last = self.listen(2)
