@@ -35,6 +35,7 @@ The row above the message box has **Replies**, **Avatar**, **Settings** and **Re
 |---|---|
 | **Thoughts** | For the lines between steps. **Off**. **All**: word for word. **Smart**: Haiku judges each one. |
 | **When** | **Always**. **Critical**: everything while this session is in view, otherwise only what Haiku finds critical. **Away**: only when it is not in view. **Front**: only when it is. |
+| **Models for Smart** | Which Claude model words the answers, and which judges the thoughts. Haiku costs least and is the default; Sonnet costs at least 20 times as much, Opus 40 and Fable 80. If the chosen one fails, Haiku words the answer. |
 | **Voice** | The avatar's mumbling, his human voice, or any other. |
 | **Speed** | How fast it speaks. |
 | **Show** | Voice, bubbles, both, or silent thoughts. |

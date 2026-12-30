@@ -3,7 +3,7 @@ import type { Child, EngineInterface, Register } from 'claude-code'
 
 import type { Aloud, Avatar, Controls, Line, Presence, Shared, Show } from '../types'
 import { BLEEP, parseAvatar } from './avatars'
-import { ACTING, ask, askAloud, AWAY, feeling, inManner, MODEL, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
+import { ACTING, ask, askAloud, AWAY, feeling, inManner, limits, MODEL, MODELS, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
 import { isSelected } from './layout'
 import { withSummaries } from './settings'
 import { clean, splitFirst, withoutSummary } from './text'
@@ -356,9 +356,10 @@ const hush = ($: EngineInterface) => {
 }
 
 /** One Haiku call decides whether the reply is for the person, and words it. */
-const speakReply = async ($: EngineInterface, reply: string) => {
+const speakReply = async ($: EngineInterface, reply: string, forced?: string): Promise<void> => {
   // Values kept from before a setting existed fall back to its default.
-  const { isMuted, hasHaiku, hasReasons } = { ...DEFAULTS, ...(await read($, controls)) }
+  const { isMuted, hasHaiku, hasReasons, answerModel } = { ...DEFAULTS, ...(await read($, controls)) }
+  const model = forced ?? answerModel ?? MODEL
   if (isMuted || !reply.trim()) return
   const mine = round
   thought.abort() // the answer is here: a thought about it would come too late
@@ -378,12 +379,9 @@ const speakReply = async ($: EngineInterface, reply: string) => {
   try {
     const stream = $.model.stream(
       {
-        model: MODEL,
+        ...limits(model, 300, 12_000),
         system: (when === 'critical' ? SYSTEM + AWAY : SYSTEM) + acting,
         prompt: ask(lastMessage, reply, hasThinkingFeatures && hasReasons ? thinking : ''),
-        maxTokens: 300,
-        thinking: false,
-        timeoutMs: 12_000,
       },
       { signal: summary.signal },
     )
@@ -408,7 +406,10 @@ const speakReply = async ($: EngineInterface, reply: string) => {
   } catch (error) {
     note($, `no summary: ${error}`)
   }
-  if (!spoken) await say($, withoutSummary(reply), mine)
+  if (spoken || mine !== round) return
+  // A model the plan does not have, say: Haiku still can.
+  if (model !== MODEL) return speakReply($, reply, MODEL)
+  await say($, withoutSummary(reply), mine)
 }
 
 /** Offers Haiku a note at once, or thinking now and then; it says one sentence, or keeps it internal. */
@@ -417,7 +418,7 @@ const ponder = async ($: EngineInterface) => {
   if (!hasNote && (!hasThinkingFeatures || fresh.length < THOUGHT_CHARS)) return
   isPondering = true
   try {
-    const { isMuted, hasHaiku, aloud } = { ...DEFAULTS, ...(await read($, controls)) }
+    const { isMuted, hasHaiku, aloud, thoughtModel = MODEL } = { ...DEFAULTS, ...(await read($, controls)) }
     const now = await $.clock.now()
     const isWanted = !isMuted && hasHaiku && aloud === 'haiku'
     if (!isWanted || (!hasNote && (now < nextThoughtAt || (await read($, isSpeaking))))) {
@@ -437,12 +438,9 @@ const ponder = async ($: EngineInterface) => {
     const { signal } = thought
     const result = await $.model.complete(
       {
-        model: MODEL,
+        ...limits(thoughtModel, 100, 8_000),
         system: (when === 'critical' ? THINKING_SYSTEM + AWAY : THINKING_SYSTEM) + acting,
         prompt: askAloud(lastMessage, said, material),
-        maxTokens: 100,
-        thinking: false,
-        timeoutMs: 8_000,
       },
       { signal },
     )
@@ -787,6 +785,9 @@ export const register: Register = (on, options) => {
     const { show, voices } = await read($, shared)
     const summaries = await read($, hasSummaries)
     const worn = known.find(({ id }) => id === avatar)
+    const modelOf = (id: string | undefined) => MODELS.find(({ value }) => value === id) ?? MODELS[0]!
+    const answering = modelOf(now.answerModel)
+    const thinkingBy = modelOf(now.thoughtModel)
     const rate = now.speed ?? speed
     const rates = SPEEDS.includes(rate) ? SPEEDS : [...SPEEDS, rate].sort((a, b) => a - b)
     const characters = known.map(({ id, name }) => ({ value: id, label: name }))
@@ -816,7 +817,7 @@ export const register: Register = (on, options) => {
               value={isMuted ? 'off' : hasHaiku ? 'haiku' : 'voice'}
               onSelect={mode => pickMode($, mode)}
             />
-            {about('Smart: Haiku shortens each answer and skips what is not for you. That uses a little of your credits. Basic is free: short answers in full, long ones only their first sentence and question.')}
+            {about('Smart: a Claude model shortens each answer and skips what is not for you, which uses credits. Basic is free: short answers in full, long ones only their first sentence and question.')}
           </Box>
           {!isMuted && (
             <Box flexDirection="column" gap="xs">
@@ -848,6 +849,33 @@ export const register: Register = (on, options) => {
             </Box>
           )}
         </Box>
+        {!isMuted && hasHaiku && (
+          <Box flexDirection="column" gap="md">
+            {heading('Models for Smart')}
+            <Box flexDirection="column" gap="xs">
+              <Select
+                key="answer-model"
+                label="Answers"
+                options={MODELS.map(({ value, label }) => ({ value, label }))}
+                value={answering.value}
+                onSelect={answerModel => change($, { answerModel })}
+              />
+              {about(answering.about)}
+            </Box>
+            {aloud === 'haiku' && (
+              <Box flexDirection="column" gap="xs">
+                <Select
+                  key="thought-model"
+                  label="Thoughts"
+                  options={MODELS.map(({ value, label }) => ({ value, label }))}
+                  value={thinkingBy.value}
+                  onSelect={thoughtModel => change($, { thoughtModel })}
+                />
+                {about(`${thinkingBy.about} Thoughts can come many times in one answer.`)}
+              </Box>
+            )}
+          </Box>
+        )}
         <Box flexDirection="column" gap="md">
           {heading('Who speaks')}
           <Select

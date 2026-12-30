@@ -14,6 +14,7 @@ Notable changes to Spoken replies are recorded here.
 - Two cats: Baron Soot, sarcastic and black, and Biscuit, a cuddly tabby. They meow, purr and knock things off the edge. The robot is now called Sprocket and the owl Quill.
 - Every avatar has a mumbling voice of his own and a human voice that suits him, at the top of his Voice menu.
 - New avatars appear in the menu after the next message, without a reload.
+- The settings panel can give answers and thoughts to another Claude model than Haiku, and says what each costs.
 - Plain voices can be picked in the Avatar menu, for each session.
 - Avatars are dragged with Ctrl held down, so that a click never shifts them.
 

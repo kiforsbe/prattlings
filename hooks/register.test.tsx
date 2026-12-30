@@ -11,7 +11,7 @@ const world = (
   on: On,
   { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, avatar = 'none', ownAvatars = {} as Record<string, string>, isOpen = true as boolean | undefined, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
 ) => {
-  const seen = { files: {} as Record<string, string>, isOpen: false, added: [] as string[], warmed: [] as string[], doing: [] as string[], started: 0, settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
+  const seen = { models: [] as string[], room: 0, files: {} as Record<string, string>, isOpen: false, added: [] as string[], warmed: [] as string[], doing: [] as string[], started: 0, settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
   const clock = mock.clock(on)
   mock.store(on, { controls: { isMuted, aloud, presence, hasHaiku, hasReasons, avatar }, avatars: ownAvatars })
   on('session.id', () => ({ value: 's1' }))
@@ -85,6 +85,9 @@ const world = (
     seen.asked += 1
     seen.prompt = e.prompt
     seen.systems.push(String(e.system))
+    seen.models.push(e.model)
+    seen.room = e.maxTokens ?? 0
+    if (e.model.includes('fable')) return { value: { isAnswered: false, reason: 'api-error', status: 404, usage: {} } as never }
     if (haiku === 'FAIL') return { value: { isAnswered: false, reason: 'aborted', usage: {} } as never }
     return { value: { isAnswered: true, text: haiku, usage: {} } as never }
   })
@@ -544,6 +547,31 @@ test('the panel changes everything the row does not show', async ($, on) => {
   expect(await value('voice')).toBe('voice:af_heart')
   await ui.select({ key: 'mode', value: 'off' })
   for (const key of ['aloud', 'presence', 'try']) expect(await ui.find({ key })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the panel chooses the models, says what they cost, and Haiku helps out when one fails', async ($, on) => {
+  const seen = world(on, { aloud: 'haiku' })
+  await run($)
+  expect([seen.models, seen.room]).toEqual([['claude-haiku-5-5'], 300])
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' } as never)
+  expect((await ui.find({ key: 'answer-model' }))?.props.value).toBe('claude-haiku-5-5')
+  expect((await ui.find({ key: 'thought-model' }))?.props.value).toBe('claude-haiku-5-5')
+  await ui.select({ key: 'answer-model', value: 'claude-opus-5-6' })
+  seen.models.length = 0
+  await run($)
+  expect(seen.models).toEqual(['claude-opus-5-6'])
+  expect(seen.room).toBeGreaterThan(1500) // it always thinks, out of the same allowance
+  await ui.select({ key: 'answer-model', value: 'claude-fable-5-2' })
+  seen.models.length = 0
+  seen.sent.length = 0
+  await run($)
+  expect(seen.models).toEqual(['claude-fable-5-2', 'claude-haiku-5-5'])
+  expect(said(seen)).toEqual(['All fixed.', 'Want me to ship it?'])
+  await ui.select({ key: 'aloud', value: 'off' })
+  expect(await ui.find({ key: 'thought-model' })).toBeUndefined()
+  await ui.select({ key: 'mode', value: 'voice' })
+  expect(await ui.find({ key: 'answer-model' })).toBeUndefined()
   await ui.unmount()
 })
 

@@ -36,6 +36,9 @@ export type Controls = {
   presence: Presence
   /** The id of this session's avatar, or 'none'. The avatar brings its own voice. */
   avatar: string
+  /** The models that word answers and judge thoughts; without them, Haiku. */
+  answerModel?: string
+  thoughtModel?: string
   /** Speaking speed; without it, the one in the plugin's settings. */
   speed?: number
 }

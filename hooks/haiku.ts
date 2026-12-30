@@ -1,4 +1,21 @@
 export const MODEL = 'claude-haiku-5-5'
+
+/**
+ * The models to choose from. Costs are for a typical answer of 1500 tokens in and 100 out, at the
+ * prices of December 2026. All but Haiku always think first, which costs more tokens and time.
+ */
+export const MODELS = [
+  { value: MODEL, label: 'Haiku 5.5 · lowest cost', about: 'Lowest cost and fastest: about 50 answers for a cent. More than good enough for this.' },
+  { value: 'claude-sonnet-5-6', label: 'Sonnet 5.6 · medium cost', about: 'Medium cost: at least 20 times Haiku, roughly 2 answers for a cent. Fast, but it thinks before it speaks.' },
+  { value: 'claude-opus-5-6', label: 'Opus 5.6 · high cost', about: 'High cost: at least 40 times Haiku, roughly a cent an answer. Slower to start.' },
+  { value: 'claude-fable-5-2', label: 'Fable 5.2 · highest cost', about: 'Highest cost: at least 80 times Haiku, roughly 2 cents an answer. Slower to start.' },
+]
+
+/** What a request to this model needs: one that always thinks spends its tokens on that as well. */
+export const limits = (model: string, maxTokens: number, timeoutMs: number) =>
+  model === MODEL
+    ? { model, maxTokens, timeoutMs, thinking: false }
+    : { model, maxTokens: maxTokens + 1500, timeoutMs: timeoutMs * 2, thinking: false, effort: 'low' as const }
 export const SILENT = 'SILENT'
 
 export const SYSTEM = `You are the speaking voice of Claude, an assistant working on someone's computer. You get the person's last message, the text Claude just wrote to them, and sometimes the thinking behind it. Decide whether they need to hear it, and if so write what to say aloud.
