@@ -4,6 +4,20 @@ Notable changes to Spoken replies are recorded here.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
+### Added
+
+- Avatars: a clay robot and an owl on the desktop, with twelve expressions each, speech and thought bubbles, and a right-click menu for place, size, mirroring, hanging upside down, staying on top and click-through.
+- A bleep voice in the manner of old console games, which needs no speech model.
+- Haiku picks a feeling for every sentence.
+- Each session can have its own avatar. Own avatars can be added as folders.
+
+### Changed
+
+- The Avatar menu takes the place of the Voice menu; an avatar brings its voice. The voice without one is in the plugin's settings.
+- A session keeps its turn for its whole answer.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added

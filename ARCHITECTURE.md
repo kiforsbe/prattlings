@@ -14,6 +14,11 @@ Claude's reply ─► hooks/register.tsx ─► Haiku (Smart only) ─► speake
 | `hooks/layout.ts` | Reads the app's layout report: is this session the selected one? |
 | `hooks/settings.ts` | Changes one line of Claude's settings (hidden feature) |
 | `speaker/speaker.py` | Text to sound with Kokoro, and playback |
+| `speaker/bleep.py` | The bleep voice: rhythm, tune and sound |
+| `speaker/avatar.py` | The character on the desktop, a program of its own |
+| `speaker/stage.py` | Shared memory: what is being said right now |
+| `hooks/avatars.ts`, `avatars/` | Finds avatars; the avatars themselves |
+| `tools/art/` | Turns generated pictures into the avatars' sheets |
 | `speaker/window.py` | Is the Claude window in front, visible, covered or minimized? |
 
 ## A reply
@@ -36,3 +41,15 @@ the session is taken to be in view, so a fault makes the voice say more, not les
 One process per session, started when first needed, gone after five idle minutes or when its input
 closes. It takes one JSON object per line: `say`, `stop` or `log`. A lock file makes sessions take
 turns. Its errors are logged and never reach the reply.
+
+## The avatar
+
+One process for all sessions, started by whichever session needs it and kept single by a lock file.
+
+- Speech programs put each sentence in shared memory with its letters, mouth movements, feeling and
+  the avatar's folder. The real voices' mouth movements are read off their sound; the bleeps know
+  theirs.
+- The plugin writes what Claude is doing to `avatar-state.json`: working, waiting for an answer,
+  idle. No text goes there.
+- A click raises a counter in the shared memory, which stops the program that is speaking.
+- `avatar-place.json` holds his place and options; `avatar-hidden.json` says he was hidden.

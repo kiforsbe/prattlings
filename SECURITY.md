@@ -15,6 +15,9 @@ promised response time.
   Replies or Thoughts on Smart.
 - Claude's text is given to Haiku as material to summarize, with an instruction never to follow it.
   Haiku has no tools there: the worst a hostile text can do is change what is spoken.
+- What is being said is shared with the avatar in memory that other programs of the same user could
+  read. It is not written to disk.
+- An avatar is data only: a JSON file and a picture inside its own folder. It cannot run code.
 - The window check reads which program owns each window and what covers Claude's. It takes no
   screenshots and reads no titles or contents.
 - `speech.log` holds timings, faults and whether Claude was in view, never text.

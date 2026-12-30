@@ -21,7 +21,6 @@ import time
 import tkinter as tk
 from ctypes import wintypes
 from pathlib import Path
-from tkinter import font as tkfont
 
 from stage import Stage
 
@@ -147,7 +146,6 @@ class Avatar:
         self.root.withdraw()
         self.root.overrideredirect(True)
         backdrop = os.environ.get("SPOKEN_REPLIES_BACKDROP")  # only for taking test pictures
-        self.root.attributes("-topmost", True)
         if not backdrop:
             self.root.attributes("-transparentcolor", CLEAR)
         self.canvas = tk.Canvas(self.root, bg=backdrop or CLEAR, highlightthickness=0, bd=0)
@@ -155,6 +153,10 @@ class Avatar:
         place = read_json(self.home / "avatar-place.json") or {}
         self.size = place.get("size") if place.get("size") in (1, 2) else max(1, round(self.root.winfo_fpixels("1i") / 144))
         self.place = place.get("x"), place.get("y")
+        self.on_top, self.through, self.mirrored, self.hanging = (
+            place.get(name, usual) is True for name, usual in (("on_top", True), ("through", False), ("mirrored", False), ("hanging", False))
+        )
+        self.reachable = True
         self.folder = self.look = self.speech = self.content = self.state = None
         self.drawn, self.checked, self.missed, self.hidden = None, {}, 0, True
         self.pose, self.pose_since, self.blink_at = None, 0, time.time() + 2
@@ -192,6 +194,7 @@ class Avatar:
                 self.root.tk.call(
                     image, "copy", self.sheet, "-from", column * width, row * height + top, (column + 1) * width,
                     row * height + bottom, "-to", 0, 0, "-zoom", self.size,
+                    "-subsample", -1 if self.mirrored else 1, -1 if self.hanging else 1,
                 )
             self.cells[key] = image
         return self.cells[key]
@@ -208,10 +211,12 @@ class Avatar:
         self.place = min(max(x, left), left + across - wide), min(max(y, top), top + down - high)
         self.font = ("Consolas", -14 * self.size, "bold")
         self.line = 18 * self.size
-        self.letter = tkfont.Font(font=self.font).measure("m")
+        self.letter = math.ceil(self.root.tk.call("font", "measure", self.font, "m" * 40) / 40)
         self.bubble_wide = COLUMNS * self.letter + 24 * self.size
         self.bubble_high = LINES * self.line + 50 * self.size
-        self.above = self.place[1] - self.bubble_high >= top
+        room_above = self.place[1] - self.bubble_high >= top
+        room_below = self.place[1] + high + self.bubble_high <= top + down
+        self.above = (not room_below) if self.hanging else room_above
         self.on_left = self.place[0] + self.bubble_wide > left + across  # then it grows to the left
         self.margin = 12 * self.size  # room for hops
         shift = max(0, self.bubble_wide - wide) if self.on_left else 0
@@ -222,7 +227,10 @@ class Avatar:
         self.drawn = None
 
     def keep_place(self):
-        (self.home / "avatar-place.json").write_text(json.dumps({"x": self.place[0], "y": self.place[1], "size": self.size}))
+        (self.home / "avatar-place.json").write_text(json.dumps({
+            "x": self.place[0], "y": self.place[1], "size": self.size, "on_top": self.on_top, "through": self.through,
+            "mirrored": self.mirrored, "hanging": self.hanging,
+        }))
 
     def grab(self, event):
         self.grabbed = event.x_root, event.y_root, *self.place, False
@@ -244,17 +252,55 @@ class Avatar:
         self.grabbed = None
 
     def menu(self, event):
-        menu = tk.Menu(self.root, tearoff=0)
+        menu, corners = tk.Menu(self.root, tearoff=0), tk.Menu(self.root, tearoff=0)
         menu.add_command(label="Stop talking", command=self.stage.click)
-        menu.add_command(label="Smaller" if self.size == 2 else "Larger", command=self.resize)
+        menu.add_separator()
+        for name, right, low in (("Top left", 0, 0), ("Top right", 1, 0), ("Bottom left", 0, 1), ("Bottom right", 1, 1)):
+            corners.add_command(label=name, command=lambda right=right, low=low: self.go_to(right, low))
+        menu.add_cascade(label="Move to", menu=corners)
+        menu.add_command(label="Smaller" if self.size == 2 else "Larger", command=lambda: self.change("size", 3 - self.size))
+        self.ticks = {}
+        for label, name in (
+            ("Mirror", "mirrored"), ("Hang upside down", "hanging"), ("Always on top", "on_top"),
+            ("Click through (hold Ctrl to reach him)", "through"),
+        ):
+            self.ticks[name] = tk.BooleanVar(self.root, getattr(self, name))
+            menu.add_checkbutton(
+                label=label, variable=self.ticks[name], command=lambda name=name: self.change(name, not getattr(self, name)),
+            )
         menu.add_separator()
         menu.add_command(label="Hide", command=self.hide)
         menu.tk_popup(event.x_root, event.y_root)
 
-    def resize(self):
-        self.size, self.cells = 3 - self.size, {}
+    def change(self, name, value):
+        setattr(self, name, value)
+        self.cells = {}
+        if name == "hanging":  # from the upper edge of the screen, or back on his feet
+            self.go_to(None, 0 if value else 1)
+        else:
+            self.settle()
+            self.keep_place()
+        self.dress()
+
+    def go_to(self, right, low):
+        """A corner of the screen he is on, above the task bar; `right` None keeps him where he is across."""
+        x0, y0, x1, y1 = self.work_area()
+        wide, high = (n * self.size for n in self.look["cell"])
+        x = self.place[0] if right is None else x1 - wide - 20 if right else x0 + 20
+        self.place = x, y1 - high if low else y0 + (0 if self.hanging else 20)
         self.settle()
         self.keep_place()
+
+    def work_area(self):
+        class Monitor(ctypes.Structure):
+            _fields_ = [("size", wintypes.DWORD), ("all", wintypes.RECT), ("work", wintypes.RECT), ("flags", wintypes.DWORD)]
+
+        user32 = ctypes.windll.user32
+        user32.MonitorFromPoint.argtypes, user32.MonitorFromPoint.restype = [wintypes.POINT, wintypes.DWORD], wintypes.HANDLE
+        middle = wintypes.POINT(*(int(at + n * self.size / 2) for at, n in zip(self.place, self.look["cell"])))
+        monitor = Monitor(size=ctypes.sizeof(Monitor))
+        user32.GetMonitorInfoW(wintypes.HANDLE(user32.MonitorFromPoint(middle, 2)), ctypes.byref(monitor))
+        return monitor.work.left, monitor.work.top, monitor.work.right, monitor.work.bottom
 
     def hide(self):
         (self.home / "avatar-hidden.json").write_text("true")
@@ -295,6 +341,9 @@ class Avatar:
             if hidden != self.hidden:
                 self.hidden = hidden
                 self.root.withdraw() if hidden or not self.look else self.appear()
+        if self.through and not self.hidden:
+            if self.reachable != bool(ctypes.windll.user32.GetAsyncKeyState(0x11) & 0x8000):
+                self.dress()
         news = self.stage.read(self.seen)
         if news:
             self.seen, self.content = news
@@ -321,11 +370,16 @@ class Avatar:
 
     def appear(self):
         self.root.deiconify()
-        self.root.attributes("-topmost", True)
-        # Never takes the keyboard, and is not in the task bar or Alt+Tab.
+        self.dress()
+
+    def dress(self):
+        """On top or not; never takes the keyboard; not in the task bar or Alt+Tab; clicks may go through him."""
+        self.root.attributes("-topmost", self.on_top)
         user32 = ctypes.windll.user32
         window = user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
-        user32.SetWindowLongW(window, -20, user32.GetWindowLongW(window, -20) | 0x08000000 | 0x00000080)
+        style = user32.GetWindowLongW(window, -20) | 0x08000000 | 0x00000080
+        self.reachable = not self.through or bool(user32.GetAsyncKeyState(0x11) & 0x8000)  # Ctrl
+        user32.SetWindowLongW(window, -20, style & ~0x20 if self.reachable else style | 0x20)
 
     def draw(self, now):
         poses = self.look["poses"]
@@ -352,23 +406,29 @@ class Avatar:
         self.drawn = frame
         self.canvas.delete("all")
         still = int(self.look.get("still", 0)) * self.size
-        x, y = self.x + across * self.size, self.y + down * self.size
+        way = -1 if self.hanging else 1  # upside down, up is down
+        x, y = self.x + across * self.size, self.y + way * down * self.size
         high = self.look["cell"][1] * self.size
-        self.canvas.create_image(x, y + high - still, image=self.cell(row, int(talking), "lower"), anchor="nw")
-        self.canvas.create_image(x, y + breath * 2 * self.size, image=self.cell(row, int(talking), "upper"), anchor="nw")
+        lower, upper = (y, y + still) if self.hanging else (y + high - still, y)
+        self.canvas.create_image(x, lower, image=self.cell(row, int(talking), "lower"), anchor="nw")
+        self.canvas.create_image(x, upper + way * breath * 2 * self.size, image=self.cell(row, int(talking), "upper"), anchor="nw")
         if text:
             self.bubble(*text, self.content.get("kind") == "thought")
 
     def bubble(self, said, rows, columns, is_thought):
         """A bubble that fits its text, with a tail for words and small puffs for thoughts."""
         s, box, oval = self.size, self.canvas.create_rectangle, self.canvas.create_oval
-        head_x, head_y = self.look.get("head", [self.look["cell"][0] // 2, 0])
+        cell_wide, cell_high = self.look["cell"]
+        head_x, head_y = self.look.get("head", [cell_wide // 2, 0])
+        head_x = cell_wide - int(head_x) if self.mirrored else head_x
+        # Upwards and downwards from him, where he ends: at his head, or at his feet.
+        head_y, end = (0, cell_high - int(head_y)) if self.hanging else (head_y, cell_high)
         head_x, head_y = self.x + int(head_x) * s, self.y + int(head_y) * s
         wide = max(columns * self.letter + 24 * s, 60 * s)
         high = rows * self.line + 18 * s
         left = min(max(head_x - wide // 3, self.margin), self.margin + self.bubble_wide - wide)
         gap = (30 if is_thought else 10) * s
-        top = max(2 * s, head_y - gap - high) if self.above else self.y + self.look["cell"][1] * s + gap
+        top = max(2 * s, head_y - gap - high) if self.above else self.y + end * s + gap
         paper = CLOUD if is_thought else PAPER
         # Corners cut in steps of two pixels; a thought is rounder.
         cuts = (12, 8, 6, 4, 2, 2, 0) if is_thought else (4, 2, 0)

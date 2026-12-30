@@ -30,6 +30,8 @@ The engine writes its type declarations to `.claude-plugin/types/` (ignored by G
 loaded the plugin.
 
 - Any function that takes `$` must be declared at the top level of its file, or the module is refused.
+- The generated pictures behind the avatars (39 MB) are not in Git: `tools/art/source` holds their
+  prompts, and `tools/art/make-avatars.py` needs the pictures beside them.
 - The labels are in `WORDS` and `EMOJIS` in `hooks/register.tsx`.
 - `thinkingFeatures` in the plugin's settings shows unfinished features that need Claude's thinking
   as text. The desktop app did not send it as of 2026-12-30.

@@ -1,7 +1,7 @@
 {
   "name": "spoken-replies",
-  "version": "0.2.0",
-  "description": "Speaks Claude's answers, questions and notes aloud on Windows with a local Kokoro voice. Haiku picks and shortens what is worth saying.",
+  "version": "0.3.0",
+  "description": "Speaks Claude's answers, questions and notes aloud on Windows with a local Kokoro voice. Haiku picks and shortens what is worth saying, and a character on the desktop can act it out.",
   "author": {
     "name": "kiforsbe"
   },

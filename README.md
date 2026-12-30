@@ -3,6 +3,11 @@
 A Claude Code plugin that speaks Claude's replies aloud on Windows, with a local
 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voice. Claude Haiku picks what is worth
 saying and shortens it, and the voice says less when you are looking at something else.
+If you like, a small character on your desktop says it, with feeling.
+
+<p align="center">
+  <img src="docs/images/avatars.png" alt="The clay robot and the owl, talking, thinking and hanging upside down" width="700" />
+</p>
 
 Made for the Code tab of the Claude desktop app. Not affiliated with Anthropic.
 
@@ -24,7 +29,7 @@ The row above the message box:
 | **Replies** | **Off**. **Basic**: no Haiku; short answers are read in full, long ones give their first sentence and closing question. **Smart**: Haiku picks what is worth saying and shortens it. |
 | **Thoughts** | For the lines between steps. **Off**. **All**: word for word. **Smart**: Haiku judges each one. |
 | **When** | **Always**. **Critical**: everything while this session is in view, otherwise only what Haiku finds critical. **Away**: only when it is not in view. **Front**: only when it is. |
-| **Voice** | The 28 English voices. |
+| **Avatar** | **None**: just the voice from the plugin's settings. Or a character, who brings his own voice. |
 
 **Read all** reads the whole last answer; it turns into **Stop** while speaking.
 
@@ -32,7 +37,26 @@ A session is *in view* when it is the one selected in the app, and the Claude wi
 or at least half uncovered. Direct replies to your last message, questions, permission requests
 and failures are critical. Lines spoken as written are not judged, so they are only spoken in view.
 
-Speaking speed is in the plugin's settings.
+An avatar belongs to one session, and **Make default** gives it to new ones. When several sessions
+have something to say, they take turns, each with its whole answer; the character on the desktop
+changes with them.
+
+Speaking speed and the voice without an avatar are in the plugin's settings.
+
+## Avatars
+
+The robot and the owl mumble in bleeps, one for each syllable, and show the words in a bubble that
+fits them: a speech bubble for answers, a thought bubble for the lines between steps. With **Smart**,
+Haiku also picks a feeling for every sentence: happy, surprised, sorry, proud, curious, sheepish,
+determined, worried or calm.
+
+- Drag him anywhere. Click him to stop him talking.
+- Right-click him to move him to a corner, make him larger, mirror him, hang him upside down, keep
+  him on top or not, let clicks go through him (hold Ctrl to reach him again), or hide him. Choosing
+  an avatar in the menu brings him back.
+- He keeps out of the way of full-screen games and films, and leaves when Claude is closed.
+
+An avatar is a folder with a JSON file and a picture. [Make your own](avatars/README.md).
 
 ## Setup
 
@@ -58,6 +82,7 @@ Needs Windows, a Claude Code version with hooks modules (built on 2.1.358) and
   **Off** and **Basic** make no calls.
 - To tell whether Claude is in view, the plugin checks which program owns each window and what
   covers Claude's. It takes no screenshots and reads no window titles or contents.
+- What an avatar says is passed on in memory and never written to disk.
 - `~/.claude-speech/speech.log` holds timings, faults and whether Claude was in view, never text.
 
 ## Help and feedback
