@@ -15,7 +15,8 @@ BUSY = {"working": 7200, "background": 7200, "curious": 1800}
 HIDE_AFTER = 15  # minutes without anything happening until he goes, unless the settings say otherwise
 LEAVES = {"sink": 0.9, "fly": 1.7, "stroll": 2.8, "bounce": 2.2}  # how he can go, and come, and how many seconds that takes
 FORMAT = 1
-DRAWN = ("image", "things", "cell", "still", "head", "poses")  # what a style has of its own
+LIFTS = 0.3  # seconds
+DRAWN = ("image", "things", "cell", "still", "head", "mouth", "poses")  # what a style has of its own
 FORGETS, SQUIRMS, SHOW_LASTS = 9, 0.7, 2.6  # seconds: pokes are forgiven, he squirms, a special reaction goes on
 POKES = [[{"say": "Hey!", "mood": "surprised"}, {"say": "Hee hee!", "mood": "happy"}, {"say": "Whoa!", "mood": "surprised", "show": "tumble"}]]
 
@@ -68,10 +69,10 @@ def load_avatar(folder, style=None):
     return {**look, "image": str(image), "pokes": pokes, "lines": lines, "leaves": leaves}
 
 
-TABLES = {"banquet": None, "dinner": 2, "podcast": 0.5}  # how far the two sit apart, in widths of a figure; None is across the screen
+TABLES = {"apart": None, "conference": 2, "dinner": 2, "podcast": 0.5}  # how far the two sit apart, in widths of a figure; None is across the screen
 
 
-def across_from(other, area, wide, high, table="banquet", behind=0):
+def across_from(other, area, wide, high, table="apart", behind=0):
     """Where the person's avatar sits: opposite the one he talks to, at a table of this size.
 
     `other` is (x, y, width, height, hangs), `area` the screen without the task bar, `behind` how far others look out from
@@ -90,8 +91,17 @@ def across_from(other, area, wide, high, table="banquet", behind=0):
     return round(place), round((bottom if hangs else y + other_high) - high)
 
 
+def megaphone_height(now, since, until):
+    """How far a megaphone is lifted, from 0 to 1: it comes up quickly, and goes down when all is said."""
+    return max(0, min(1, (now - since) / LIFTS, 1 - (now - until) / LIFTS))
+
+
 def looks_left(look, mirrored):
     return mirrored != (look.get("facing") == "left")
+
+
+def mirrored_to_look(look, to_left):
+    return to_left != (look.get("facing") == "left")
 
 
 def next_poke(poked, now, pokes, pick=random.choice):

@@ -69,7 +69,7 @@ export type Controls = {
 export type Shown = { show: Show; voices: Record<string, string>; styles?: Record<string, string>; you?: string; table?: Table }
 
 /** How far apart the person's avatar and the other one sit. */
-export type Table = 'banquet' | 'dinner' | 'podcast'
+export type Table = 'apart' | 'conference' | 'dinner' | 'podcast'
 
 /** The settings of all sessions, and what this session chose for itself on top of them. */
 export type Layers = { all: Controls & Shown; own: Partial<Controls & Shown> }

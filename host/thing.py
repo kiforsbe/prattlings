@@ -44,7 +44,7 @@ class Thing:
 
     def move(self, across, down, turn):
         self.label.configure(image=self.pictures[turn % TURNS])
-        self.window.geometry("{}x{}{:+d}{:+d}".format(self.side, self.side, self.x + round(across), self.y + round(down)))
+        self.window.geometry("{}x{}+{}+{}".format(self.side, self.side, self.x + round(across), self.y + round(down)))
 
     def live(self, now):
         """Moves it on; False when it is gone."""

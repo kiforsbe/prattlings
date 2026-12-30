@@ -28,7 +28,7 @@ from turns import Turns
 from voices import BLEEP
 
 PROTOCOL = 1
-BUILD = 8  # raise it when the host changes: a plugin with a newer one replaces the host that runs
+BUILD = 9  # raise it when the host changes: a plugin with a newer one replaces the host that runs
 IDLE_EXIT, MODEL_RESTS, GRACE = 300, 300, 10  # seconds
 MOST_SESSIONS, MOST_IN_ALL, MOST_WAITING, LONGEST = 8, 64, 200, 20_000
 
@@ -253,7 +253,7 @@ class Host:
         state = None
         if self.you and not self.choices.are_hidden and any(one.look for one in self.sessions.values()):
             picked = self.choices.of().get("styles", {}).get(self.you.id)
-            state = {"folder": self.you.folder, "style": picked if picked in self.you.styles else self.you.styles[0], "table": self.choices.of().get("table", "banquet")}
+            state = {"folder": self.you.folder, "style": picked if picked in self.you.styles else self.you.styles[0], "table": self.choices.of().get("table", "apart")}
         if state != self.you_shown:
             self.you_shown = state
             self.screen.update(YOU, state)

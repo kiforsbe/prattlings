@@ -2,12 +2,14 @@
 
 He comes when somebody begins to speak, or when the person speaks to somebody, and leaves a little after the last word.
 """
+import os
 import time
 import tkinter as tk
 
-from figure import TABLES, across_from, looks_left
-from head import SHOWN, STEP, Head
+from figure import TABLES, across_from, mirrored_to_look
+from head import CLEAR, SHOWN, STEP, Head
 from screen import YOU
+from table import Table
 
 STAYS = 15  # seconds after the last word: time to think of an answer
 
@@ -19,6 +21,8 @@ class You(Head):
     def __init__(self, crowd):
         self.place_now, self.until = {**crowd.stack}, 0
         super().__init__(crowd, YOU)
+        self.table = Table(crowd.root, os.environ.get("SPOKEN_REPLIES_BACKDROP"), CLEAR)
+        self.straight, self.is_right = (0, 0), False
 
     @property
     def other(self):
@@ -33,7 +37,15 @@ class You(Head):
     def leaves_by(self):
         return "sink"  # quick, and his bubble is in its place at once
 
+    @property
+    def sits(self):
+        return (self.state or {}).get("table") or "apart"
+
     def talks_to(self, head, ear, now):
+        if ear and ear["is_open"] and not self.ear:
+            self.speaks_up(now, float("inf"))
+        elif not ear or not ear["is_open"]:
+            self.speaks_up(now, now)
         if ear:
             self.crowd.to_front(head)
         self.stay(now)
@@ -51,9 +63,28 @@ class You(Head):
         if was_away and not self.away:
             self.settle()
             self.appear()
+        self.lay_table(other)
+
+    def lay_table(self, other):
+        """The table stands in front of both, as long as they sit at one height."""
+        spot = self.place_now
+        if self.sits == "apart" or not self.look or not other or self.away or self.crowd.hidden or other.hanging or other.grabbed or abs(self.straight[1] - spot["y"]) > 40:
+            return self.table.hide()
+        mine, his = (spot["x"], self.look), (other.spot["x"], other.look)
+        first, second = sorted((mine, his), key=lambda one: one[0])
+        feet = other.spot["y"] + other.look["cell"][1] * self.size
+        self.table.show(self.sits, (first[0] + first[1]["cell"][0] * self.size + second[0]) / 2, feet, self.size, self.gone, self.on_top)
+
+    def appear(self):
+        super().appear()
+        self.table.lift()
+
+    def leave(self):
+        self.table.window.destroy()
+        super().leave()
 
     def face(self, other):
-        """Across from him, as large as he is, and turned the other way."""
+        """Across from him and as large as he is; and both look at each other."""
         spot, look = other.spot, other.look
         wide, high = (n * spot["size"] for n in self.look["cell"])
         his = spot["x"], spot["y"], *(n * spot["size"] for n in look["cell"]), spot["hanging"]
@@ -64,8 +95,11 @@ class You(Head):
         away, up = self.crowd.moved or (0, 0)
         self.is_right = self.straight[0] > spot["x"]
         x, y = self.straight[0] + (away if self.is_right else -away), self.straight[1] - up
-        mirrored = looks_left(self.look, not looks_left(look, spot["mirrored"]))
-        wanted = {**spot, "x": x, "y": y, "hanging": False, "mirrored": mirrored}
+        turned = mirrored_to_look(look, to_left=not self.is_right)
+        if spot["mirrored"] != turned:
+            spot["mirrored"] = turned
+            self.crowd.keep()
+        wanted = {**spot, "x": x, "y": y, "hanging": False, "mirrored": mirrored_to_look(self.look, to_left=self.is_right)}
         if wanted == self.place_now and self.drawn is not None:
             return
         if wanted["size"] != self.place_now["size"]:
@@ -105,10 +139,10 @@ class You(Head):
         menu.add_separator()
         self.style_menu(menu, lambda style: self.crowd.tell({"did": "you", "style": style}))
         tables = tk.Menu(self.root, tearoff=0)
-        self.table = tk.StringVar(self.root, (self.state or {}).get("table"))
-        for name, label in zip(TABLES, ("Banquet table: across the screen", "Dinner table: closer", "Podcast desk: next to each other")):
-            tables.add_radiobutton(label=label, variable=self.table, value=name, command=lambda: self.crowd.tell({"did": "you", "table": self.table.get()}))
-        menu.add_cascade(label="Sits at", menu=tables)
+        self.sits_at = tk.StringVar(self.root, (self.state or {}).get("table"))
+        for name, label in zip(TABLES, ("Across the screen", "At a conference table", "At a dinner table", "At a podcast desk")):
+            tables.add_radiobutton(label=label, variable=self.sits_at, value=name, command=lambda: self.crowd.tell({"did": "you", "table": self.sits_at.get()}))
+        menu.add_cascade(label="Sits", menu=tables)
         menu.add_command(label="Straight across again", command=self.back, state="normal" if self.crowd.moved else "disabled")
         menu.add_command(label="Do without my avatar", command=lambda: self.crowd.tell({"did": "you", "is": False}))
         menu.tk_popup(event.x_root, event.y_root)

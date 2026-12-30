@@ -12,6 +12,7 @@
   "cell": [240, 240],
   "still": 33,
   "head": [93, 2],
+  "mouth": [122, 137],
   "leaves": { "by": "sink", "face": "asleep" },
   "manner": "A small, eager helper robot. Status reports in bouncy scraps, often without a verb: 'Bug: squashed. Tests: all green!' Counts and measures everything, gets thrilled when things work: 'Beep! It works!' Sees the world as a machine: cold is bad for joints, speed is good for gears, a choice is a calculation, tired is low battery.",
   "examples": [

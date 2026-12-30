@@ -326,15 +326,18 @@ you talk to on the right. Your avatar is where your words come from, spoken or t
 
 ### Facing each other
 
-They always look at each other, without a setting for it:
+They always look at each other, without a setting for it. Where the one you talk to sits decides it: on the right side of the
+screen he looks to the left, and you sit on the left and look to the right. Drag him to the other side, and both change over.
 
-| The one you talk to | You |
+**Sits** says how far apart you are:
+
+| | |
 |---|---|
-| stands on the right, mirrored | stand on the left, as drawn |
-| stands on the left, as drawn | stand on the right, mirrored |
+| **Across the screen** | As far from your edge as he is from his. No table; now and then one of you pulls up a megaphone |
+| **At a conference table** | Closer, with a laptop, papers and coffee |
+| **At a dinner table** | As close, with stew, bread and a candle between you |
+| **At a podcast desk** | Side by side, a microphone before each of you |
 
-- **You are always the other way round than he is.** Mirror him in his menu, or drag him to the other side of the screen, and
-  you turn as well and change to the side across from him. When you turn to another avatar, the same is worked out for that one.
 - **As drawn means looking to the right.** An avatar that looks straight ahead does not seem to face anybody, mirrored or not. So
   `make-avatar` can draw a character at a slight angle, the way Baron Soot sits: turned to the right, with the whole face still visible, with `"facing": "right"`.
 - An avatar that was drawn looking to the left says so with `"facing": "left"` in his `avatar.json`, and the rule is applied to

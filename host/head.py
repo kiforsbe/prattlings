@@ -10,13 +10,16 @@ from pathlib import Path
 
 import voices
 from figure import (
-    COLUMNS, FORGETS, LEAVES, LINES, LINGER, SHOW_LASTS, SQUIRMS, bubble_lines, load_avatar, motion, next_poke,
+    COLUMNS, FORGETS, LEAVES, LINES, LINGER, SHOW_LASTS, SQUIRMS, bubble_lines, load_avatar, looks_left, megaphone_height, motion, next_poke,
     pose_for, should_hide, sound_file, way_out,
 )
+from table import PROPS
 from thing import TURNS, Thing
+from window import come_forward
 
 CLEAR = "#ff00ff"  # this colour is see-through, and clicks go through it
 PAPER, CLOUD, INK, EDGE, RED = "#f8ecd0", "#e6f0f6", "#2a1712", "#2a1712", "#c8402c"
+MEGAPHONE = 1 / 8  # how often one of them takes it, when the two are far apart
 BARS = 11  # that show how loud somebody speaks to him
 STEP, SHOWN = 46, 5  # how far each head in a stack looks out behind the one before him, and how many do
 # What flies off him in a special reaction: small pictures, their colours, and whether they rise or fall.
@@ -44,6 +47,7 @@ class Head:
         self.reachable, self.refused, self.cells = True, set(), {}
         self.worn = self.folder = self.look = self.speech = self.content = self.state = self.drawn = self.grabbed = None
         self.pose, self.pose_since, self.blink_at, self.lingers = None, 0, time.time() + random.uniform(1, 4), 0
+        self.shouts, self.loud = False, (0, 0)  # through a megaphone, and from when to when he speaks
         self.ear, self.levels = None, [0] * BARS  # what he hears the person say
         self.poked = self.later = None  # (round, line, when), and the words still to come
         self.recent, self.lifted_at, self.things, self.thing = {}, 0, None, None
@@ -150,10 +154,10 @@ class Head:
         return self.look["leaves"]["by"] if self.out else "sink"
 
     def put(self):
-        """The window where he stands, or as far from there as he has gone."""
+        """The window where he stands, or as far from there as he has gone. With "+-9", as "-9" is from the right edge."""
         across, down = way_out(self.leaves_by(), self.gone, self.out)
         self.shift = across, down * self.size
-        self.root.geometry("{:+d}{:+d}".format(self.place[0] - self.x + self.shift[0], self.place[1] - self.y + self.shift[1]))
+        self.root.geometry("+{}+{}".format(self.place[0] - self.x + self.shift[0], self.place[1] - self.y + self.shift[1]))
 
     def grab(self, event):
         self.grabbed = event.x_root, event.y_root, self.spot["x"], self.spot["y"], False
@@ -176,7 +180,6 @@ class Head:
 
     def release(self, event):
         if self.grabbed and self.grabbed[4]:
-            self.look_inwards(self.grabbed[2])
             self.crowd.arrange(self.crowd.together(self))
             self.crowd.keep()
         elif self.grabbed and (self.ear or self.state.get("listens") and not event.state & 0x1):  # 1: Shift is held
@@ -188,13 +191,6 @@ class Head:
         elif self.grabbed:
             self.poke(time.time())
         self.grabbed = None
-
-    def look_inwards(self, before):
-        """Dragged to the other side of the screen, he turns, so that he and the person still look at each other."""
-        x0, _, x1, _ = self.work_area(self.spot)
-        half = self.look["cell"][0] * self.size / 2
-        if self.crowd.you and (before + half > (x0 + x1) / 2) != (self.spot["x"] + half > (x0 + x1) / 2):
-            self.change("mirrored", not self.mirrored)
 
     def poke(self, now):
         """He feels it at once, with a sound; then come the words."""
@@ -314,6 +310,7 @@ class Head:
             self.ticks[name] = tk.BooleanVar(self.root, getattr(self, name))
             menu.add_checkbutton(
                 label=label, variable=self.ticks[name], command=lambda name=name: self.change(name, not getattr(self, name)),
+                state="disabled" if name == "mirrored" and self.crowd.you else "normal",  # then he looks at the person
             )
         menu.add_separator()
         self.is_usual = tk.BooleanVar(self.root, bool(self.state.get("isUsual")))
@@ -383,8 +380,7 @@ class Head:
         x0, y0, x1, y1 = self.work_area(self.spot)
         wide, high = (n * self.size for n in self.look["cell"])
         if right is not None:
-            before, self.spot["x"] = self.spot["x"], x1 - wide - 20 if right else x0 + 20
-            self.look_inwards(before)
+            self.spot["x"] = x1 - wide - 20 if right else x0 + 20
         self.spot["y"] = y1 - high if low else y0 + (0 if self.hanging else 20)
         self.crowd.arrange(self.crowd.together(self))
         self.crowd.keep()
@@ -419,8 +415,18 @@ class Head:
             mood = content.get("mood") or ("working" if content.get("kind") == "thought" else None)
             same = self.speech and self.speech[0] == mood and now < self.speech[2] + LINGER
             self.speech = mood, self.speech[1] if same else content["at"], end
+            self.speaks_up(content["at"], end)
         elif self.speech and not finished:
             self.speech = *self.speech[:2], now  # cut off
+            self.speaks_up(now, now)
+
+    def speaks_up(self, since, until):
+        """He begins to speak, or goes on. Now and then he takes the megaphone, if the person sits far away."""
+        you = self.crowd.you
+        if since > self.loud[1] + LINGER:
+            self.shouts = bool(you and you.look and you.sits == "apart" and self.look.get("mouth") and random.random() < MEGAPHONE)
+            self.loud = since, until
+        self.loud = self.loud[0], until
 
     def live(self, now):
         if self.thing and not self.thing.live(now):
@@ -472,11 +478,13 @@ class Head:
     def appear(self):
         self.root.deiconify()
         self.dress()
-        self.root.lift()
+        come_forward(self.root)
 
     def dress(self):
         """On top or not; never takes the keyboard; not in the task bar or Alt+Tab; clicks may go through him."""
-        self.root.attributes("-topmost", self.on_top)
+        if bool(self.root.attributes("-topmost")) != self.on_top:
+            self.root.attributes("-topmost", self.on_top)
+            come_forward(self.root)
         user32 = ctypes.windll.user32
         window = user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
         style = user32.GetWindowLongW(window, -20) | 0x08000000 | 0x00000080
@@ -533,7 +541,8 @@ class Head:
                 sign = "asleep", int(now * 8)
             elif name == "working" and not self.content and self.shows != "voice":
                 sign = (self.state or {}).get("doing"), int(now * 2.5)
-        frame = sign, row, int(talking), breath, across, down, hanging, mirrored, bits and int(since_poke * 20), repr(text)
+        lifted = megaphone_height(now, *self.loud) if self.shouts and not show and not moves and not self.hanging else 0
+        frame = lifted, sign, row, int(talking), breath, across, down, hanging, mirrored, bits and int(since_poke * 20), repr(text)
         if frame == self.drawn:
             return
         self.drawn = frame
@@ -545,6 +554,8 @@ class Head:
         lower, upper = (y, y + still) if hanging else (y + high - still, y)
         self.canvas.create_image(x, lower, image=self.cell(row, int(talking), "lower", hanging, mirrored), anchor="nw")
         self.canvas.create_image(x, upper + way * breath * 2 * self.size, image=self.cell(row, int(talking), "upper", hanging, mirrored), anchor="nw")
+        if lifted:
+            self.megaphone(x, y, lifted, mirrored)
         if bits:
             self.fly(bits, since_poke)
         if text:
@@ -555,6 +566,22 @@ class Head:
             self.snore(now)
         elif sign:
             self.busy(sign[0] == "background", sign[1])
+
+    def megaphone(self, x, y, lifted, mirrored):
+        """Before his mouth, and out over his side to the one he calls."""
+        to_left = looks_left(self.look, mirrored)
+        if ("megaphone", to_left) not in self.cells:
+            picture = tk.PhotoImage(master=self.root, file=str(PROPS / "megaphone.png"))
+            turned = tk.PhotoImage(master=self.root, width=picture.width() * self.size, height=picture.height() * self.size)
+            self.root.tk.call(turned, "copy", picture, "-zoom", self.size, "-subsample", -1 if to_left else 1, 1)
+            self.cells["megaphone", to_left] = turned
+        wide, high = self.look["cell"]
+        across, down = self.look["mouth"]
+        across = wide - across if mirrored else across
+        self.canvas.create_image(
+            x + (across + (8 if to_left else -8)) * self.size, y + round(down + 14 + (1 - lifted) * (high - down)) * self.size,
+            image=self.cells["megaphone", to_left], anchor="e" if to_left else "w",
+        )
 
     def fly(self, bits, age):
         """Hearts, feathers and the like come off him and rise, or fall."""

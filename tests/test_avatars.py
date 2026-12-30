@@ -142,6 +142,17 @@ class Sleep(unittest.TestCase):
 
     def test_who_was_drawn_looking_left_looks_left(self):
         self.assertEqual([figure.looks_left(look, mirrored) for look in ({}, {"facing": "left"}) for mirrored in (False, True)], [False, True, True, False])
+        for look in ({}, {"facing": "left"}):
+            for to_left in (False, True):
+                self.assertEqual(figure.looks_left(look, figure.mirrored_to_look(look, to_left)), to_left)
+
+    def test_there_is_a_picture_of_every_table(self):
+        for name, widths in figure.TABLES.items():
+            self.assertEqual((Path(figure.__file__).parent / "props" / f"{name}.png").is_file(), widths is not None, name)
+
+    def test_a_megaphone_comes_up_and_goes_down(self):
+        heights = [round(figure.megaphone_height(now, 10, 20), 1) for now in (9, 10.15, 15, 20.15, 21)]
+        self.assertEqual(heights, [0, 0.5, 1, 0.5, 0])
 
     def test_he_dozes_before_he_hides(self):
         poses = {"idle": {}, "asleep": {}}

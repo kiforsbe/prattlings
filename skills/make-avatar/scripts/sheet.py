@@ -174,9 +174,11 @@ def make(folder, size, is_pixels):
     figure = sheet[:size, :size, 3] > 0
     peak = np.nonzero(figure.any(1))[0][0]
     points = [int(np.median(np.nonzero(figure[peak:peak + size // 12].any(0))[0])), int(peak) + size // 16]
+    rows_of, columns_of = np.nonzero(np.abs(sheet[:size, :size, :3].astype(int) - sheet[:size, size:, :3]).max(2) > NOTICED)
+    lips = [int(np.median(columns_of)), int(np.median(rows_of))]
     path = folder / "avatar.json"
     known = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    path.write_text(json.dumps({**known, "format": 1, "image": "sheet.png", "cell": [size, size], "still": 0, "head": points, "poses": poses}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    path.write_text(json.dumps({**known, "format": 1, "image": "sheet.png", "cell": [size, size], "still": 0, "head": points, "mouth": lips, "poses": poses}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(*said, f"sheet.png: {len(names)} faces, {(folder / 'sheet.png').stat().st_size // 1000} kB", "missing: " + (", ".join(n for n in FACES if n not in cut) or "none"), sep="\n")
 
 

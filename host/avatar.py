@@ -35,6 +35,7 @@ from alone import log
 from figure import play, read_json
 from head import Head
 from screen import YOU
+from window import come_forward
 from you import You
 
 USUAL = {"x": None, "y": None, "size": None, "on_top": True, "through": False, "mirrored": False, "hanging": False}
@@ -116,6 +117,8 @@ class Crowd:
                 head.settle()
                 if not self.hidden:
                     head.appear()
+        if self.you:
+            self.you.table.lift()
 
     def to_front(self, head):
         if not head.is_you and self.order[0] != head.session:
@@ -124,7 +127,9 @@ class Crowd:
             if self.stacked:
                 self.arrange()
             else:
-                head.window.lift()
+                come_forward(head.window)
+                if self.you:
+                    self.you.table.lift()
 
     def restack(self, stacked):
         if not stacked:
@@ -178,6 +183,7 @@ class Crowd:
                         head.window.withdraw()
                     if self.you:
                         self.you.window.withdraw()
+                        self.you.table.hide()
                 else:
                     self.arrange()
                     if self.you and self.you.look and not self.you.away:

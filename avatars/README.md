@@ -30,6 +30,7 @@ avatars/
 | `cell` | `[width, height]` of one picture in the sheet. |
 | `still` | Rows at the bottom that stay put while the rest breathes. |
 | `head` | `[x, y]` in the cell where the speech bubble points. |
+| `mouth` | Optional: `[x, y]` in the cell, the middle of his mouth. Then he can take a megaphone when the person's avatar sits across the screen. |
 | `poses` | See below. |
 | `person` | `true` when he stands for the person: then he is chosen under **You**, and nobody else can use him. His words, voice and pokes are not used. |
 | `facing` | Optional: `"left"` when he was drawn looking that way. The person's avatar and the other one look at each other. |

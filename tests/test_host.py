@@ -298,7 +298,7 @@ class Settings(Served):
         self.assertIsNone(panel.wait("opened")["avatar"])  # he speaks for nobody
         self.assertIsNone(you())  # and there is nobody to talk to yet
         panel("choose", avatar="cat")
-        self.assertEqual(you(), {"folder": folder.as_posix(), "style": "plush", "table": "banquet"})
+        self.assertEqual(you(), {"folder": folder.as_posix(), "style": "plush", "table": "apart"})
         self.host.hear({"did": "you", "style": "anime"}), self.host.hear({"did": "you", "table": "podcast"})
         self.assertEqual((you()["style"], you()["table"]), ("anime", "podcast"))
         self.assertEqual(panel("choose", scope="all", you="none"), [])

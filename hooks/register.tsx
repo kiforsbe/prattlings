@@ -58,9 +58,10 @@ const SHOWS: { value: Show; label: string }[] = [
   { value: 'silent thoughts', label: 'Silent thoughts' },
 ]
 const TABLES: { value: Table; label: string }[] = [
-  { value: 'banquet', label: 'Banquet table' },
-  { value: 'dinner', label: 'Dinner table' },
-  { value: 'podcast', label: 'Podcast desk' },
+  { value: 'apart', label: 'Across the screen' },
+  { value: 'conference', label: 'At a conference table' },
+  { value: 'dinner', label: 'At a dinner table' },
+  { value: 'podcast', label: 'At a podcast desk' },
 ]
 const HIDES = [
   { value: '5', label: 'After 5 minutes' },
@@ -1137,15 +1138,15 @@ export const register: Register = (on, options) => {
           {you && (
             <Select
               key="table"
-              label="Sits at"
+              label="Sits"
               options={TABLES}
-              value={all.table ?? 'banquet'}
+              value={all.table ?? 'apart'}
               onSelect={table => askHost($, { cmd: 'choose', scope: 'all', table })}
             />
           )}
           <Text size="footnote" dimColor>
             {people.length > 0
-              ? 'For all sessions. Your avatar comes up when somebody speaks or you do, and shows what you say. A banquet table is as wide as the screen; at a podcast desk you sit next to each other.'
+              ? 'For all sessions. Your avatar comes up when somebody speaks or you do, and shows what you say. Across the screen, one of you may need a megaphone.'
               : 'Ask Claude for one: "Make an avatar of me", with a picture or a description.'}
           </Text>
         </Box>

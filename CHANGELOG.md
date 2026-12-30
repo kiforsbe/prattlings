@@ -11,11 +11,13 @@ Notable changes to Spoken replies are recorded here.
 - Other programs can be spoken to as well, with `listens`, and can show something in the bubble without saying it, with `quietly`.
 - Making an avatar of your own: ask Claude for one, with a photo, a picture or a description. The new skill `make-avatar` shows a preview in the style you choose, or in several, and once you say yes it draws the faces, writes the character and puts it in the menu. It needs the Codex CLI, and asks before a photo leaves your computer.
 - An avatar can be drawn in several styles, such as plush and anime. Choose one under **Style** in his right-click menu or in the settings panel, for one session or for all.
-- An avatar of your own, who stands for you: he comes up across from the one you talk to, looks at him, shows what you say in his bubble, and leaves a little later. The two sit at a banquet table, a dinner table or a podcast desk: across the screen, closer, or next to each other. Choose him under **You** in the settings panel.
+- An avatar of your own, who stands for you: he comes up across from the one you talk to, looks at him, shows what you say in his bubble, and leaves a little later. The two sit across the screen, where one of them may pull up a megaphone, or closer at a conference or dinner table, or next to each other at a podcast desk. Choose him under **You** in the settings panel.
 
 ### Changed
 
 - The menu **Avatar** above the message box is now called **Claude**, as you can have an avatar too.
+- Avatars that are always on top now stay behind the task bar, which cuts them off where it begins.
+- An avatar who comes in from the left edge no longer appears at the right one first.
 - Once a model is chosen, teasing an avatar takes Shift and a click.
 
 ## [0.5.0] - 2026-12-30
