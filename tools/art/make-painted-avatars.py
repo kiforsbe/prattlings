@@ -1,6 +1,6 @@
-"""Turns the painted pictures in source/ into sheets: python tools/art/make-painted-avatars.py [cat] [tabby]
+"""Makes the sheet of the cat, and what both cats push off the edge: python tools/art/make-painted-avatars.py [cat] [tabby]
 
-Unlike the pixel art of make-avatars.py these are only shrunk. Every expression is a whole picture,
+All newer avatars are made by the skill make-avatar, which finds by itself what is set by hand here. Every expression is a whole picture,
 so the body may move as it likes; the head stays, because the open mouth is taken from one picture
 for all. Needs Pillow and numpy.
 """
@@ -29,14 +29,7 @@ AVATARS = {
         "head": box(0, 0, 1, 0.625), "mouth": box(0.385, 0.497, 0.66, 0.645),
         "mouths": {"happy": box(0.36, 0.47, 0.675, 0.645)}, "things": (0, 1),
     },
-    "tabby": {
-        "head": box(0.27, 0.2, 0.745, 0.66),
-        "mouth": ((0.34, 0.45), (0.42, 0.46), (0.54, 0.5), (0.57, 0.54), (0.57, 0.6), (0.52, 0.69), (0.38, 0.69), (0.33, 0.55)),
-        "mouths": dict.fromkeys(("happy", "proud"), (
-            (0.3, 0.4), (0.4, 0.44), (0.5, 0.47), (0.56, 0.495), (0.67, 0.515), (0.67, 0.58), (0.58, 0.7), (0.4, 0.7), (0.3, 0.55),
-        )),
-        "things": (2, 3),
-    },
+    "tabby": {"things": (2, 3)},  # put-in.py brings his sheet
 }
 # The rows of the sheet, as (face and body, the part that blinks or not); avatar.json counts them from 0.
 ROWS = (
@@ -57,7 +50,7 @@ def mixed(below, above, mask):
     return tuple(b * (1 - m) + a * m for b, a, m in zip(below, above, (mask[..., None], mask)))
 
 
-def make(name, look):
+def make_sheet(name, look):
     names = {part.split("+")[-1] for part in ROWS} | {"open", "asleep"}
     pictures = {}
     for part in names:
@@ -90,6 +83,9 @@ def make(name, look):
         rows.append(np.hstack([shrunk(*closed, place, (CELL, CELL)), shrunk(*opened, place, (CELL, CELL))]))
     save(np.vstack(rows), name, "sheet.png")
 
+
+def make_things(name, look):
+    """What he pushes off the edge."""
     pixels, alpha = without_background(Image.open(HERE / "source" / "things.png"))
     solid = np.nonzero((alpha > 0.5).any(0))[0]
     parts = np.split(solid, np.nonzero(np.diff(solid) > 20)[0] + 1)
@@ -127,4 +123,6 @@ def save(sheet, name, file):
 
 
 for name in sys.argv[1:] or AVATARS:
-    make(name, AVATARS[name])
+    if "head" in AVATARS[name]:
+        make_sheet(name, AVATARS[name])
+    make_things(name, AVATARS[name])

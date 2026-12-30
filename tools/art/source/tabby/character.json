@@ -1,0 +1,20 @@
+{
+  "who": "a round cuddly young orange tabby cat who adores everybody",
+  "look": "At a slight angle, tail up behind, both front paws low in front.",
+  "fixed": "ears, whiskers and stripes",
+  "free": "both front legs, paws and the tail",
+  "hand": "paw",
+  "style": "ink",
+  "gestures": {
+    "happy": "both front paws thrown up beside the head, pads showing, the tail straight up",
+    "surprised": "all fur stands on end, the tail is puffed up like a brush, both paws pressed together at the chest",
+    "sorry": "makes itself small, paws together, the tail curled around the body, one tear below an eye",
+    "proud": "chest out, one paw laid on it, tail straight up",
+    "curious": "one front paw reaches out low to the right, the tail bends like a question mark",
+    "sheepish": "holds the tip of its own tail in both paws in front of the belly",
+    "determined": "crouches low on both front paws, ready to pounce, tail low",
+    "asleep": "curled up comfortably, paws tucked in, the tail around the body"
+  },
+  "background": "magenta",
+  "facing": "right"
+}

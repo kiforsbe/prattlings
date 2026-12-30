@@ -147,5 +147,5 @@ curl.exe http://127.0.0.1:47800/v1/say --json '{"client": "try", "avatar": "robo
 - For birds: `feathers`, `flutter`, `hoots`, `screech`
 - For cats: `hiss`, `meow`, `mrow`, `mrrp`, `mrrps`, `purr`, `scrape`, `smash`
 
-How the characters here were drawn: `tools/art` and the prompts in `tools/art/source`. Ideas for more
+How the characters here were drawn: the skill `make-avatar`, with the descriptions in `tools/art/source`. Ideas for more
 are in `tools/art/ideas`.

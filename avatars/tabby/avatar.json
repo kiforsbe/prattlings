@@ -3,7 +3,7 @@
   "name": "Biscuit",
   "nicknames": ["Kitty Cat", "Biscuit Cat", "Hey Cookie"],
   "about": "A cuddly tabby who loves you, naps and dinner.",
-  "credit": "Generated pictures, cut out by tools/art/make-avatars.py",
+  "credit": "Drawn with an image model by the make-avatar skill",
   "voice": "bleep",
   "mumble": "Mrrps and meows",
   "human": "af_bella",
@@ -12,7 +12,7 @@
   "things": "things.png",
   "cell": [240, 240],
   "still": 0,
-  "head": [130, 30],
+  "head": [77, 25],
   "leaves": { "by": "bounce", "face": "happy" },
   "manner": "A warm, cuddly tabby who adores the person and is distracted by everything. Breathless little sentences with 'and' and 'oh!', cosy words, real delight: 'Oh! It works! I'm so happy I could knead a blanket!' Everything is snuggly, tasty, sparkly or a bit scary. Thinks of sunbeams, naps, boxes, birds and dinner. Soft and comforting with bad news.",
   "examples": [
@@ -169,18 +169,18 @@
     ]
   ],
   "poses": {
-    "idle": { "rows": [0], "blink": [1] },
-    "hello": { "rows": [2], "blink": [3], "move": "cheer" },
-    "working": { "rows": [4, 5], "seconds": 1.6, "blink": [1], "move": "sway" },
-    "happy": { "rows": [6], "move": "cheer" },
-    "surprised": { "rows": [7], "move": "hop" },
-    "sorry": { "rows": [8], "move": "droop" },
-    "proud": { "rows": [9], "move": "sway" },
-    "curious": { "rows": [10], "move": "hop" },
-    "sheepish": { "rows": [11], "move": "shake" },
-    "determined": { "rows": [12], "move": "shake" },
-    "worried": { "rows": [13], "move": "shake" },
-    "asleep": { "rows": [14] },
-    "megaphone": { "rows": [15] }
+    "idle": {"rows": [0], "blink": [1]},
+    "hello": {"move": "cheer", "rows": [4]},
+    "working": {"seconds": 1.6, "move": "sway", "rows": [2], "blink": [1]},
+    "worried": {"move": "shake", "rows": [3]},
+    "happy": {"move": "cheer", "rows": [4]},
+    "surprised": {"move": "hop", "rows": [5]},
+    "sorry": {"move": "droop", "rows": [6]},
+    "proud": {"move": "sway", "rows": [7]},
+    "curious": {"move": "hop", "rows": [8]},
+    "sheepish": {"move": "shake", "rows": [9]},
+    "determined": {"move": "shake", "rows": [10]},
+    "asleep": {"rows": [11]},
+    "megaphone": {"rows": [12]}
   }
 }

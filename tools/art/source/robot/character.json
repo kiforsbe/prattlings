@@ -1,0 +1,20 @@
+{
+  "who": "a small eager clay robot with a glowing lamp on its head, a cream face plate and a knitted scarf",
+  "look": "At a slight angle, hands together low in front.",
+  "fixed": "helmet, face plate, bolts and scarf, and the lamp in its place",
+  "free": "both arms and hands",
+  "hand": "hand",
+  "style": "pixel art of small even square pixel blocks with thin near-black outlines and rich shading",
+  "gestures": {
+    "happy": "both arms thrown up, open hands, the lamp shines brightly",
+    "surprised": "both hands up beside the head with spread fingers",
+    "sorry": "both arms hang down limply, one drop of oil like a tear on the face plate",
+    "proud": "a thumbs up with one hand, the other on the hip",
+    "curious": "one pointing finger raised",
+    "sheepish": "both forefingers touch each other in front of the chest, blush on the face plate",
+    "determined": "one clenched fist raised in front of the shoulder",
+    "asleep": "hands folded low in front, the lamp is switched off and dark brown"
+  },
+  "background": "magenta",
+  "facing": "right"
+}

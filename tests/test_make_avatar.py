@@ -108,6 +108,18 @@ class Sheet(unittest.TestCase):
         self.assertEqual((look["name"], look["poses"]["idle"]), ("Frosty", {"rows": [0], "blink": [1]}))
         self.assertNotIn("happy", look["poses"])
 
+    def test_an_eye_close_to_the_mouth_does_not_come_along(self):
+        def with_eye(picture, is_open):  # a second look at the left eye, right above the corner of the mouth
+            pen = ImageDraw.Draw(picture)
+            pen.ellipse((140, 150, 170, 178), fill="black" if is_open else "white")
+            return picture
+        for name, mouth, is_open in (("first", "closed", True), ("open", "open", True), ("blink", "closed", False)):
+            with_eye(face(mouth), is_open).save(self.folder / f"{name}.png")
+        sheet.make(self.folder, 240, False)
+        cells = self.cells()
+        closed, speaks = cells[240:, :240], cells[240:, 240:]
+        self.assertEqual(int((np.abs(closed - speaks).max(2)[:108, :100] > 60).sum()), 0)
+
     def test_the_same_mouth_twice_is_refused(self):
         shutil.copyfile(self.folder / "first.png", self.folder / "open.png")
         with self.assertRaises(SystemExit):

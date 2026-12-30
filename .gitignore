@@ -4,3 +4,4 @@ __pycache__/
 *.log
 .claude/settings.local.json
 tools/art/source/*.png
+tools/art/source/*/*.png

@@ -89,7 +89,7 @@ The folders follow that: `host/` knows nothing of Claude, and what only the plug
 | `skills/make-avatar/` | A skill for Claude that makes an avatar from a picture or a description: `draw.py` has the pictures drawn, `sheet.py` puts them together, `install.py` checks the result and copies it to the person's own avatars |
 | `ai/` | A skill and an MCP server for other AIs, both small clients: [how to use them](ai/README.md) |
 | `examples/` | Two small clients, in Python and Node: [the guide](docs/CLIENTS.md) |
-| `tools/art/` | How the four avatars here were made from generated pictures, with places set by hand |
+| `tools/art/` | How the avatars here were drawn: their descriptions, and tools that bring new drawings into the project |
 
 ## From a reply to a voice
 

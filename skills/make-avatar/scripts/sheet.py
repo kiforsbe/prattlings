@@ -127,6 +127,9 @@ def make(folder, size, is_pixels):
         pictures[name] = picture
 
     opened = coarse(changed(first, pictures["open"]))
+    # What changes in a blink are the eyes. They are never part of the mouth, however close they are.
+    eyes = grown(coarse(changed(first, pictures["blink"])), 1, 1) if "blink" in pictures else np.zeros_like(opened)
+    opened &= ~eyes
     core = mouth_of(opened)
     if not core.any():
         sys.exit("open.png shows the same mouth as first.png: draw it again")
@@ -134,7 +137,7 @@ def make(folder, size, is_pixels):
     columns, rows = (np.ptp(n) + 1 for n in np.nonzero(core)[::-1])
     if columns * rows * 64 > 0.12 * tall * (right - left):
         said.append("WARNING: more than the mouth differs in open.png. Look at the right column of preview.png")
-    mouth = grown(core, 2, 2)
+    mouth = grown(core, 2, 2) & ~eyes
     near = grown(core, int(columns * 0.45), max(2, int(rows * 0.2)))  # a smile is wider, but the eyes are not far above
 
     cut = {name: without_background(picture) for name, picture in pictures.items()}
@@ -154,7 +157,7 @@ def make(folder, size, is_pixels):
     for name in names:
         figure, area = cut[name], mouth
         if name != "first":  # a wide smile has to go as well when he speaks
-            area = mouth | grown(coarse(changed(first, pictures[name])) & near, 1, 1)
+            area = mouth | grown(coarse(changed(first, pictures[name])) & near, 1, 1) & ~eyes
         area = soft(area, shape)
         speaks = mixed(figure, cut["open"], area)
         low = bounds(figure[1])[3]  # he stands on the lower edge, also when he crouches

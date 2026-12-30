@@ -1,0 +1,20 @@
+{
+  "who": "a small scholarly owl with round brass glasses, a pencil behind the ear and a knitted waistcoat",
+  "look": "At a slight angle, wings relaxed.",
+  "fixed": "ear tufts, glasses, pencil and beak position",
+  "free": "both wings",
+  "hand": "wing",
+  "style": "pixel art of small even square pixel blocks with thin near-black outlines and rich shading",
+  "gestures": {
+    "happy": "one wing raised high in a cheerful wave",
+    "surprised": "both wings spread out, feathers spread like fingers",
+    "sorry": "both wings hang down, one tear below the glasses",
+    "proud": "one wing tip laid on the chest, chest out",
+    "curious": "one feather of a wing raised like a pointing finger",
+    "sheepish": "both wing tips held together in front of the waistcoat, blush on both cheeks",
+    "determined": "one wing clenched like a fist in front of the chest",
+    "asleep": "wings folded in front of the body"
+  },
+  "background": "magenta",
+  "facing": "right"
+}

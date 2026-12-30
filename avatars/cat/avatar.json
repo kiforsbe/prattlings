@@ -3,7 +3,7 @@
   "name": "Baron Soot",
   "nicknames": ["Your Grumpiness", "Black Cat", "Hey Baron"],
   "about": "A sarcastic black cat with plans for world domination.",
-  "credit": "Generated pictures, cut out by tools/art/make-avatars.py",
+  "credit": "Generated pictures, cut out by tools/art/make-painted-avatars.py",
   "voice": "bleep",
   "mumble": "Sinister purring",
   "human": "am_onyx",
