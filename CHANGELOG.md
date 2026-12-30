@@ -4,6 +4,8 @@ Notable changes to Spoken replies are recorded here.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
 ### Added
 
 - Other programs on this computer can have avatars and speak, each with sessions and settings of its own: one web request is enough. Websites are refused. [A guide](docs/CLIENTS.md) and examples in Python and Node show how.
