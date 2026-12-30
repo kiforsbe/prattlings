@@ -7,7 +7,7 @@ const LONG = `It works now. ${'More detail here. '.repeat(40)}`
 /** Stands for the engine: a model reply, Haiku, and the speech program. */
 const world = (
   on: On,
-  { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
+  { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, isOpen = true as boolean | undefined, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
 ) => {
   const seen = { settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string }[] }
   const clock = mock.clock(on)
@@ -28,6 +28,11 @@ const world = (
   on('process.open', () => {
     if (!canOpen) throw new Error('no such program')
     return { value: { pid: 1 } }
+  })
+  on('mcp.call', () => {
+    if (isOpen === undefined) throw new Error('no such server')
+    const text = JSON.stringify({ this_session: { on_screen: isOpen } })
+    return { value: { content: [{ type: 'text', text }] } } as never
   })
   on('process.run', () => ({ value: { exitCode: 0, stdout: `${window}\r\n`, stderr: '' } }) as never)
   on('process.read', () => new Promise(() => {}))
@@ -360,4 +365,31 @@ test('a question to the person is spoken in the background without asking Haiku'
   await settle($)
   expect(said(seen)).toEqual(['Which one?'])
   expect(seen.asked).toBe(0)
+})
+
+test('another session is open: only what Haiku finds critical, even with the window in front', async ($, on) => {
+  const seen = world(on, { isOpen: false })
+  await run($)
+  expect(seen.asked).toBe(1)
+  expect(seen.systems[0]).toContain(EXTRA)
+})
+
+test('another session is open: unjudged notes are not spoken', async ($, on) => {
+  const seen = world(on, { isOpen: false, tools: 1, aloud: 'every' })
+  await run($)
+  expect(said(seen)).toEqual([])
+})
+
+for (const [presence, isSpoken] of [['always', true], ['background', true], ['front', false]] as const) {
+  test(`another session is open, choice "${presence}": ${isSpoken ? 'speaks' : 'silent'}`, async ($, on) => {
+    const seen = world(on, { isOpen: false, presence })
+    await run($)
+    expect(said(seen).length > 0).toBe(isSpoken)
+  })
+}
+
+test('when the app does not say which session is open, the voice speaks as if it were this one', async ($, on) => {
+  const seen = world(on, { isOpen: undefined })
+  await run($)
+  expect(said(seen)).toEqual(['All fixed.', 'Want me to ship it?'])
 })

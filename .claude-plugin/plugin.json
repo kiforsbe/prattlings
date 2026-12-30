@@ -1,7 +1,11 @@
 {
   "name": "spoken-replies",
-  "version": "0.1.0",
-  "description": "Speaks Claude's answers and questions aloud with a local Kokoro voice; long answers are summarized by Haiku.",
+  "version": "0.2.0",
+  "description": "Speaks Claude's answers, questions and notes aloud on Windows with a local Kokoro voice. Haiku picks and shortens what is worth saying.",
+  "author": {
+    "name": "kiforsbe"
+  },
+  "license": "MIT",
   "types": "./types/index.d.ts",
   "userConfig": {
     "speed": {

@@ -1,0 +1,56 @@
+name: Bug report
+description: Report a reproducible problem in Spoken replies.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues before reporting. Do not disclose vulnerabilities here; follow SECURITY.md.
+        Remove conversation text, credentials and personal paths from logs and screenshots.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong?
+      description: Describe what you heard or saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the choices in the Replies, Thoughts, When and Voice menus, and whether Claude was in view.
+      placeholder: |
+        1. Set Replies to Smart
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version or commit
+    validations:
+      required: true
+  - type: input
+    id: claude
+    attributes:
+      label: Claude Code version, and desktop app or terminal
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and build
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Last lines of speech.log (optional)
+      description: From ~/.claude-speech. It holds timings and faults, never what was said.
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed conversation text, credentials and personal paths.
+          required: true

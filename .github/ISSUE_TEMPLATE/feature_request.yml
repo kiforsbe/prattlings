@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest an improvement to Spoken replies.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues first. Leave out private conversation text and personal details.
+        Report vulnerabilities through the guidance in SECURITY.md instead.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: What should be spoken, when, and what should stay quiet?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds (optional)

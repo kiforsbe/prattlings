@@ -3,6 +3,7 @@ import type { Child, EngineInterface, Register } from 'claude-code'
 
 import type { Aloud, Controls, Presence } from '../types'
 import { ask, askAloud, AWAY, MODEL, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
+import { isSelected } from './layout'
 import { withSummaries } from './settings'
 import { clean, splitFirst, withoutSummary } from './text'
 
@@ -146,21 +147,40 @@ const speechFolder = async ($: EngineInterface) => {
   return folderOption.replace(/^~(?=[\\/]|$)/, home).replaceAll('\\', '/')
 }
 
-/** Whether to speak now, given where the Claude window is; 'critical' leaves it to Haiku. */
-const occasion = async ($: EngineInterface): Promise<'speak' | 'critical' | 'silent'> => {
-  const { isMuted, hasHaiku, presence } = { ...DEFAULTS, ...(await read($, controls)) }
-  if (isMuted) return 'silent'
-  if (presence === 'always' || (presence === 'critical' && !hasHaiku)) return 'speak'
-  let isAway = false
+/** Whether another session is open in the app instead of this one; false when it cannot be told. */
+const isOtherSessionOpen = async ($: EngineInterface): Promise<boolean> => {
+  try {
+    const { content } = await $.mcp.call('ccd_window', 'get_window_layout')
+    const report = content.map(block => ('text' in block ? String(block.text) : '')).join('')
+    const selected = isSelected(report)
+    note($, `session: ${selected === undefined ? 'unknown' : selected ? 'selected' : 'not selected'}`)
+    return selected === false
+  } catch (error) {
+    note($, `session unknown, taken as selected: ${error}`)
+    return false
+  }
+}
+
+/** Whether the Claude window is covered or minimized; false when it cannot be told. */
+const isWindowHidden = async ($: EngineInterface): Promise<boolean> => {
   try {
     const { CLAUDE_PLUGIN_ROOT: root } = await $.process.hookEnv()
     const python = `${await speechFolder($)}/venv/Scripts/python.exe`
     const { stdout } = await $.process.run([python, `${root}/speaker/window.py`], { timeoutMs: 3000 })
-    isAway = /background|minimized/.test(stdout)
     note($, `window: ${stdout.trim()}`)
+    return /background|minimized/.test(stdout)
   } catch (error) {
     note($, `window unknown, taken as in front: ${error}`)
+    return false
   }
+}
+
+/** Whether to speak now, given what the person has in view; 'critical' leaves it to Haiku. */
+const occasion = async ($: EngineInterface): Promise<'speak' | 'critical' | 'silent'> => {
+  const { isMuted, hasHaiku, presence } = { ...DEFAULTS, ...(await read($, controls)) }
+  if (isMuted) return 'silent'
+  if (presence === 'always' || (presence === 'critical' && !hasHaiku)) return 'speak'
+  const isAway = (await isOtherSessionOpen($)) || (await isWindowHidden($))
   if (presence === 'critical') return isAway ? 'critical' : 'speak'
   return isAway === (presence === 'background') ? 'speak' : 'silent'
 }

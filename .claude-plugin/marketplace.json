@@ -1,0 +1,5 @@
+{
+  "name": "spokenreplies",
+  "owner": { "name": "kiforsbe" },
+  "plugins": [{ "name": "spoken-replies", "source": "./" }]
+}
