@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
-import type { Aloud, Avatar, Controls, Layers, Line, Presence, Scope, Show } from '../types'
+import type { Aloud, Avatar, Controls, Layers, Line, LineFor, Presence, Scope, Show } from '../types'
 import { BLEEP, parseAvatar } from './avatars'
 import { ACTING, ask, askAloud, AWAY, feeling, inManner, limits, MODEL, MODELS, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
 import { isSelected } from './layout'
@@ -337,13 +337,19 @@ const sayWaiting = async ($: EngineInterface, text: string) => {
 let usedLines: string[] = []
 
 /** One of the avatar's own lines for an occasion, and not one that was said lately. */
-const lineFor = async ($: EngineInterface, when: 'hello' | 'permission' | 'voice'): Promise<Line | undefined> => {
+const lineFor = async ($: EngineInterface, when: LineFor): Promise<Line | undefined> => {
   const lines = (await wornAvatar($))?.lines?.[when] ?? []
   const unused = lines.filter(({ say }) => !usedLines.includes(say))
   const choices = unused.length ? unused : lines
   const line = choices[Math.floor(await $.clock.now()) % choices.length]
   if (line) usedLines = [...usedLines, line.say].slice(-5)
   return line
+}
+
+/** Says Claude's words as written, after a few of the avatar's own. */
+const sayWritten = async ($: EngineInterface, text: string, mine: number, when: LineFor, kind?: 'thought') => {
+  const line = text.trim() && !(await read($, controls)).isMuted ? await lineFor($, when) : undefined
+  await say($, line ? `${line.say} ${text}` : text, mine, line?.mood, kind)
 }
 
 const sayPermission = async ($: EngineInterface) =>
@@ -367,13 +373,13 @@ const speakReply = async ($: EngineInterface, reply: string, forced?: string): P
   thought.abort() // the answer is here: a thought about it would come too late
   const when = await occasion($)
   if (when === 'silent') return
-  if (!hasHaiku) return say($, withoutSummary(reply), mine)
+  if (!hasHaiku) return sayWritten($, withoutSummary(reply), mine, 'answer')
   summary = new AbortController()
   const startedAt = await $.clock.now()
   let held = ''
   let spoken = 0
   const avatar = await wornAvatar($)
-  const acting = avatar ? inManner(avatar.manner) + ACTING : ''
+  const acting = avatar ? ACTING + inManner(avatar) : ''
   const speak = (sentence: string) => {
     const { mood, words } = feeling(sentence)
     return say($, clean(words), mine, mood)
@@ -411,7 +417,7 @@ const speakReply = async ($: EngineInterface, reply: string, forced?: string): P
   if (spoken || mine !== round) return
   // A model the plan does not have, say: Haiku still can.
   if (model !== MODEL) return speakReply($, reply, MODEL)
-  await say($, withoutSummary(reply), mine)
+  await sayWritten($, withoutSummary(reply), mine, 'answer')
 }
 
 /** Offers Haiku a note at once, or thinking now and then; it says one sentence, or keeps it internal. */
@@ -433,7 +439,7 @@ const ponder = async ($: EngineInterface) => {
     const when = await occasion($)
     if (when === 'silent') return
     const avatar = await wornAvatar($)
-    const acting = avatar ? inManner(avatar.manner) + ACTING : ''
+    const acting = avatar ? ACTING + inManner(avatar) : ''
     const material = fresh
     fresh = ''
     thought = new AbortController()
@@ -697,11 +703,13 @@ export const register: Register = (on, options) => {
         // Spoken as written, so there is nobody to judge it: in the background it is not critical.
         if ((await occasion($)) !== 'speak') return
       }
-      if (aloud === 'every') return say($, clean(text), mine, undefined, isFirst ? undefined : 'thought')
+      if (aloud === 'every') {
+        return sayWritten($, clean(text), mine, isFirst ? 'start' : 'aside', isFirst ? undefined : 'thought')
+      }
       if (isFirst) {
         // The first words to the person go straight to the voice, whatever the choice.
         said.push(withoutSummary(text))
-        return say($, withoutSummary(text), mine)
+        return sayWritten($, withoutSummary(text), mine, 'start')
       }
       if (aloud !== 'haiku' || !hasHaiku) return
       fresh = `${fresh}\n${text}`.slice(-6000)

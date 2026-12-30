@@ -29,6 +29,7 @@ avatars/
 | `head` | `[x, y]` in the cell where the speech bubble points. |
 | `poses` | See below. |
 | `manner` | Optional: his character in a sentence or two, up to 400 letters. Examples of how he talks work better than adjectives. Haiku words the summaries as he would; facts stay as they are. |
+| `examples` | Optional but it helps most: up to six `{ "claude": …, "says": … }`, what Claude wrote and how he would say it, with a feeling before each sentence. Include a long answer, bad news and a question. |
 | `lines` | Optional: what he says on other occasions. See below. |
 | `pokes` | Optional, what he does when clicked. See below. |
 | `about`, `credit` | For people who read the file. |
@@ -82,8 +83,9 @@ off him meanwhile: `hearts`, `stars`, `sparks` or `feathers`.
 
 The same kind of lines, for `hello` (he is chosen in the menu), `permission` (Claude needs it: say so
 in every line), `voice` (he tries another voice), `lifted` (dragged), `hanging` (turned upside down)
-and `woken` (clicked while asleep). Give each at least six; those he used lately wait their turn.
-`hello` and `permission` are said by the plugin and play no `sound`.
+`woken` (clicked while asleep), and for a few words before Claude's own when those are spoken as
+written: `start` (the first line of a turn), `aside` (a line in between), `answer` (with Replies on Basic). Give each at least six; those he used lately wait their turn.
+All but `lifted`, `hanging` and `woken` are said by the plugin and play no `sound`.
 
 ## Sounds
 

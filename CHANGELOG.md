@@ -16,6 +16,7 @@ Notable changes to Spoken replies are recorded here.
 - New avatars appear in the menu after the next message, without a reload.
 - The settings panel can give answers and thoughts to another Claude model than Haiku, and says what each costs.
 - Every setting can be global or for one session, which can be reset to the global ones.
+- The avatars' characters are much stronger: Haiku gets examples of how each one talks, and words spoken as written get a few of his own in front.
 - Plain voices can be picked in the Avatar menu, for each session.
 - Avatars are dragged with Ctrl held down, so that a click never shifts them.
 

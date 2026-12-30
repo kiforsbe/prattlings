@@ -33,7 +33,7 @@ const world = (
     }
     if (path.includes('new')) return { value: '{ "format": 1, "name": "Newcomer" }' } as never
     if (path.includes('robot')) return { value: '{ "format": 1, "name": "Robot", "voice": "bleep", "bleep": { "pitch": 172 }, "manner": "MANNER OF robot", "human": "am_puck", "mumble": "Beep-speak", "lines": { "voice": [{ "say": "Testing." }], "permission": [{ "say": "Beep, permission?" }, 7] } }' } as never
-    if (path.includes('owl')) return { value: '{ "format": 1, "name": "Owl", "voice": "bf_emma", "lines": { "hello": [{ "say": "Hello from owl.", "mood": "proud" }] } }' } as never
+    if (path.includes('owl')) return { value: '{ "format": 1, "name": "Owl", "voice": "bf_emma", "manner": "MANNER OF owl", "examples": [{ "claude": "It rains.", "says": "One gathers it rains." }, { "claude": 5 }], "lines": { "start": [{ "say": "Hoo.", "mood": "curious" }], "aside": [{ "say": "Hm." }], "answer": [{ "say": "My findings." }], "hello": [{ "say": "Hello from owl.", "mood": "proud" }] } }' } as never
     return { value: seen.settings } as never
   })
   on('fs.write', (_, e) => {
@@ -544,6 +544,26 @@ test('the panel changes everything the row does not show', async ($, on) => {
   await ui.select({ key: 'mode', value: 'off' })
   for (const key of ['aloud', 'presence', 'try']) expect(await ui.find({ key })).toBeUndefined()
   await ui.unmount()
+})
+
+test('an avatar puts a few words of his own before what is spoken as written', async ($, on) => {
+  const seen = world(on, { avatar: 'owl', tools: 1, aloud: 'every', answer: 'Looking into it.' })
+  await twoNotes($, seen)
+  const lines = seen.sent.filter(m => m.cmd === 'say')
+  expect(lines.map(m => m.text)).toEqual(['Hoo. Looking into it.', 'Hm. Looking into it.'])
+  expect(lines.map(m => m.mood)).toEqual(['curious', undefined])
+})
+
+test('Haiku gets examples of how he talks, last of all', async ($, on) => {
+  const seen = world(on, { avatar: 'owl' })
+  await run($)
+  expect(seen.systems[0]).toMatch(/You are Owl\. MANNER OF owl[\s\S]*Claude wrote: It rains\.\nOwl says: One gathers it rains\.$/)
+})
+
+test('without Haiku the answer is announced in his way', async ($, on) => {
+  const seen = world(on, { avatar: 'owl', hasHaiku: false })
+  await run($)
+  expect(said(seen).at(-1)).toBe('My findings. It works now.')
 })
 
 test('a session has its own settings over the global ones, and can go back to them', async ($, on) => {

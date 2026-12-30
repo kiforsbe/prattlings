@@ -12,6 +12,8 @@ export type Show = 'both' | 'voice' | 'bubbles' | 'silent thoughts'
 
 export type Line = { say: string; mood?: string }
 
+export type LineFor = 'hello' | 'permission' | 'voice' | 'start' | 'aside' | 'answer'
+
 export type Avatar = {
   id: string
   name: string
@@ -23,8 +25,13 @@ export type Avatar = {
   mumble?: string
   /** His character, in a sentence or two, for Haiku. */
   manner?: string
-  /** What he says when he is chosen, when Claude needs permission, and to try a voice. */
-  lines?: Partial<Record<'hello' | 'permission' | 'voice', readonly Line[]>>
+  /** How he would say what Claude wrote, to show Haiku. */
+  examples?: readonly { claude: string; says: string }[]
+  /**
+   * What he says when he is chosen, when Claude needs permission, and to try a voice; and before
+   * words of Claude's that are spoken as written: the first of a turn, one in between, an answer.
+   */
+  lines?: Partial<Record<LineFor, readonly Line[]>>
 }
 
 export type Controls = {
