@@ -1,0 +1,363 @@
+import { expect, mock, test } from 'claude-code/testing'
+import type { On } from 'claude-code'
+import type { Engine } from 'claude-code/testing'
+
+const LONG = `It works now. ${'More detail here. '.repeat(40)}`
+
+/** Stands for the engine: a model reply, Haiku, and the speech program. */
+const world = (
+  on: On,
+  { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
+) => {
+  const seen = { settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string }[] }
+  const clock = mock.clock(on)
+  mock.store(on, { controls: { isMuted, aloud, presence, hasHaiku, hasReasons, voice: 'af_heart' } })
+  mock.env(on, { USERPROFILE: 'C:/Users/me' })
+  on('tool.call', () => ({ result: {} }))
+  on('settings.read', () => ({ value: {} }) as never)
+  on('fs.read', () => ({ value: seen.settings }) as never)
+  on('fs.write', (_, e) => {
+    seen.settings = String((e as { content?: unknown; data?: unknown; text?: unknown }).content ?? (e as { data?: unknown }).data ?? (e as { text?: unknown }).text)
+    return { value: undefined } as never
+  })
+  on('ui.toast', () => ({ value: undefined }))
+  on('ui.log', () => ({ value: undefined }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: 'C:/mod' } }))
+  on('process.open', () => {
+    if (!canOpen) throw new Error('no such program')
+    return { value: { pid: 1 } }
+  })
+  on('process.run', () => ({ value: { exitCode: 0, stdout: `${window}\r\n`, stderr: '' } }) as never)
+  on('process.read', () => new Promise(() => {}))
+  on('process.send', (_, e) => {
+    const message = JSON.parse(e.text)
+    if (message.cmd !== 'log') seen.sent.push(message)
+    return { value: undefined }
+  })
+  on('model.complete', (_, e) => {
+    seen.asked += 1
+    seen.prompt = e.prompt
+    seen.systems.push(String(e.system))
+    if (haiku === 'FAIL') return { value: { isAnswered: false, reason: 'aborted', usage: {} } as never }
+    return { value: { isAnswered: true, text: haiku, usage: {} } as never }
+  })
+  on('turn.step', async function* (_, e) {
+    await clock.advance(7000)
+    if (thinking) yield { kind: 'thinking', index: 0, text: thinking }
+    yield { kind: 'text', index: 0, text: answer }
+    if (tools) yield { kind: 'tool', index: 1, id: 't', name: 'Bash' }
+    return {
+      turnId: e.turnId,
+      index: e.index,
+      answer,
+      toolUses: Array.from({ length: tools }, () => ({ id: 't', name: 'Bash', input: {} })) as never,
+      stopReason: tools ? 'tool_use' : 'end_turn',
+      usage: null,
+    }
+  })
+  return seen
+}
+
+/** The plugin's setting that brings the thinking features back. */
+const WITH_THINKING = { options: { thinkingFeatures: true } }
+
+const STEP = { turnId: 't1', index: 0, model: 'opus', messageCount: 1 }
+
+/** Lets the mod's unawaited work finish: each call is a round trip through the engine. */
+const settle = async ($: Engine) => {
+  for (let i = 0; i < 80; i++) await $.tool.call({ tool: 'Bash', command: 'true' })
+}
+
+const run = async ($: Engine, more = {}) => {
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.prompt.submit({ text: 'please fix it' } as never)
+  const stream = $.turn.step({ ...STEP, ...more } as never)
+  let shown = ''
+  for await (const chunk of stream) if (chunk.kind === 'text') shown += chunk.text
+  await settle($)
+  return shown
+}
+
+const said = (seen: ReturnType<typeof world>) => seen.sent.filter(m => m.cmd === 'say').map(m => m.text)
+
+test('an answer goes through one Haiku call, and its words are spoken', async ($, on) => {
+  const seen = world(on)
+  expect(await run($)).toBe(LONG)
+  expect(seen.asked).toBe(1)
+  expect(seen.prompt).toContain('please fix it')
+  expect(said(seen)).toEqual(['All fixed.', 'Want me to ship it?'])
+})
+
+test('Haiku can decide to stay silent', async ($, on) => {
+  const seen = world(on, { haiku: 'SILENT' })
+  await run($)
+  expect(seen.asked).toBe(1)
+  expect(said(seen)).toEqual([])
+})
+
+test('the first line to the person is spoken as written, without Haiku; later notes are not', async ($, on) => {
+  const seen = world(on, { tools: 1, answer: 'I will check both sources.' })
+  await run($)
+  expect(said(seen)).toEqual(['I will check both sources.'])
+  for await (const _ of $.turn.step({ ...STEP, index: 1 } as never)) void _
+  await settle($)
+  expect(seen.asked).toBe(0)
+  expect(said(seen)).toEqual(['I will check both sources.'])
+})
+
+test('subagents are not spoken', async ($, on) => {
+  const seen = world(on)
+  await run($, { agentId: 'a1' })
+  expect(seen.asked).toBe(0)
+})
+
+test('muted means no Haiku call, no speech program and no sound', async ($, on) => {
+  const seen = world(on, { isMuted: true })
+  await run($)
+  expect(seen.asked).toBe(0)
+  expect(seen.sent).toEqual([])
+})
+
+test('when Haiku fails, the first sentence is still spoken', async ($, on) => {
+  const seen = world(on, { haiku: 'FAIL' })
+  await run($)
+  expect(said(seen)).toEqual(['It works now.'])
+})
+
+test('a missing speech program leaves the reply intact', async ($, on) => {
+  const seen = world(on, { canOpen: false })
+  expect(await run($)).toBe(LONG)
+  expect(seen.sent).toEqual([])
+})
+
+test('a new message stops the voice', async ($, on) => {
+  const seen = world(on)
+  await run($)
+  await $.prompt.submit({ text: 'wait' } as never)
+  await settle($)
+  expect(seen.sent.at(-1)?.cmd).toBe('stop')
+})
+
+test('the controls mute, and change the voice', async ($, on) => {
+  const seen = world(on)
+  await run($)
+  for (const surface of ['desktop', 'terminal'] as const) {
+    const ui = await $.ui.mount({ plugin: 'spoken-replies', surface, component: 'AbovePrompt', props: {} } as never)
+    await ui.select({ key: 'voice', value: 'bf_emma' })
+    expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', voice: 'bf_emma' })
+    await ui.select({ key: 'mode', value: 'off' })
+    expect(await ui.find({ key: 'voice' })).toBeUndefined()
+    expect(await ui.find({ key: 'aloud' })).toBeUndefined()
+    await ui.select({ key: 'mode', value: 'haiku' })
+    expect(await ui.find({ key: 'voice' })).toBeDefined()
+    await ui.unmount()
+  }
+})
+
+const THOUGHT = 'The path is too long for Windows, so I should try a shorter one. '.repeat(6)
+
+test('the thinking goes to Haiku along with the answer', WITH_THINKING, async ($, on) => {
+  const seen = world(on, { thinking: THOUGHT })
+  await run($)
+  expect(seen.asked).toBe(1)
+  expect(seen.prompt).toContain('<claude_thinking>')
+  expect(seen.prompt).toContain('too long for Windows')
+})
+
+test('thinking aloud is off unless asked for', WITH_THINKING, async ($, on) => {
+  const seen = world(on, { thinking: THOUGHT, tools: 1 })
+  await run($)
+  expect(seen.asked).toBe(0)
+})
+
+test('thinking aloud: one thought per interval, worded by Haiku', WITH_THINKING, async ($, on) => {
+  const seen = world(on, { thinking: THOUGHT, tools: 1, aloud: 'haiku', haiku: 'I think the path is too long.' })
+  expect(await run($)).toBe(LONG)
+  expect(seen.asked).toBe(1)
+  expect(seen.systems[0]).toContain('internal dialogue')
+  expect(said(seen)).toContain('I think the path is too long.')
+})
+
+/** A turn of notes: the first line, then one more between steps. */
+const twoNotes = async ($: Engine, seen: ReturnType<typeof world>) => {
+  await run($)
+  const first = said(seen).length
+  for await (const _ of $.turn.step({ ...STEP, index: 1 } as never)) void _
+  await settle($)
+  return said(seen).slice(first)
+}
+
+test('every note: all lines between steps are spoken as written, without Haiku', async ($, on) => {
+  const seen = world(on, { tools: 1, aloud: 'every' })
+  expect((await twoNotes($, seen)).join(' ')).toBe(LONG.trim())
+  expect(said(seen)[0]).toBe(LONG.trim())
+  expect(seen.asked).toBe(0)
+})
+
+test('every note: a line that arrives as thinking is spoken too, but not with an answer', async ($, on) => {
+  const seen = world(on, { tools: 1, aloud: 'every', answer: '', thinking: 'Activity looks modest tonight.' })
+  await run($)
+  expect(said(seen)).toEqual(['Activity looks modest tonight.'])
+  expect(seen.asked).toBe(0)
+})
+
+test('thinking before an answer is not read out as a note', async ($, on) => {
+  const seen = world(on, { aloud: 'every', thinking: 'Activity looks modest tonight.' })
+  await run($)
+  expect(said(seen)).toEqual(['All fixed.', 'Want me to ship it?'])
+})
+
+test('Haiku picks: a note is judged, and spoken in its words', async ($, on) => {
+  const seen = world(on, { tools: 1, aloud: 'haiku', haiku: 'I found the cause.' })
+  expect(await twoNotes($, seen)).toEqual(['I found the cause.'])
+  expect(seen.asked).toBe(1)
+  expect(seen.systems[0]).toContain('internal dialogue')
+})
+
+test('Haiku picks: a note can stay internal', async ($, on) => {
+  const seen = world(on, { tools: 1, aloud: 'haiku', haiku: 'SILENT' })
+  expect(await twoNotes($, seen)).toEqual([])
+  expect(seen.asked).toBe(1)
+})
+
+test('voice only: Haiku is never called, and is not offered for notes', async ($, on) => {
+  const seen = world(on, { tools: 1, aloud: 'haiku', hasHaiku: false })
+  expect(await twoNotes($, seen)).toEqual([])
+  expect(seen.asked).toBe(0)
+  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  const values = ((await ui.find({ key: 'aloud' }))?.props.options as { value: string }[]).map(({ value }) => value)
+  expect(values).toEqual(['off', 'every'])
+  await ui.unmount()
+})
+
+test('a subagent does not think aloud', WITH_THINKING, async ($, on) => {
+  const seen = world(on, { thinking: THOUGHT, tools: 1, aloud: 'haiku' })
+  await run($, { agentId: 'a1' })
+  expect(seen.asked).toBe(0)
+})
+
+for (const off of [{ isMuted: true }, { hasHaiku: false }]) {
+  test(`no Haiku call of any kind with ${JSON.stringify(off)}`, WITH_THINKING, async ($, on) => {
+    const seen = world(on, { thinking: THOUGHT, aloud: 'haiku', ...off })
+    await run($)
+    expect(seen.asked).toBe(0)
+    expect(said(seen)).toEqual('isMuted' in off ? [] : ['It works now.'])
+  })
+}
+
+test('with reasons off, the thinking is not sent', WITH_THINKING, async ($, on) => {
+  const seen = world(on, { thinking: THOUGHT, hasReasons: false })
+  await run($)
+  expect(seen.asked).toBe(1)
+  expect(seen.prompt).not.toContain('claude_thinking')
+})
+
+test('turning Haiku off hides what depends on it', WITH_THINKING, async ($, on) => {
+  world(on)
+  await run($)
+  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  await ui.press({ key: 'reasons' })
+  expect((await ui.find({ key: 'reasons' }))?.text).toBe('Reasons: off')
+  await ui.select({ key: 'mode', value: 'voice' })
+  expect(await ui.find({ key: 'reasons' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the thinking features are hidden and off by default, even if left on before', async ($, on) => {
+  const seen = world(on, { thinking: THOUGHT, aloud: 'haiku', hasReasons: true })
+  await run($)
+  expect(seen.asked).toBe(1)
+  expect(seen.systems[0]).not.toContain('internal dialogue')
+  expect(seen.prompt).not.toContain('claude_thinking')
+  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  for (const key of ['mode', 'aloud', 'voice']) expect(await ui.find({ key })).toBeDefined()
+  for (const key of ['reasons', 'summaries']) expect(await ui.find({ key })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the thinking text button changes that one setting, both ways', WITH_THINKING, async ($, on) => {
+  const seen = world(on)
+  await run($)
+  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  await ui.press({ key: 'summaries' })
+  expect(JSON.parse(seen.settings)).toEqual({ model: 'opus', showThinkingSummaries: true })
+  await ui.press({ key: 'summaries' })
+  expect(JSON.parse(seen.settings)).toEqual({ model: 'opus', showThinkingSummaries: false })
+  await ui.unmount()
+})
+
+test('the row: menus first and in order, then read it all', async ($, on) => {
+  const seen = world(on)
+  await run($)
+  for (const surface of ['desktop', 'terminal'] as const) {
+    const ui = await $.ui.mount({ plugin: 'spoken-replies', surface, component: 'AbovePrompt', props: {} } as never)
+    const labels = []
+    for (const key of ['mode', 'aloud', 'presence', 'voice']) labels.push((await ui.find({ key }))?.props.label)
+    expect(labels).toEqual(['Replies', 'Thoughts', 'When', 'Voice'])
+    const button = await ui.find({ key: 'read' })
+    expect(button?.text).toBe('Read all')
+    expect(button?.props.label).toBe('Read all')
+    await ui.press({ key: 'read' })
+    expect(said(seen).at(-1)).toBe(LONG.trim())
+    await ui.unmount()
+  }
+})
+
+const EXTRA = 'is this critical for them to know now?'
+
+for (const window of ['front', 'visible']) test(`${window}: Haiku is not asked whether it is critical`, async ($, on) => {
+  const seen = world(on, { window })
+  await run($)
+  expect(seen.systems[0]).not.toContain(EXTRA)
+  expect(said(seen)).toEqual(['All fixed.', 'Want me to ship it?'])
+})
+
+for (const window of ['background', 'minimized']) {
+  test(`${window}: Haiku is also asked whether it is critical`, async ($, on) => {
+    const seen = world(on, { window })
+    await run($)
+    expect(seen.asked).toBe(1)
+    expect(seen.systems[0]).toContain(EXTRA)
+  })
+}
+
+test('in the background, unjudged notes are not spoken, and judged ones get the same question', async ($, on) => {
+  const every = world(on, { window: 'background', tools: 1, aloud: 'every' })
+  await run($)
+  expect(said(every)).toEqual([])
+})
+
+test('in the background, Haiku judges notes with the extra question', async ($, on) => {
+  const seen = world(on, { window: 'background', tools: 1, aloud: 'haiku', haiku: 'It failed.' })
+  expect(await twoNotes($, seen)).toEqual(['It failed.'])
+  expect(seen.systems[0]).toContain(EXTRA)
+})
+
+for (const [presence, window, isSpoken] of [
+  ['always', 'background', true],
+  ['background', 'background', true],
+  ['background', 'front', false],
+  ['front', 'front', true],
+  ['front', 'visible', true],
+  ['background', 'visible', false],
+  ['front', 'minimized', false],
+] as const) {
+  test(`choice "${presence}", window ${window}: ${isSpoken ? 'speaks' : 'silent, and no Haiku call'}`, async ($, on) => {
+    const seen = world(on, { presence, window })
+    await run($)
+    expect(seen.asked).toBe(isSpoken ? 1 : 0)
+    expect(said(seen).length > 0).toBe(isSpoken)
+    expect(seen.systems.join()).not.toContain(EXTRA)
+  })
+}
+
+test('a question to the person is spoken in the background without asking Haiku', async ($, on) => {
+  const seen = world(on, { window: 'background' })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'AskUserQuestion', questions: [{ question: 'Which one?', header: 'Pick', options: [], multiSelect: false }] } as never)
+  await settle($)
+  expect(said(seen)).toEqual(['Which one?'])
+  expect(seen.asked).toBe(0)
+})

@@ -1,0 +1,28 @@
+{
+  "name": "spoken-replies",
+  "version": "0.1.0",
+  "description": "Speaks Claude's answers and questions aloud with a local Kokoro voice; long answers are summarized by Haiku.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "speed": {
+      "type": "number",
+      "title": "Speaking speed",
+      "description": "1 is normal, 1.2 is a little faster.",
+      "default": 1,
+      "min": 0.5,
+      "max": 2
+    },
+    "speechFolder": {
+      "type": "string",
+      "title": "Speech folder",
+      "description": "Where the Python environment and Kokoro model are installed. Keep the path short on Windows.",
+      "default": "~/.claude-speech"
+    },
+    "thinkingFeatures": {
+      "type": "boolean",
+      "title": "Thinking features (experimental)",
+      "description": "Shows the Reasons and Thinking text buttons, and lets Haiku judge Claude's thinking itself. Off: none of them run.",
+      "default": false
+    }
+  }
+}

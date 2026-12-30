@@ -1,0 +1,537 @@
+import { atom, read, update } from 'claude-code'
+import type { Child, EngineInterface, Register } from 'claude-code'
+
+import type { Aloud, Controls, Presence } from '../types'
+import { ask, askAloud, AWAY, MODEL, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
+import { withSummaries } from './settings'
+import { clean, splitFirst, withoutSummary } from './text'
+
+const DEFAULTS: Controls = {
+  isMuted: false,
+  hasHaiku: true,
+  hasReasons: true,
+  aloud: 'off',
+  presence: 'critical',
+  voice: 'af_heart',
+}
+const SAVED = 'controls'
+
+/** Thoughts drawn from the thinking itself: the least time between two, and before a turn's first. */
+const THOUGHT_EVERY = 20_000
+const THOUGHT_FIRST = 6_000
+/** Fewer new characters than this are not worth a Haiku call. */
+const THOUGHT_CHARS = 200
+
+const VOICES = [
+  ['af_heart', 'Heart US'],
+  ['af_bella', 'Bella US'],
+  ['af_alloy', 'Alloy US'],
+  ['af_aoede', 'Aoede US'],
+  ['af_jessica', 'Jessica US'],
+  ['af_kore', 'Kore US'],
+  ['af_nicole', 'Nicole US'],
+  ['af_nova', 'Nova US'],
+  ['af_river', 'River US'],
+  ['af_sarah', 'Sarah US'],
+  ['af_sky', 'Sky US'],
+  ['am_adam', 'Adam US'],
+  ['am_echo', 'Echo US'],
+  ['am_eric', 'Eric US'],
+  ['am_fenrir', 'Fenrir US'],
+  ['am_liam', 'Liam US'],
+  ['am_michael', 'Michael US'],
+  ['am_onyx', 'Onyx US'],
+  ['am_puck', 'Puck US'],
+  ['am_santa', 'Santa US'],
+  ['bf_alice', 'Alice UK'],
+  ['bf_emma', 'Emma UK'],
+  ['bf_isabella', 'Isabella UK'],
+  ['bf_lily', 'Lily UK'],
+  ['bm_daniel', 'Daniel UK'],
+  ['bm_fable', 'Fable UK'],
+  ['bm_george', 'George UK'],
+  ['bm_lewis', 'Lewis UK'],
+].map(([value = '', label = '']) => ({ value, label }))
+
+const WORDS = { replies: 'Replies', aloud: 'Thoughts', presence: 'When', voice: 'Voice', read: 'Read all', stop: 'Stop' }
+const EMOJIS = { replies: '💬', aloud: '💭', presence: '🪟', voice: '🗣️', read: '📖', stop: '⏹️' }
+/** The labels of the menus and the button: WORDS, or EMOJIS. */
+const LABELS: typeof WORDS = WORDS
+
+const MODES = [
+  { value: 'off', label: 'Off' },
+  { value: 'voice', label: 'Basic' },
+  { value: 'haiku', label: 'Smart' },
+]
+
+const ALOUD: { value: Aloud; label: string }[] = [
+  { value: 'off', label: 'Off' },
+  { value: 'every', label: 'All' },
+  { value: 'haiku', label: 'Smart' },
+]
+
+const PRESENCE: { value: Presence; label: string }[] = [
+  { value: 'always', label: 'Always' },
+  { value: 'critical', label: 'Critical' },
+  { value: 'background', label: 'Away' },
+  { value: 'front', label: 'Front' },
+]
+
+const controls = atom({ plugin: 'spoken-replies', key: 'controls' } as const, DEFAULTS)
+const isSpeaking = atom({ plugin: 'spoken-replies', key: 'isSpeaking' } as const, false)
+/** Claude Code's own showThinkingSummaries: without it, thinking arrives with no text. */
+const hasSummaries = atom({ plugin: 'spoken-replies', key: 'hasSummaries' } as const, false)
+const lastReply = atom({ plugin: 'spoken-replies', key: 'lastReply' } as const, '')
+
+let speed = 1
+/** Reasons, Thinking text and thoughts drawn from Claude's thinking itself: hidden and off unless the plugin's setting is on. */
+let hasThinkingFeatures = false
+let folderOption = '~/.claude-speech'
+
+let child: Child | null = null
+let sends: Promise<unknown> = Promise.resolve()
+/** Raised whenever speech is cut off, so that late work knows it is no longer wanted. */
+let round = 0
+let lastMessage = ''
+let isAsking = false
+let hasWarned = false
+/** A person wrote, and has not heard back yet: Claude's first words go straight to the voice. */
+let owesReply = false
+let summary = new AbortController()
+
+/** This turn's thinking, for the answer; and the part no thought has been drawn from yet. */
+let thinking = ''
+let fresh = ''
+let said: string[] = []
+let nextThoughtAt = 0
+let isPondering = false
+/** A line Claude wrote between steps waits for Haiku's verdict; unlike thinking, it is never skipped. */
+let hasNote = false
+let thought = new AbortController()
+
+/** Timings and faults, never message text: to the debug log, and to speech.log while the voice runs. */
+const note = ($: EngineInterface, text: string) => {
+  $.ui.log(`spoken-replies: ${text}`, { to: 'debug' })
+  if (child) $.process.send({ token: child, text: `${JSON.stringify({ cmd: 'log', text })}\n` }).catch(() => {})
+}
+
+const listen = async ($: EngineInterface, token: Child) => {
+  let held = ''
+  try {
+    for (;;) {
+      const piece = await $.process.read({ token })
+      if ('exit' in piece) break
+      if (!('text' in piece)) continue
+      if (piece.stream === 'stderr') {
+        note($, piece.text.slice(0, 500))
+        continue
+      }
+      const lines = (held + piece.text).split('\n')
+      held = lines.pop() ?? ''
+      for (const line of lines.filter(Boolean)) {
+        const { ev, message } = JSON.parse(line) as { ev: string; message?: string }
+        if (ev === 'speaking' || ev === 'idle') await update($, isSpeaking, () => ev === 'speaking')
+        if (ev === 'error') note($, `speech program: ${message}`)
+      }
+    }
+  } catch (error) {
+    note($, `speech program ended: ${error}`)
+  }
+  if (child === token) child = null
+  await update($, isSpeaking, () => false)
+}
+
+const speechFolder = async ($: EngineInterface) => {
+  const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME')) ?? ''
+  return folderOption.replace(/^~(?=[\\/]|$)/, home).replaceAll('\\', '/')
+}
+
+/** Whether to speak now, given where the Claude window is; 'critical' leaves it to Haiku. */
+const occasion = async ($: EngineInterface): Promise<'speak' | 'critical' | 'silent'> => {
+  const { isMuted, hasHaiku, presence } = { ...DEFAULTS, ...(await read($, controls)) }
+  if (isMuted) return 'silent'
+  if (presence === 'always' || (presence === 'critical' && !hasHaiku)) return 'speak'
+  let isAway = false
+  try {
+    const { CLAUDE_PLUGIN_ROOT: root } = await $.process.hookEnv()
+    const python = `${await speechFolder($)}/venv/Scripts/python.exe`
+    const { stdout } = await $.process.run([python, `${root}/speaker/window.py`], { timeoutMs: 3000 })
+    isAway = /background|minimized/.test(stdout)
+    note($, `window: ${stdout.trim()}`)
+  } catch (error) {
+    note($, `window unknown, taken as in front: ${error}`)
+  }
+  if (presence === 'critical') return isAway ? 'critical' : 'speak'
+  return isAway === (presence === 'background') ? 'speak' : 'silent'
+}
+
+const start = async ($: EngineInterface): Promise<Child> => {
+  if (child) return child
+  const folder = await speechFolder($)
+  const { CLAUDE_PLUGIN_ROOT: root } = await $.process.hookEnv()
+  const { token } = await $.process.open({
+    argv: [`${folder}/venv/Scripts/python.exe`, '-u', `${root}/speaker/speaker.py`, folder],
+  })
+  child = token
+  void listen($, token)
+  return token
+}
+
+/** Sends one line to the speech program, in order. Never throws: speech must not hurt a reply. */
+const send = ($: EngineInterface, message: Record<string, unknown> | null) => {
+  sends = sends.then(async () => {
+    if (message?.cmd === 'stop' && !child) return
+    for (const isRetry of [false, true]) {
+      try {
+        const token = await start($)
+        if (message) await $.process.send({ token, text: `${JSON.stringify(message)}\n` })
+        return
+      } catch (error) {
+        child = null
+        if (!isRetry) continue
+        note($, `cannot speak: ${error}`)
+        if (!hasWarned) $.ui.toast('Spoken replies: the speech program could not start.')
+        hasWarned = true
+      }
+    }
+  })
+  return sends
+}
+
+const say = async ($: EngineInterface, text: string, spokenRound = round) => {
+  const { isMuted, voice } = await read($, controls)
+  if (isMuted || !text.trim() || spokenRound !== round) return
+  await send($, { cmd: 'say', text, voice, speed })
+}
+
+/** Claude is stopped until the person answers: critical by itself, with no need to ask Haiku. */
+const sayWaiting = async ($: EngineInterface, text: string) => {
+  const mine = round
+  if ((await occasion($)) !== 'silent') await say($, text, mine)
+}
+
+const hush = ($: EngineInterface) => {
+  round += 1
+  summary.abort()
+  thought.abort()
+  return send($, { cmd: 'stop' })
+}
+
+/** One Haiku call decides whether the reply is for the person, and words it. */
+const speakReply = async ($: EngineInterface, reply: string) => {
+  // Values kept from before a setting existed fall back to its default.
+  const { isMuted, hasHaiku, hasReasons } = { ...DEFAULTS, ...(await read($, controls)) }
+  if (isMuted || !reply.trim()) return
+  const mine = round
+  thought.abort() // the answer is here: a thought about it would come too late
+  const when = await occasion($)
+  if (when === 'silent') return
+  if (!hasHaiku) return say($, withoutSummary(reply), mine)
+  summary = new AbortController()
+  const startedAt = await $.clock.now()
+  let held = ''
+  let spoken = 0
+  try {
+    const stream = $.model.stream(
+      {
+        model: MODEL,
+        system: when === 'critical' ? SYSTEM + AWAY : SYSTEM,
+        prompt: ask(lastMessage, reply, hasThinkingFeatures && hasReasons ? thinking : ''),
+        maxTokens: 300,
+        thinking: false,
+        timeoutMs: 12_000,
+      },
+      { signal: summary.signal },
+    )
+    for await (const { text } of stream) {
+      held += text
+      if (SILENT.startsWith(held.trim().slice(0, SILENT.length))) continue
+      for (let cut = splitFirst(held); cut.isWhole; cut = splitFirst(held)) {
+        if (!spoken) note($, `first words after ${(await $.clock.now()) - startedAt} ms`)
+        held = cut.rest
+        spoken += 1
+        await say($, clean(cut.first), mine)
+      }
+    }
+    const result = await stream.result
+    if (result.isAnswered) {
+      const isSilent = !spoken && held.trim().startsWith(SILENT)
+      note($, `${isSilent ? 'silent' : 'spoke'}; summary took ${(await $.clock.now()) - startedAt} ms; ${thinking.length} characters of thinking`)
+      if (!isSilent) await say($, clean(held), mine)
+      return
+    }
+    note($, `no summary: ${result.reason}`)
+  } catch (error) {
+    note($, `no summary: ${error}`)
+  }
+  if (!spoken) await say($, withoutSummary(reply), mine)
+}
+
+/** Offers Haiku a note at once, or thinking now and then; it says one sentence, or keeps it internal. */
+const ponder = async ($: EngineInterface) => {
+  if (isPondering || !fresh.trim()) return
+  if (!hasNote && (!hasThinkingFeatures || fresh.length < THOUGHT_CHARS)) return
+  isPondering = true
+  try {
+    const { isMuted, hasHaiku, aloud } = { ...DEFAULTS, ...(await read($, controls)) }
+    const now = await $.clock.now()
+    const isWanted = !isMuted && hasHaiku && aloud === 'haiku'
+    if (!isWanted || (!hasNote && (now < nextThoughtAt || (await read($, isSpeaking))))) {
+      hasNote = false
+      return
+    }
+    hasNote = false
+    nextThoughtAt = now + THOUGHT_EVERY
+    const mine = round
+    const when = await occasion($)
+    if (when === 'silent') return
+    const material = fresh
+    fresh = ''
+    thought = new AbortController()
+    const { signal } = thought
+    const result = await $.model.complete(
+      {
+        model: MODEL,
+        system: when === 'critical' ? THINKING_SYSTEM + AWAY : THINKING_SYSTEM,
+        prompt: askAloud(lastMessage, said, material),
+        maxTokens: 100,
+        thinking: false,
+        timeoutMs: 8_000,
+      },
+      { signal },
+    )
+    if (!result.isAnswered || signal.aborted) return
+    const text = result.text.trim()
+    const isInternal = text.startsWith(SILENT)
+    note($, `thought ${isInternal ? 'kept internal' : 'spoken'} after ${(await $.clock.now()) - now} ms`)
+    if (isInternal) return
+    said.push(text)
+    await say($, clean(text), mine)
+  } catch (error) {
+    note($, `no thought: ${error}`)
+  } finally {
+    isPondering = false
+    if (hasNote) void ponder($)
+  }
+}
+
+const toggleSummaries = async ($: EngineInterface) => {
+  const isOn = !(await read($, hasSummaries))
+  try {
+    const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME')) ?? ''
+    const path = `${home}/.claude/settings.json`
+    await $.fs.write(path, withSummaries(await $.fs.read(path), isOn))
+    await update($, hasSummaries, () => isOn)
+  } catch (error) {
+    note($, `setting not changed: ${error}`)
+    $.ui.toast('Spoken replies: could not change the thinking text setting.')
+  }
+}
+
+const change = async ($: EngineInterface, part: Partial<Controls>) => {
+  const next = { ...(await read($, controls)), ...part }
+  await update($, controls, () => next)
+  await $.store.set(SAVED, next)
+}
+
+export const register: Register = (on, options) => {
+  speed = Number(options.speed ?? 1)
+  hasThinkingFeatures = options.thinkingFeatures === true
+  folderOption = String(options.speechFolder ?? folderOption)
+
+  on('session.start', async ($, e, next) => {
+    const started = await next(e)
+    const saved = (await $.store.get(SAVED)) as (Partial<Controls> & { isThinkingAloud?: boolean }) | undefined
+    // Before 'aloud' there was an on and off switch.
+    if (saved && !saved.aloud && saved.isThinkingAloud) saved.aloud = 'every'
+    await update($, controls, () => ({ ...DEFAULTS, ...saved }))
+    const summaries = await $.settings.read({ key: 'showThinkingSummaries' })
+    await update($, hasSummaries, () => summaries === true)
+    return started
+  })
+
+  on('prompt.submit', async ($, e, next) => {
+    if (!e.isMeta) {
+      lastMessage = e.text
+      owesReply = true
+      void hush($)
+      // Load the voice while Claude is thinking, so that it is ready for the answer.
+      if (!(await read($, controls)).isMuted) void send($, null)
+    }
+    return next(e)
+  })
+
+  on('turn.step', async function* ($, e, next) {
+    const mine = round
+    const isMain = e.agentId === undefined
+    if (isMain && e.index === 0) {
+      thinking = ''
+      fresh = ''
+      hasNote = false
+      said = []
+      nextThoughtAt = (await $.clock.now()) + THOUGHT_FIRST
+    }
+    let opening = ''
+    let wasThinking = false
+    /** Text before a tool call is a line between steps, not the answer. */
+    const speakNote = async () => {
+      const text = opening.trim()
+      const isFirst = owesReply
+      if (!text || mine !== round) return
+      opening = ''
+      owesReply = false
+      const { aloud, hasHaiku } = { ...DEFAULTS, ...(await read($, controls)) }
+      if (aloud === 'every' || isFirst) {
+        // Spoken as written, so there is nobody to judge it: in the background it is not critical.
+        if ((await occasion($)) !== 'speak') return
+      }
+      if (aloud === 'every') return say($, clean(text), mine)
+      if (isFirst) {
+        // The first words to the person go straight to the voice, whatever the choice.
+        said.push(withoutSummary(text))
+        return say($, withoutSummary(text), mine)
+      }
+      if (aloud !== 'haiku' || !hasHaiku) return
+      fresh = `${fresh}\n${text}`.slice(-6000)
+      hasNote = true
+      return ponder($)
+    }
+    const stream = next(e)
+    for await (const chunk of stream) {
+      yield chunk
+      if (!isMain) continue
+      if (chunk.kind === 'text') {
+        if (wasThinking && opening) opening += '\n'
+        opening += chunk.text
+      }
+      wasThinking = chunk.kind === 'thinking'
+      if (chunk.kind === 'tool') void speakNote()
+      if (chunk.kind === 'thinking') {
+        thinking = (thinking + chunk.text).slice(-6000)
+        fresh = (fresh + chunk.text).slice(-6000)
+        if (hasThinkingFeatures) void ponder($)
+        // Lines written between steps can arrive as thinking; real thinking arrives with no text.
+        else opening += chunk.text
+      }
+    }
+    const result = await stream.result
+    const isAnswer = isMain && result.stopReason !== null && result.toolUses.length === 0
+    if (isAnswer) owesReply = false
+    if (isAnswer && result.answer.trim() && mine === round) {
+      await update($, lastReply, () => result.answer)
+      void speakReply($, result.answer)
+    } else if (isMain && result.toolUses.length > 0) {
+      void speakNote()
+    }
+    return result
+  })
+
+  on('turn.complete', ($, e, next) => {
+    if (e.agentId === undefined && e.isAborted) void hush($)
+    return next(e)
+  })
+
+  // A question or a permission prompt always waits on the person, so it needs no judging.
+  on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
+    if (e.agentId === undefined) void sayWaiting($, clean(e.questions.map(({ question }) => question).join('\n')))
+    isAsking = true
+    try {
+      return await next(e)
+    } finally {
+      isAsking = false
+    }
+  })
+
+  on('session.state', ($, e, next) => {
+    if (e.waitingFor === 'permission prompt' && !isAsking) void sayWaiting($, 'I need your permission to continue.')
+    return next(e)
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.props.hasSurvey) return next(e)
+    const { isMuted, hasHaiku, hasReasons, aloud, presence, voice } = { ...DEFAULTS, ...(await read($, controls)) }
+    const speaking = await read($, isSpeaking)
+    const summaries = await read($, hasSummaries)
+    const reply = await read($, lastReply)
+    const { Box, Button, Select } = $.ui.resolve(e)
+
+    return (
+      <Box flexDirection="column">
+        {await next(e)}
+        <Box gap="md" alignItems="center" justifyContent="space-between" width="100%">
+          <Box gap="md" rowGap="xs" alignItems="center" flexWrap="wrap" flexShrink={1}>
+            <Select
+              key="mode"
+              label={LABELS.replies}
+              options={MODES}
+              value={isMuted ? 'off' : hasHaiku ? 'haiku' : 'voice'}
+              onSelect={async mode => {
+                await hush($)
+                await change($, { isMuted: mode === 'off', ...(mode !== 'off' && { hasHaiku: mode === 'haiku' }) })
+              }}
+            />
+            {!isMuted && (
+              <Select
+                key="aloud"
+                label={LABELS.aloud}
+                options={hasHaiku ? ALOUD : ALOUD.filter(({ value }) => value !== 'haiku')}
+                value={aloud === 'haiku' && !hasHaiku ? 'off' : aloud}
+                onSelect={async picked => {
+                  thought.abort()
+                  await change($, { aloud: picked as Aloud })
+                }}
+              />
+            )}
+            {!isMuted && (
+              <Select
+                key="presence"
+                label={LABELS.presence}
+                options={hasHaiku ? PRESENCE : PRESENCE.filter(({ value }) => value !== 'critical')}
+                value={presence === 'critical' && !hasHaiku ? 'always' : presence}
+                onSelect={picked => change($, { presence: picked as Presence })}
+              />
+            )}
+            {!isMuted && (
+              <Select
+                key="voice"
+                label={LABELS.voice}
+                options={VOICES}
+                value={voice}
+                onSelect={async picked => {
+                  await hush($)
+                  await change($, { voice: picked })
+                  await say($, 'This is how I sound now.')
+                }}
+              />
+            )}
+            {hasThinkingFeatures && !isMuted && hasHaiku && (
+              <Button
+                key="reasons"
+                label={hasReasons ? 'Reasons: on' : 'Reasons: off'}
+                onPress={() => change($, { hasReasons: !hasReasons })}
+              />
+            )}
+            {hasThinkingFeatures && !isMuted && hasHaiku && (
+              <Button
+                key="summaries"
+                label={summaries ? 'Thinking text: on' : 'Thinking text: off'}
+                onPress={() => toggleSummaries($)}
+              />
+            )}
+          </Box>
+          {speaking ? (
+            <Button key="stop" label={WORDS.stop} onPress={() => hush($)}>
+              {LABELS.stop}
+            </Button>
+          ) : (
+            !isMuted && reply !== '' && (
+              <Button key="read" label={WORDS.read} onPress={() => say($, clean(reply))}>
+                {LABELS.read}
+              </Button>
+            )
+          )}
+        </Box>
+      </Box>
+    )
+  })
+}
