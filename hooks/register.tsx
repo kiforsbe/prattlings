@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
-import type { Aloud, Avatar, Controls, Layers, Line, LineFor, Presence, Scope, Show } from '../types'
+import type { Aloud, Avatar, Controls, Layers, Line, LineFor, Listener, Presence, Scope, Show, WhenHeard } from '../types'
 import { BLEEP, parseAvatar } from './avatars'
 import { ACTING, ask, askAloud, AWAY, feeling, inManner, limits, MODEL, MODELS, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
 import { isSelected } from './layout'
@@ -65,6 +65,23 @@ const HIDES = [
   { value: '0', label: 'Never' },
 ]
 const HIDE_AFTER = 15
+
+const LISTENS = [
+  { value: 'none', label: 'Off' },
+  { value: 'moonshine', label: 'Moonshine: English' },
+  { value: 'parakeet', label: 'Parakeet: 25 languages' },
+]
+const LISTENS_ABOUT: Record<string, string> = {
+  none: 'Choose a model, and you can click an avatar and talk to Claude. Nothing you say leaves your computer.',
+  moonshine: 'Moonshine shows your words while you speak. A download of about 160 MB, and 350 MB of memory while in use.',
+  parakeet: 'Parakeet is for other languages: good in English, weaker in Swedish. A download of about 660 MB, and 1.5 GB of memory while in use.',
+}
+const WHEN_HEARD: { value: WhenHeard; label: string }[] = [
+  { value: 'fill', label: 'Fill in' },
+  { value: 'send', label: 'Send' },
+]
+/** Seconds to stop what was heard from being sent. */
+const THINK_AGAIN = 3
 const SPEEDS = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5]
 
 /** The settings panel. */
@@ -110,6 +127,7 @@ const isSpeaking = atom({ plugin: 'spoken-replies', key: 'isSpeaking' } as const
 const hasSummaries = atom({ plugin: 'spoken-replies', key: 'hasSummaries' } as const, false)
 const avatars = atom({ plugin: 'spoken-replies', key: 'avatars' } as const, [] as Avatar[])
 const layers = atom({ plugin: 'spoken-replies', key: 'layers' } as const, { all: { ...DEFAULTS, show: 'both', voices: {} }, own: {} } as Layers)
+const listener = atom({ plugin: 'spoken-replies', key: 'listener' } as const, { with: 'none', status: 'none' } as Listener)
 /** Which of the two the settings panel changes. */
 const scope = atom({ plugin: 'spoken-replies', key: 'scope' } as const, 'session' as Scope)
 const lastReply = atom({ plugin: 'spoken-replies', key: 'lastReply' } as const, '')
@@ -131,6 +149,8 @@ let sayings = 0
 /** Settings on their way to the host, by number, until it says whether it has taken them. */
 let changes = new Map<number, (isDone: boolean) => void>()
 let changeCount = 0
+/** What was said to the avatar while there was no message box to put it in. */
+let kept: string[] = []
 let sends: Promise<unknown> = Promise.resolve()
 /** Raised whenever speech is cut off, so that late work knows it is no longer wanted. */
 let round = 0
@@ -171,7 +191,10 @@ const listen = async ($: EngineInterface, token: Child) => {
       const lines = (held + piece.text).split('\n')
       held = lines.pop() ?? ''
       for (const line of lines.filter(Boolean)) {
-        const { ev, id, message } = JSON.parse(line) as { ev: string; id?: number; message?: string }
+        const event = JSON.parse(line) as { ev: string; id?: number; message?: string; text?: string; isSure?: boolean | null }
+        const { ev, id, message } = event
+        if (ev === 'heard' && event.text) aside($, takeIn($, event.text, event.isSure === true))
+        if (ev === 'listener') await update($, listener, () => event as unknown as Listener)
         if (ev === 'done' && id !== undefined) underWay.delete(id)
         if (ev === 'speaking') await update($, isSpeaking, () => true)
         if (ev === 'done' && underWay.size === 0) await update($, isSpeaking, () => false)
@@ -258,6 +281,8 @@ const introduction = async ($: EngineInterface, session: string) => {
     ...(now.avatar === 'none' && { voice: plainVoice }),
     ...(now.speed === undefined && speed !== 1 && { speed }),
     quiet: now.isMuted,
+    listens: true,
+    ...(now.whenHeard === 'send' && { confirm: THINK_AGAIN }),
   })
 }
 
@@ -392,6 +417,37 @@ const sayWritten = async ($: EngineInterface, text: string, mine: number, when: 
   await say($, line ? `${line.say} ${text}` : text, mine, line?.mood, kind)
 }
 
+/** Adds the words to what is in the message box. Returns whether they are there. */
+const fillIn = async ($: EngineInterface, words: string): Promise<boolean> => {
+  const { text: before } = await $.prompt.read()
+  const text = before && !/\s$/.test(before) ? ` ${words}` : words
+  const { isFilled, refusal } = await $.prompt.fill({ text, mode: 'append' })
+  // No answer: they may have landed all the same.
+  return isFilled || (refusal === 'unanswered' && (await $.prompt.read()).text.endsWith(words))
+}
+
+const KEEP_TRYING = 2000
+
+/** What the person said to the avatar: into the message box, when there is one, or to Claude at once. */
+const takeIn = async ($: EngineInterface, words: string, isToSend: boolean) => {
+  if (isToSend) {
+    await heed($, words)
+    // As when it is typed: while Claude works, it is heard at the next step.
+    await $.prompt.submit({ text: words, ...(told.doing === 'working' && { wait: false }) })
+    return
+  }
+  const isWaiting = kept.length > 0
+  if (!isWaiting && (await fillIn($, words))) return
+  kept.push(words)
+  if (isWaiting) return
+  // The session is not on the screen, or a question is in the way.
+  await send($, { cmd: 'say', text: 'I will keep that until you open this session.', mood: 'curious', quietly: true })
+  while (kept.length > 0) {
+    await $.clock.sleep(KEEP_TRYING)
+    if (await fillIn($, kept.join(' '))) kept = []
+  }
+}
+
 const sayPermission = async ($: EngineInterface) =>
   sayWaiting($, (await lineFor($, 'permission'))?.say ?? 'I need your permission to continue.')
 
@@ -400,6 +456,17 @@ const hush = ($: EngineInterface) => {
   summary.abort()
   thought.abort()
   return send($, { cmd: 'stop' })
+}
+
+/** The person wrote or said something: the voice stops, and Claude gets to work. */
+const heed = async ($: EngineInterface, text: string) => {
+  lastMessage = text
+  owesReply = true
+  aside($, hush($))
+  // A reload does not start the plugin again when only avatars are new, so look for them here too.
+  await findAvatars($).catch(error => note($, `avatars: ${error}`))
+  await refresh($)
+  aside($, act($, 'working')) // the host loads the voice now, so that it is ready for the answer
 }
 
 /** One Haiku call decides whether the reply is for the person, and words it. */
@@ -579,6 +646,9 @@ const refresh = async ($: EngineInterface) => {
       ...hosted(record(await readFile($, `choices/${id}`))),
     },
   }
+  // Connected, the host says so itself, and how far it is.
+  const { listensWith } = record(await readFile($, 'choices/all')) as { listensWith?: string }
+  if (!child && listensWith) await update($, listener, () => ({ with: listensWith, status: 'none' }) as Listener)
   if (JSON.stringify(next) !== JSON.stringify(await read($, layers))) await update($, layers, () => next)
   const { show: _, voices: __, ...now } = { ...next.all, ...next.own }
   if (JSON.stringify(now) !== JSON.stringify(await read($, controls))) await update($, controls, () => now)
@@ -678,15 +748,7 @@ export const register: Register = (on, options) => {
   })
 
   on('prompt.submit', async ($, e, next) => {
-    if (!e.isMeta) {
-      lastMessage = e.text
-      owesReply = true
-      aside($, hush($))
-      // A reload does not start the plugin again when only avatars are new, so look for them here too.
-      await findAvatars($).catch(error => note($, `avatars: ${error}`))
-      await refresh($)
-      aside($, act($, 'working')) // the host loads the voice now, so that it is ready for the answer
-    }
+    if (!e.isMeta) await heed($, e.text)
     return next(e)
   })
 
@@ -851,6 +913,7 @@ export const register: Register = (on, options) => {
     const known = await read($, avatars)
     const { show, voices } = now
     const summaries = await read($, hasSummaries)
+    const listening = await read($, listener)
     const worn = known.find(({ id }) => id === avatar)
     const modelOf = (id: string | undefined) => MODELS.find(({ value }) => value === id) ?? MODELS[0]!
     const answering = modelOf(now.answerModel)
@@ -1022,6 +1085,44 @@ export const register: Register = (on, options) => {
                 }}
               />
               {about('When nothing happens in the session. He comes back by himself when something does.', 'hideAfter')}
+            </Box>
+          )}
+        </Box>
+        <Box flexDirection="column" gap="md">
+          {heading('Talking to Claude')}
+          <Box flexDirection="column" gap="xs">
+            <Select
+              key="listens"
+              label="Listens with"
+              options={LISTENS}
+              value={listening.with}
+              onSelect={listensWith => askHost($, { cmd: 'choose', scope: 'all', listensWith })}
+            />
+            <Text size="footnote" dimColor>
+              {`For all sessions. ${
+                listening.status === 'fetching'
+                  ? `Being fetched: ${Math.round((listening.done ?? 0) * 100)} %.`
+                  : listening.status === 'failed'
+                    ? `It could not be fetched: ${listening.message ?? 'choose it again to retry'}`
+                    : listening.status === 'ready'
+                      ? `Click ${worn?.name ?? 'an avatar'} and speak. A pause finishes, a right-click forgets it, and Shift and click teases him.`
+                      : Object.values(LISTENS_ABOUT).join(' ')
+              }`}
+            </Text>
+          </Box>
+          {listening.with !== 'none' && (
+            <Box flexDirection="column" gap="xs">
+              <Select
+                key="when-heard"
+                label="When heard"
+                options={WHEN_HEARD}
+                value={now.whenHeard ?? 'fill'}
+                onSelect={async picked => {
+                  await change($, { whenHeard: picked as WhenHeard }, to)
+                  await act($, 'idle')
+                }}
+              />
+              {about(`Fill in: your words go into the message box. Send: they go to Claude after ${THINK_AGAIN} seconds, unless you click him.`, 'whenHeard')}
             </Box>
           )}
         </Box>

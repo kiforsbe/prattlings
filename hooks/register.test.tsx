@@ -11,8 +11,8 @@ const world = (
   on: On,
   { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, avatar = 'none', ownAvatars = {} as Record<string, string>, isOpen = true as boolean | undefined, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
 ) => {
-  const seen = { tell: (_: object) => {}, opened: undefined as undefined | { voice?: string; quiet: boolean }, models: [] as string[], room: 0, files: {} as Record<string, string>, isOpen: false, added: [] as string[], doing: [] as string[], settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
-  const clock = mock.clock(on)
+  const seen = { clock: undefined as unknown as ReturnType<typeof mock.clock>, box: '' as string | undefined, submitted: [] as string[], tell: (_: object) => {}, opened: undefined as undefined | { voice?: string; quiet: boolean; confirm?: number; listens?: boolean }, models: [] as string[], room: 0, files: {} as Record<string, string>, isOpen: false, added: [] as string[], doing: [] as string[], settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
+  const clock = (seen.clock = mock.clock(on))
   mock.store(on, { controls: { isMuted, aloud, presence, hasHaiku, hasReasons, avatar }, avatars: ownAvatars })
   on('session.id', () => ({ value: 's1' }))
   on('session.cwd', () => ({ value: 'C:/repos/demo' }))
@@ -55,7 +55,10 @@ const world = (
   })
   on('ui.log', () => ({ value: undefined }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('prompt.submit', (_, e) => ({ text: e.text }))
+  on('prompt.submit', (_, e) => {
+    seen.submitted.push(e.text)
+    return { text: e.text }
+  })
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: 'C:/mod' } }))
   on('process.open', () => {
     if (!canOpen) throw new Error('no such program')
@@ -78,6 +81,12 @@ const world = (
   on('process.read', async () => {
     if (events.length === 0) await new Promise<void>(resolve => (isAwaited = resolve))
     return { value: { stream: 'stdout', text: `${JSON.stringify(events.shift())}\n` } } as never
+  })
+  on('prompt.read', () => ({ value: { text: seen.box ?? '', cursor: 0 } }))
+  on('prompt.fill', (_, e) => {
+    if (seen.box === undefined) return { isFilled: false, refusal: 'no_composer', text: '', cursor: 0 } as never
+    seen.box += e.text
+    return { isFilled: true, text: seen.box, cursor: 0 } as never
   })
   on('session.end', (_, e) => ({ sessionId: e.sessionId }) as never)
   on('process.send', (_, e) => {
@@ -734,5 +743,69 @@ test('a setting the host does not take leaves everything as it was', async ($, o
   await ui.select({ key: 'avatar', value: 'owl' })
   expect((await ui.find({ key: 'avatar' }))?.props.value).toBe('voice:af_heart')
   expect(seen.files).toEqual({})
+  await ui.unmount()
+})
+
+test('what is said to the avatar is added to the message box', async ($, on) => {
+  const seen = world(on, { avatar: 'robot' })
+  await run($)
+  expect(seen.opened?.listens).toBe(true)
+  seen.box = 'First this.'
+  seen.tell({ ev: 'heard', text: 'And make it blue.', isSure: null })
+  await settle($)
+  expect(seen.box).toBe('First this. And make it blue.')
+  expect(seen.submitted).toEqual(['please fix it'])
+})
+
+test('without a message box the words are kept, and said so quietly, until there is one', async ($, on) => {
+  const seen = world(on, { avatar: 'robot' })
+  await run($)
+  seen.box = undefined
+  for (const text of ['Make it blue.', 'And smaller.']) {
+    seen.tell({ ev: 'heard', text })
+    await settle($)
+  }
+  expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', quietly: true })
+  await seen.clock.advance(2500)
+  await settle($)
+  seen.box = ''
+  await seen.clock.advance(2500)
+  await settle($)
+  expect(seen.box).toBe('Make it blue. And smaller.')
+  await seen.clock.advance(9000)
+  await settle($)
+  expect(seen.box).toBe('Make it blue. And smaller.')
+})
+
+test('with Send the words go to Claude, unless the person stopped them', async ($, on) => {
+  const seen = world(on, { avatar: 'robot' })
+  await run($)
+  seen.tell({ ev: 'listener', with: 'moonshine', status: 'ready' })
+  await settle($)
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' } as never)
+  await ui.select({ key: 'when-heard', value: 'send' })
+  expect(seen.opened?.confirm).toBe(3)
+  seen.tell({ ev: 'heard', text: 'Run the tests.', isSure: true })
+  await settle($)
+  expect(seen.submitted.at(-1)).toBe('Run the tests.')
+  expect(seen.doing.at(-1)).toBe('working')
+  seen.tell({ ev: 'heard', text: 'Delete it all.', isSure: false })
+  await settle($)
+  expect([seen.submitted.at(-1), seen.box]).toEqual(['Run the tests.', 'Delete it all.'])
+  await ui.unmount()
+})
+
+test('the panel chooses the model that listens, for all, and tells how far it is', async ($, on) => {
+  const seen = world(on)
+  await run($)
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' } as never)
+  expect((await ui.find({ key: 'listens' }))?.props.value).toBe('none')
+  expect(await ui.find({ key: 'when-heard' })).toBeUndefined()
+  await ui.select({ key: 'listens', value: 'moonshine' })
+  expect(JSON.parse(seen.files.all!)).toEqual({ listensWith: 'moonshine' })
+  seen.tell({ ev: 'listener', with: 'moonshine', status: 'fetching', done: 0.42 })
+  await settle($)
+  expect((await ui.find({ key: 'listens' }))?.props.value).toBe('moonshine')
+  expect(await ui.find({ key: 'when-heard' })).toBeDefined()
   await ui.unmount()
 })

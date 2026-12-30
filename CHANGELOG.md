@@ -4,6 +4,15 @@ Notable changes to Spoken replies are recorded here.
 
 ## [Unreleased]
 
+### Added
+
+- Talking to Claude: click an avatar and speak, and your words land in the message box of his session, or go to Claude at once. It is off until you choose a model in the settings panel: Moonshine for English, or Parakeet for 25 languages. Both run on your computer.
+- Other programs can be spoken to as well, with `listens`, and can show something in the bubble without saying it, with `quietly`.
+
+### Changed
+
+- Once a model is chosen, teasing an avatar takes Shift and a click.
+
 ## [0.5.0] - 2026-12-30
 
 ### Added

@@ -7,6 +7,7 @@ the program that also speaks for Claude. No library is needed, and there is no k
 - [Staying connected](#staying-connected)
 - [Messages](#messages)
 - [Events](#events)
+- [Being spoken to](#being-spoken-to)
 - [Settings, and who decides](#settings-and-who-decides)
 - [Speaking in character](#speaking-in-character)
 - [Good manners](#good-manners)
@@ -97,9 +98,9 @@ Each has `cmd`. Those about a session have `session`, which you can leave out wh
 
 | `cmd` | Fields | What it does |
 |---|---|---|
-| `open` | `session`, `label`, settings | Opens a session, or changes how it was opened. `session` is `main` if left out. `label` is shown in the avatar's menu |
+| `open` | `session`, `label`, `listens`, `confirm`, settings | Opens a session, or changes how it was opened. `session` is `main` if left out. `label` is shown in the avatar's menu |
 | `state` | `doing` | What goes on: `idle`, `working`, `background`, `waiting` (for the person), `failed` or `hello` |
-| `say` | `text`, `mood`, `kind`, `id` | Says it, when it is your turn. `id` is anything you like, and comes back in the events |
+| `say` | `text`, `mood`, `kind`, `id`, `quietly` | Says it, when it is your turn. `id` is anything you like, and comes back in the events. With `quietly` it is only shown in the bubble, if there is one |
 | `remark` | `occasion`, `id` | One of the avatar's own lines: `hello`, `permission`, `start`, `aside`, `answer`, `voice`, `goodnight` and [others](../avatars/README.md). Without such a line, nothing happens |
 | `stop` | | Drops everything this session is saying or still had to say |
 | `choose` | settings | The person chose this in your program, for this session. It is kept |
@@ -122,9 +123,26 @@ Each has `cmd`. Those about a session have `session`, which you can leave out wh
 | `speaking` | `session`, `id` | This `say` can be heard now |
 | `done` | `session`, `id`, `how` | It is over: `spoken`, `read` (in the bubble only), `stopped` or `failed` |
 | `clicked` | `session`, `id` | The person clicked the avatar to silence him |
+| `heard` | `session`, `text`, `isSure` | The person said this to the avatar: see [below](#being-spoken-to) |
 | `settings` | as `opened` | The person changed something, here or in the avatar's menu |
 
 Ignore events and fields you do not know: there will be more.
+
+## Being spoken to
+
+Open a session with `"listens": true`, and a click on its avatar lets the person speak to your program:
+
+```json
+{"ev": "heard", "session": "tea", "text": "Five more minutes, please.", "isSure": null}
+```
+
+- It needs an avatar, and a model that the person has chosen under **Talking to Claude** in the settings panel.
+  Until then a click teases the avatar, as it does with programs that do not listen.
+- With `"confirm": 3` in `open`, the words are first shown for three seconds, at most ten. `isSure` is then `true`,
+  or `false` when the person clicked in that time: they do not want it done just like that, so ask, or let them
+  correct it.
+- Only a click opens the microphone. There is no message for it, and you get the words, never the sound.
+- Speech is misheard now and then. Do nothing that cannot be undone on the strength of it.
 
 ## Settings, and who decides
 

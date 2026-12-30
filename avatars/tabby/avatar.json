@@ -74,6 +74,14 @@
       { "say": "I don't dare without your permission. Is it all right?", "mood": "worried" },
       { "say": "One small yes, please? I need your permission.", "mood": "curious" }
     ],
+    "misheard": [
+      { "say": "Mrrp? Say that again, sweetie?", "mood": "curious" },
+      { "say": "My ears were folded, sorry!", "mood": "sheepish" },
+      { "say": "Ooh, I missed it. Once more?", "mood": "curious" },
+      { "say": "I was listening so hard I forgot to hear!", "mood": "sheepish" },
+      { "say": "Was that for me? Tell me again!", "mood": "happy" },
+      { "say": "Closer to my whiskers, please?", "mood": "curious" }
+    ],
     "voice": [
       { "say": "Ooh, listen to me! Hello, hello!", "mood": "happy" },
       { "say": "Do you still know it's me?", "mood": "curious" },

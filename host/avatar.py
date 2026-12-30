@@ -7,7 +7,10 @@ It reads JSON lines from the host and answers with its own; it ends with its inp
 In:  {"do": "head", "session": "...", "state": {...}}    what goes on in a session, see Session.state(); null: he leaves
      {"do": "words", "content": {...}}                   a sentence begins, with the times of its letters and mouth
      {"do": "silence"}
+     {"do": "ear", "session": "...", "ear": {...}}       the person speaks to him, see Listening.show(); null: no longer
 Out: {"did": "click"}                                    whoever is heard is to stop
+     {"did": "talk", "session": "..."}                   he was clicked to be spoken to, or because that is finished
+     {"did": "forget", "session": "..."}                 what was said to him is to be forgotten
      {"did": "line", "session": "...", "text": "...", "mood": "..."}   he says something of himself
      {"did": "choose", "session": "...", ...}            the person chose this in his menu
      {"did": "usual", "session": "...", "is": true}      he is to be the avatar of all sessions, or no longer
@@ -15,6 +18,7 @@ Out: {"did": "click"}                                    whoever is heard is to 
 
 The heads stand in one stack, with whoever speaks in front, or each in a place of his own. A click
 stops the talking; when nobody talks it is a poke, and he answers with the next of his "pokes".
+When he can be spoken to, a click is for that, and Shift and click is the poke.
 """
 import ctypes
 import json
@@ -172,6 +176,11 @@ class Crowd:
     def obey(self, message, now):
         if message["do"] == "head":
             self.meet(message["session"], message["state"])
+            return
+        if message["do"] == "ear":
+            head = self.heads.get(message["session"])
+            if head and head.look:
+                head.listen(message["ear"], now)
             return
         content = message.get("content")
         self.saying = content

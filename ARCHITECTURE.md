@@ -11,6 +11,7 @@ characters. The host does not depend on Claude: [other programs can use it too](
 - [Characters](#characters)
 - [Settings](#settings)
 - [The host](#the-host)
+- [Listening](#listening)
 - [The avatar program](#the-avatar-program)
 - [Files](#files)
 - [When something fails](#when-something-fails)
@@ -74,6 +75,10 @@ The folders follow that: `host/` knows nothing of Claude, and what only the plug
 | `host/screen.py` | The line to `avatar.py`, which the host starts and ends |
 | `host/avatar.py`, `head.py`, `figure.py` | The characters on the desktop |
 | `host/thing.py` | What a cat pushes off the edge: a small window that falls down the screen |
+| `host/listening.py` | Being spoken to: to whom, who is silent meanwhile, and where the words go |
+| `host/ears.py` | The microphone and speech to text, a program of its own |
+| `host/models.py` | The models for that, and fetching them |
+| `host/helper.py` | What `avatar.py` and `ears.py` have in common: programs that the host starts and talks to |
 | `host/alone.py` | Starting the host so that it goes on by itself, and the log |
 | `host/sounds/`, `tools/make-sounds.py` | The noises of the avatars, and the program that makes them |
 | `avatars/` | The avatars themselves: [the format](avatars/README.md) |
@@ -319,6 +324,40 @@ classDiagram
   read off the loudness of the sound. Words that are only to be read take the same time, in silence.
 - **The relay** remembers how each session was opened and what goes on in it, and tells a new host when
   the old one ended.
+## Listening
+
+```mermaid
+sequenceDiagram
+    actor P as Person
+    participant A as avatar.py
+    participant H as host.py
+    participant E as ears.py
+    participant R as register.tsx
+
+    P->>A: click
+    A->>H: talk
+    H->>H: stops this session, holds the others
+    H->>E: listen (starts it when it does not run)
+    loop while the microphone is open
+        E-->>H: hearing: how loud, words so far
+        H-->>A: ear: the same, for the bubble
+    end
+    E-->>H: heard, after a pause or a second click
+    opt When heard on Send
+        H->>H: waits 3 seconds for a click
+    end
+    H-->>R: heard, with isSure
+    R->>R: takeIn(): message box, or prompt
+```
+
+- `ears.py` is a program of its own because a model takes much memory, all of which comes back when it ends, five
+  minutes after it was last used. The microphone opens before the model is loaded, so that no word is lost.
+- `Pause` decides when somebody has finished, from what Silero's model says about each 32 milliseconds.
+- Moonshine shows words while they are spoken, and works them out once more as a whole at the end. Parakeet only
+  does the latter.
+- `hold()` stops the sound of other sessions in the middle of a sentence, and lets it go on afterwards.
+- `takeIn()` keeps the words when the session has no message box on the screen, and tries again every two seconds.
+
 ## The avatar program
 
 One process for all sessions. The host starts it with the first avatar, talks to it through its input and
@@ -414,6 +453,7 @@ All are in the speech folder, `~/.claude-speech` unless set otherwise.
 | `choices/hidden.json` | host | Whether all avatars are hidden |
 | `avatar-place.json` | avatar | Place, size and options of the stack, and of each head when split |
 | `host.json` | host | Its port, its process and the secret with which a newer plugin may replace it; gone when it ends |
+| `models/` | host | The models that listen, once one was chosen |
 | `host.lock` | host | One host at a time |
 | `speech.log` | all | Timings and faults, never what was said; starts over at 200 KB |
 
@@ -433,6 +473,7 @@ Speech is an extra, so nothing here may hurt a reply.
 | The relay ends | It is started once more; then a single notice, and silence |
 | A session's app crashes | Its avatar leaves after ten seconds |
 | The avatar program ends | The host starts it again; the voice goes on |
+| The microphone cannot be used, or `ears.py` ends | The avatar says so, and the others go on speaking |
 | Port 47800 is taken | The host uses the next free one |
 | The plugin is newer than the host | The host makes room for the new one, after the sentence |
 | One sentence cannot be spoken | It is logged, and the next one is spoken |

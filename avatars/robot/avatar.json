@@ -73,6 +73,14 @@
       { "say": "One button, and it is yours to press. May I?", "mood": "curious" },
       { "say": "Waiting for permission. My lamp is blinking.", "mood": "curious" }
     ],
+    "misheard": [
+      { "say": "Input unclear. Once more?", "mood": "sheepish" },
+      { "say": "My sensors got static. Again, please?", "mood": "curious" },
+      { "say": "Bzzt. I missed that.", "mood": "sheepish" },
+      { "say": "Zero words detected. Try me again.", "mood": "curious" },
+      { "say": "Signal lost! Could you repeat it?", "mood": "surprised" },
+      { "say": "Audio received. Meaning not included.", "mood": "sheepish" }
+    ],
     "voice": [
       { "say": "Testing, testing. Do I sound like this now?", "mood": "curious" },
       { "say": "New voice installed. Beep!", "mood": "happy" },

@@ -1,6 +1,6 @@
 # Proposal: a shared host that any program can use
 
-> **Steps 1, 2 and 3a are built**, the rest is a draft: see [the way there](#the-way-there). What is there now is in
+> **Steps 1, 2, 3a and 4 are built**, the rest is a draft: see [the way there](#the-way-there). What is there now is in
 > [the architecture](../../ARCHITECTURE.md) and [the guide for clients](../CLIENTS.md); where they differ, those
 > are right. This describes how things look when programs other than Claude can show an avatar
 > and speak. Parts marked **new**, **changed**
@@ -14,6 +14,7 @@
 - [The protocol](#the-protocol)
 - [Three clients](#three-clients)
 - [Other AIs](#other-ais)
+- [How you talk to Claude](#how-you-talk-to-claude)
 - [Listening](#listening)
 - [Inside the host](#inside-the-host)
 - [The life of a session](#the-life-of-a-session)
@@ -142,7 +143,7 @@ flowchart LR
 | `host/host.py` | **new**: accepts connections and ties the rest together |
 | `host/turns.py` | **new**: the queue |
 | `host/speech.py` | **changed**: today's `speaker.py`, with one queue instead of one process for each session |
-| `host/listen.py` | **new**: the microphone, and speech to text with Moonshine or Parakeet |
+| `host/ears.py`, `listening.py`, `models.py` | **new**: the microphone, and speech to text with Moonshine or Parakeet |
 | `host/avatars.py` | **changed**: finds avatars and picks their lines, now in the plugin and in `avatar.py` |
 | `host/web.py` | **new**: the web service, and who may use it |
 | `claude/connect.py`, `host/speak.py` | **new**: the relay and the command line |
@@ -337,10 +338,96 @@ twice.
 Later the MCP server could stay connected and offer more, such as a state for the avatar, or
 [listening](#listening): a tool that asks the person something and returns what they say.
 
+## How you talk to Claude
+
+You look at a web page. Behind it, Claude works on your website, and Baron Soot sits in the corner for that session.
+
+| | You | What you see and hear |
+|---|---|---|
+| 1 | Click Baron Soot | He stops talking, as do all others. He pricks up his ears, and an empty bubble with a small moving line shows that he hears you |
+| 2 | "Make the header a bit smaller, and use the darker blue." | The words appear in the bubble while you speak. With Parakeet they come when you have finished |
+| 3 | Stop talking | After a second and a half he takes it as finished. The bubble shows the whole sentence |
+| 4 | | The words are in the message box of the website session |
+| 5 | Look at them, change what is wrong, press Enter | Claude starts, and Baron Soot goes to work |
+
+You did not have to find the right window first: the avatar is the session. With several sessions, click the one you
+want to talk to.
+
+### If you do not want to press Enter
+
+Set **When heard** to **Send**. Then step 5 falls away: he repeats what he heard in his bubble for three seconds, and
+sends it. A click in that time stops it, and the words go to the message box instead, so that a misheard sentence need
+not reach Claude. That way you never leave what you are doing: click, speak, and hear the answer.
+
+### When it goes otherwise
+
+| What happens | What he does |
+|---|---|
+| You think for a moment in the middle | A second and a half is allowed. For longer, just click him again afterwards: the new words are added to the first |
+| You changed your mind | Right-click him while he listens, and it is forgotten |
+| He was talking | He stops, and listens. What he still had to say is dropped, but it is written in the session |
+| Claude is still working | The words wait in the message box. With **Send**, they go to Claude as if you had typed them meanwhile |
+| Claude waits for your permission, or for an answer to a question with choices | You answer that on the screen. Words cannot press those buttons, and guessing at a yes would be dangerous. What you said is kept until the question is gone |
+| The session is not open on the screen | He keeps the words, says so in his bubble, and puts them in when you open it. With **Send** they go at once |
+| He understood nothing | He says so, in his own way |
+| No avatar, only a voice | There is nobody to click, so there is no listening. The button row could get a **Talk** button for that |
+
+### Talking to other programs
+
+The same works for every client that stays connected. It opens its session with `"listens": true`, and what you say to
+its avatar comes as an event:
+
+```json
+{"ev": "heard", "session": "tea", "text": "Five more minutes, please."}
+```
+
+| Client | Can you talk to it? |
+|---|---|
+| Claude | Yes, into the message box |
+| Your own program | Yes, with `listens`. What it makes of the words is up to the program |
+| An AI through the MCP server | With a second tool, `ask`: it says a question aloud, waits for your click and returns your answer |
+| An AI with the skill, or a script that uses `/v1/say` | Not at first, as it is gone when it has spoken. It could wait for an answer the way `ask` does |
+| A website, even an allowed one | No |
+
+The rules are the same for all: only your click opens the microphone, and the words go to that one session. The avatar's
+menu names the program he belongs to, so you know whom you talk to.
+
+### Calling him by name
+
+As a choice, off unless you switch it on: say "Baron Soot", and he listens as if you had clicked him. The name also
+chooses the session, so "Biscuit" reaches the other one.
+
+```mermaid
+flowchart LR
+    mic(["Microphone"]) --> name["A tiny model<br/>waits for the names"]
+    name -->|"Baron Soot!"| host["host.py<br/>as if he was clicked"]
+    host -->|"starts"| ears["ears.py<br/>understands what you say"]
+    ears --> session["His session"]
+```
+
+- **Two models.** The one that waits knows only names: a few megabytes, and little work for the processor. The large one
+  is loaded when he is called, and leaves after five quiet minutes, as with a click.
+- **The microphone is open all the time**, and Windows shows it. What it hears goes through the tiny model on this
+  computer and is forgotten at once.
+- **It pauses while an avatar speaks**, or he would call himself.
+- **It listens only for avatars that are there** and belong to a session you can talk to. Two sessions with the same
+  avatar: the one that was in front last.
+- **It will be wrong now and then.** Names of two words are safer than short ones. An avatar can bring another name to be
+  called by in his `avatar.json`. When he wakes for nothing, he goes quiet again after eight seconds, and nothing is sent.
+
+### What it is not
+
+- **He does not listen by himself**, unless you switch on [his name](#calling-him-by-name). Without that, no microphone
+  is open between clicks.
+- **It is not a conversation where you both just talk.** You click for each thing you say. Letting him listen again by
+  himself after an answer would be possible later, as a choice.
+- **It does not control the app.** Everything you say is text for Claude, also "stop" or "yes".
+
 ## Listening
 
-Click an avatar and talk to him, and what you said lands in the message box of the session he belongs
-to. The host does the listening, so the microphone and the model are there once, whatever the client.
+This part is about how that is built.
+
+The host does the listening, so the microphone and the model are there once, whatever the client.
 
 ```mermaid
 sequenceDiagram
@@ -390,10 +477,22 @@ and never listens for more than two minutes. A right-click throws away what was 
 | License | MIT | CC-BY-4.0: NVIDIA must be named in the notices |
 
 Both sit behind one `Listener`, so the rest of the host does not know which one is at work. **Listens
-with** in the settings panel chooses between them, for all sessions; Moonshine is the default. A model is
+with** in the settings panel chooses between them, for all sessions; none is chosen at first, and then a click teases as before. A model is
 downloaded the first time it is chosen, after the panel has said how large it is. It is loaded at the
-first click, and let go after five quiet minutes like the voice. How much memory each takes, and how well
-each understands you, has to be measured before this is built.
+first click, and let go after five quiet minutes like the voice.
+
+Measured on a Ryzen 7 9800X3D, with ten sentences one could say to Claude, spoken by Kokoro with noise added, and twelve
+Swedish ones read by people, from the FLEURS collection:
+
+| | Moonshine Small | Parakeet v3 |
+|---|---|---|
+| English, 111 words | none wrong | 1 wrong |
+| Swedish, 205 words | | 55 wrong, 27 % |
+| Time for 5 seconds of speech | 0.19 s | 0.12 s |
+| Memory | 330 MB | 1500 MB |
+
+Synthetic voices are easier than people, so English will be less perfect than this. For Swedish, KB-Whisper of
+Sweden's National Library should do much better, and could become a third choice.
 
 ### Into the message box
 
@@ -650,7 +749,8 @@ client. The browser may still ask for permission of its own, or refuse.
 | 2, **built** | The host talks to `avatar.py` directly; `stage.py`, `speaker.py` and the state files go. It keeps the settings that all clients have. `POST /v1/say`, a guide and examples in Python and Node came along | Your scripts can speak |
 | 3a, **built** | [For other AIs](#other-ais): a skill and an MCP server | Other AIs can speak |
 | 3b | Muting programs, and allowing websites; until then every website is refused | You have a say in who speaks |
-| 4 | Listening: measure both models, then `listen.py`, the click, `heard`, and the two settings | You can talk to Claude through his avatar |
+| 4, **built** | Listening: measure both models, then `ears.py`, the click, `heard`, and the two settings | You can talk to Claude through his avatar |
+| 5 | Calling an avatar by his name | You can talk to Claude without touching anything |
 
 The command line `speak` was dropped: one `curl` does the same.
 
@@ -670,3 +770,5 @@ recorded conversations tests the protocol from both sides.
    project of its own, with the plugin as its first client.
 6. **Is a click right for listening?** It takes the place of teasing for Claude's avatars. The draft moves
    that to Shift and click; it could also be the other way around.
+7. **Should he listen again by himself after an answer?** That would make it a real conversation, but he could take up
+   what you say to somebody else. The draft says no: one click for each thing you say.

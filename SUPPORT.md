@@ -29,6 +29,15 @@ Running `scripts/setup.ps1` again repairs missing packages and model files.
 4. The menu lists only voices? Send a message: new avatars are found then.
 5. After an update, type `/reload-plugins` in sessions that are already open.
 
+## When he does not hear you
+
+1. Is a model chosen under **Talking to Claude** in the settings panel, and has it been fetched? The panel says so.
+2. Does he say that he cannot use the microphone? In Windows, look under Settings > Privacy & security > Microphone:
+   desktop apps must be allowed to use it. The one set as default is used.
+3. Do the bars in his bubble hardly move? Then the wrong microphone is the default, or it is too quiet.
+4. Words in the bubble but not in the message box: open that session. They wait until a question that is in the way has
+   been answered.
+
 ## Keep reports safe
 
 Remove conversation text, credentials and personal paths from logs and screenshots.

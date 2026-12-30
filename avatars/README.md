@@ -98,6 +98,7 @@ turn.
 | `start` | Before the first line of a turn, which is spoken as written | no |
 | `aside` | Before a line in between, with Thoughts on All | no |
 | `answer` | Before an answer, with Replies on Basic | no |
+| `misheard` | You spoke to him, and he understood nothing | no |
 | `lifted`, `hanging` | He is dragged, or turned upside down | yes |
 | `goodnight`, `woken` | He is sent to sleep, or clicked while asleep | yes |
 

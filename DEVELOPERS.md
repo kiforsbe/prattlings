@@ -47,6 +47,8 @@ Stop-Process -Id (Get-Content "$HOME\.claude-speech\host.json" | ConvertFrom-Jso
 - `thinkingFeatures` in the plugin's settings shows unfinished features that need Claude's thinking
   as text. The desktop app did not send it as of 2026-12-30.
 - `host/sounds` is made by `tools/make-sounds.py`; change the program, not the files.
+- With `SPOKEN_REPLIES_MICROPHONE` set to a WAV file (16 kHz, one channel, 16 bits) the host listens to that in
+  place of the microphone.
 - Another speech folder gets a host and avatars of its own, on another port, so that tests do not disturb
   those on the screen: `python host/host.py <folder>`.
 - The avatars' windows are see-through in one colour, so everything drawn on them needs hard edges.

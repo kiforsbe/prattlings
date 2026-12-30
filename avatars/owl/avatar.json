@@ -73,6 +73,14 @@
       { "say": "If you would be so good, I need your permission here.", "mood": "curious" },
       { "say": "There is a question on the screen that wants your permission.", "mood": "curious" }
     ],
+    "misheard": [
+      { "say": "I beg your pardon? That went past my good ear.", "mood": "curious" },
+      { "say": "Speak up, if you would. The rustling, you know.", "mood": "curious" },
+      { "say": "That did not reach my branch, I fear.", "mood": "sheepish" },
+      { "say": "Once more, for the record?", "mood": "curious" },
+      { "say": "I caught the tone, but alas not the words.", "mood": "sheepish" },
+      { "say": "Hoo? I mean, how was that?", "mood": "surprised" }
+    ],
     "voice": [
       { "say": "So this is my voice. How distinguished.", "mood": "proud" },
       { "say": "Ahem. Yes, this will do nicely.", "mood": "happy" },

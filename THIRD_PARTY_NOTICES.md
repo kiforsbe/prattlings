@@ -14,6 +14,15 @@ below; `scripts/setup.ps1` downloads them to the user's computer, under their ow
 | numpy, protobuf, joblib, cloudpickle, pycparser | BSD-3-Clause and compatible |
 | attrs, cffi, dlinfo, flatbuffers, packaging, typing_extensions | MIT, Apache-2.0, BSD or PSF |
 
+Only when a model that listens is chosen in the settings panel, the host downloads these as well:
+
+| Component | License |
+|---|---|
+| [Moonshine](https://github.com/moonshine-ai/moonshine) Small Streaming, English, and moonshine-voice 0.1.6 | MIT |
+| [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, in the [ONNX version](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx) by istupakov, made smaller (int8) | CC-BY-4.0 |
+| [onnx-asr](https://github.com/istupakov/onnx-asr) 0.13.0 | MIT |
+| [Silero VAD](https://github.com/snakers4/silero-vad) 6.2.1 | MIT |
+
 The avatars' pictures were generated with an image model from the prompts in `tools/art`. Their noises
 are computed by `tools/make-sounds.py`.
 

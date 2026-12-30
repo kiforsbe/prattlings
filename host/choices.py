@@ -4,12 +4,15 @@ all.json holds what counts for all, and <session>.json what counts for one. Both
     avatar      his id, "none", or a plain voice such as "voice:af_heart"
     voices      {avatar's id: voice}; "" is the avatar's own, over one that was chosen for all
     speed, hideAfter, show
+and all.json only:
+    listensWith the model that turns speech into text, or "none"
 """
 import json
 import os
 import time
 from pathlib import Path
 
+from models import MODELS
 from voices import is_voice
 
 SHOWS = ("both", "voice", "bubbles", "silent thoughts")
@@ -27,6 +30,7 @@ FITS = {
     "show": lambda v: isinstance(v, str) and v in SHOWS,
     "hideAfter": lambda v: _is_number(v, 0, 10_000),
     "voices": lambda v: isinstance(v, dict),
+    "listensWith": lambda v: isinstance(v, str) and v in ("none", *MODELS),
 }
 
 

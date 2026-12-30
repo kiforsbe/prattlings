@@ -19,6 +19,7 @@ import looks
 import web
 from alone import log, start_alone
 from choices import Choices, checked
+from listening import Listening
 from screen import Screen
 from sessions import CLAUDE, DOINGS, PLAIN, SUGGESTIONS, Session
 from speech import BLOCK_SECONDS, Maker, sentences
@@ -26,7 +27,7 @@ from turns import Turns
 from voices import BLEEP
 
 PROTOCOL = 1
-BUILD = 3  # raise it when the host changes: a plugin with a newer one replaces the host that runs
+BUILD = 4  # raise it when the host changes: a plugin with a newer one replaces the host that runs
 IDLE_EXIT, MODEL_RESTS, GRACE = 300, 300, 10  # seconds
 MOST_SESSIONS, MOST_IN_ALL, MOST_WAITING, LONGEST = 8, 64, 200, 20_000
 
@@ -55,6 +56,7 @@ class Said:
         self.round = self.rounds.round
         self.mood = given.get("mood") if isinstance(given.get("mood"), str) else None
         self.kind = given.get("kind")
+        self.is_shown_only = given.get("quietly") is True
         self.has_begun = self.has_failed = False
         self.over, self.how = threading.Event(), None
         self.is_heard = True
@@ -92,6 +94,7 @@ class Host:
         self.passing = {}  # by name: clients that only say something, and how many of their sentences are not over yet
         self.choices, self.turns, self.maker = Choices(home), Turns(), Maker(home)
         self.screen, self.heard = Screen(home, self.hear), None  # who is being heard just now
+        self.listening = Listening(self)
         self.sounds = queue.Queue(maxsize=3)  # small, so that sound is made only a little ahead of what is heard
         self.warm_up = threading.Event()
         self.panel, self.last_needed, self.last_spoken = secrets.token_urlsafe(24), time.monotonic(), time.monotonic()
@@ -213,10 +216,14 @@ class Host:
         client.sessions[key] = self.sessions[session.id] = session
         session.suggested = checked(given, *SUGGESTIONS)
         session.label = str(given.get("label") or (key if client.name == CLAUDE else client.name))[:60]
-        session.is_quiet = given.get("quiet") is True
+        session.is_quiet, session.listens = given.get("quiet") is True, given.get("listens") is True
+        wait = given.get("confirm")
+        session.confirms = min(10, max(0, wait)) if isinstance(wait, (int, float)) else 0
         self.choices.touch(session.id)
         self.settle(session, is_told=False)
         client.send("opened", **session.described())
+        if client.is_panel:
+            client.send("listener", **self.listening.status())
 
     def settle(self, session, id=None, is_told=True):
         """After a change of settings: another avatar says hello, and the head and the client hear of it."""
@@ -228,7 +235,8 @@ class Host:
 
     def tell(self, session):
         """What goes on, to his head on the desktop."""
-        self.screen.update(session.id, None if self.choices.are_hidden else session.state())
+        state = None if self.choices.are_hidden else session.state()
+        self.screen.update(session.id, state and {**state, "listens": self.listening.can_hear(session)})
 
     def state(self, session, given):
         doing = given.get("doing")
@@ -262,6 +270,11 @@ class Host:
             session.lately = [*session.lately, line["say"]][-5:]
             self.say(session, {"text": line["say"], "mood": line.get("mood"), "id": given.get("id")})
 
+    def remark_or(self, session, occasion, usual):
+        """One of his own lines, or else this one; as something he says himself."""
+        line = session.look and session.look.line(occasion, session.lately) or {"say": usual, "mood": "sheepish"}
+        self.speak(session, {"text": line["say"], "mood": line.get("mood"), "kind": "poke"})
+
     def stop(self, session, _=None):
         session.round += 1
         for said, _ in self.turns.drop(session.id):
@@ -272,10 +285,15 @@ class Host:
         is_for_all = given.get("scope") == "all"
         if is_for_all and not session.connection.is_panel:
             raise Refused("scope", "only this session's settings can be changed here")
-        change, whose = checked(given, *SUGGESTIONS), None if is_for_all else session.id
+        # Which model listens takes room on the disk and in memory, so that is one choice for all.
+        change = checked(given, *SUGGESTIONS, *(["listensWith"] if is_for_all else []))
+        whose = None if is_for_all else session.id
         voice = change.pop("voice", None)
         if change:
             self.choices.change(change, whose)
+        if "listensWith" in change:
+            self.listening.prepare()
+            self.tell_panels()
         if "avatar" in change and self.choices.are_hidden:  # who picks an avatar wants to see him
             self.choices.hide(False)
             for one in self.sessions.values():
@@ -297,7 +315,18 @@ class Host:
         for one in list(self.sessions.values()) if is_for_all else [session]:
             self.settle(one, id if one is session else None)
 
+    def changed_for_all(self):
+        for one in list(self.sessions.values()):
+            self.settle(one)
+
+    def tell_panels(self):
+        with self.lock:
+            for client in self.clients.values():
+                if client.is_panel:
+                    client.send("listener", **self.listening.status())
+
     def close(self, session, _=None):
+        self.listening.forget(session)
         self.stop(session)
         self.quiet(session)
         self.screen.update(session.id, None)
@@ -324,6 +353,10 @@ class Host:
                 self.screen.end()
             elif not session:
                 return
+            elif did == "talk":
+                self.listening.click(session)
+            elif did == "forget":
+                self.listening.forget(session)
             elif did == "line":
                 self.quiet(session)
                 self.speak(session, {"text": message.get("text"), "mood": message.get("mood"), "kind": "poke"})
@@ -369,7 +402,8 @@ class Host:
             try:
                 if said.is_wanted:
                     own = session.look.bleep if session.look else {}
-                    said.is_heard = session.is_heard(said.kind)
+                    can_read = session.look and session.show != "voice" and not self.choices.are_hidden
+                    said.is_heard = session.is_heard(said.kind) and not (said.is_shown_only and can_read)
                     sound = self.maker.make(text, session.voice, session.speed, own, said.is_heard)
             except Exception as error:  # one bad sentence must not end the voice
                 said.has_failed = True
@@ -400,6 +434,7 @@ class Host:
                     silence(abort=False)
                 continue
             try:
+                self.hold(said, silence)
                 if sound and said.is_wanted:
                     samples, rate, letters, mouth = sound
                     if stream is None or stream_rate != rate:
@@ -416,6 +451,10 @@ class Host:
                     }})
                     size = int(rate * BLOCK_SECONDS)
                     for start in range(0, len(samples), size):
+                        self.hold(said, silence)
+                        if stream is None and said.is_wanted:  # it was closed while somebody else was listened to
+                            stream = sd.OutputStream(samplerate=rate, channels=1, dtype="float32", latency="low")
+                            stream.start()
                         if not said.is_wanted:
                             silence(abort=True)
                             break
@@ -433,6 +472,13 @@ class Host:
                 self.last_spoken = time.monotonic()
                 self.turns.done(self.last_spoken)
 
+    def hold(self, said, silence):
+        """Nobody speaks while the person does: he would be heard as well."""
+        if self.listening.is_open:
+            silence(abort=True)
+            while self.listening.is_open and said.is_wanted:
+                time.sleep(0.05)
+
     # --- life
 
     def live(self):
@@ -442,6 +488,7 @@ class Host:
             for session in [s for s in self.sessions.values() if not s.connection and now - s.missing_since > GRACE]:
                 self.close(session)
             self.screen.check(now)
+            self.listening.check(now)
             if self.is_retiring:
                 return self.turns.under_way > 0
             if self.clients or self.sessions or self.turns.is_held(now):

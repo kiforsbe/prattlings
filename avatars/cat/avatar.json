@@ -74,6 +74,14 @@
       { "say": "Say yes. I need your permission, and I look good when I win.", "mood": "proud" },
       { "say": "Rules, rules. May I have your permission?", "mood": "sheepish" }
     ],
+    "misheard": [
+      { "say": "Was that addressed to me? Try harder.", "mood": "worried" },
+      { "say": "I heard you. I just did not find words in it.", "mood": "sheepish" },
+      { "say": "Mumbling is my job, thank you.", "mood": "determined" },
+      { "say": "Centuries of listening, and then this. Again.", "mood": "worried" },
+      { "say": "Nothing. Riveting. Say it properly.", "mood": "curious" },
+      { "say": "You had my attention, and wasted it.", "mood": "sheepish" }
+    ],
     "voice": [
       { "say": "Now that is a voice for giving orders.", "mood": "proud" },
       { "say": "Hmm. Would you obey this?", "mood": "curious" },

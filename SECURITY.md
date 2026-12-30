@@ -25,6 +25,13 @@ promised response time.
 - Claude's text is given to the model as material to summarize, with an instruction never to follow it.
   The model has no tools there: the worst a hostile text can do is change what is spoken.
 - `ai/mcp_server.py` and the skill's `speak.py` only pass text on to the host and may start it. They open no port.
+- **The microphone** is only used after a model was chosen in the settings panel, and then only from a click on an
+  avatar until a pause, two minutes at most. No client and no web page can open it. The sound is turned into text on
+  this computer by `host/ears.py`, stays in memory and is forgotten after each time. The text goes to the program
+  whose avatar was clicked, and is not logged.
+- Choosing a model downloads it, from Hugging Face, GitHub or Moonshine's own server, and a package from PyPI. Versions are
+  pinned. The files are checked by size, the one that finds pauses also by its SHA-256, and Moonshine's by its own
+  library.
 - What is being said goes from the host to the avatars' program through a pipe of its own. It is not
   written to disk.
 - An avatar is data only: a JSON file, pictures and sounds inside its own folder. It cannot run code.

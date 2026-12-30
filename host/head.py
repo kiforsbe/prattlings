@@ -16,7 +16,8 @@ from figure import (
 from thing import TURNS, Thing
 
 CLEAR = "#ff00ff"  # this colour is see-through, and clicks go through it
-PAPER, CLOUD, INK, EDGE = "#f8ecd0", "#e6f0f6", "#2a1712", "#2a1712"
+PAPER, CLOUD, INK, EDGE, RED = "#f8ecd0", "#e6f0f6", "#2a1712", "#2a1712", "#c8402c"
+BARS = 11  # that show how loud somebody speaks to him
 STEP, SHOWN = 46, 5  # how far each head in a stack looks out behind the one before him, and how many do
 # What flies off him in a special reaction: small pictures, their colours, and whether they rise or fall.
 BITS = {
@@ -41,6 +42,7 @@ class Head:
         self.reachable, self.refused, self.cells = True, set(), {}
         self.folder = self.look = self.speech = self.content = self.state = self.drawn = self.grabbed = None
         self.pose, self.pose_since, self.blink_at, self.lingers = None, 0, time.time() + random.uniform(1, 4), 0
+        self.ear, self.levels = None, [0] * BARS  # what he hears the person say
         self.poked = self.later = None  # (round, line, when), and the words still to come
         self.recent, self.lifted_at, self.things, self.thing = {}, 0, None, None
         # gone: 1 is out of sight, as he is at first, so that he makes an entrance; 0 is in his place.
@@ -170,10 +172,14 @@ class Head:
                     head.place = head.place[0] + across, head.place[1] + down
                     head.put()
 
-    def release(self, _):
+    def release(self, event):
         if self.grabbed and self.grabbed[4]:
             self.crowd.arrange(self.crowd.together(self))
             self.crowd.keep()
+        elif self.grabbed and (self.ear or self.state.get("listens") and not event.state & 0x1):  # 1: Shift is held
+            self.dismissed, self.touched = None, time.time()
+            self.crowd.saying = None
+            self.crowd.tell({"did": "talk", "session": self.session})
         elif self.grabbed and self.crowd.is_talking(time.time()):
             self.crowd.stop_talking()
         elif self.grabbed:
@@ -246,7 +252,21 @@ class Head:
     def choose(self, **change):
         self.crowd.tell({"did": "choose", "session": self.session, **change})
 
+    def listen(self, ear, now):
+        """What he has heard so far, how loud it is, or for how long it is still shown; None when that is over."""
+        if ear and not self.ear:
+            self.crowd.to_front(self)
+            self.dismissed, self.levels = None, [0] * BARS
+        if ear:
+            self.touched = now
+            self.levels = [*self.levels[1:], ear.get("level", 0)]
+            ear["until"] = now + ear["seconds"] if ear.get("seconds") else None
+        self.ear = ear
+
     def menu(self, event):
+        if self.ear:
+            self.crowd.tell({"did": "forget", "session": self.session})
+            return
         menu, corners = tk.Menu(self.root, tearoff=0), tk.Menu(self.root, tearoff=0)
         label = str((self.state or {}).get("label") or "")[:40]
         menu.add_command(label=" · ".join(filter(None, (self.look["name"], label))), state="disabled")
@@ -381,6 +401,8 @@ class Head:
     def live(self, now):
         if self.thing and not self.thing.live(now):
             self.thing = None
+        if self.ear and self.ear["until"] and now > self.ear["until"]:
+            self.ear = None
         if self.lingers and now > self.lingers:
             self.content, self.lingers = None, 0
         if not self.look or self.crowd.hidden or not self.rest(now):
@@ -437,6 +459,8 @@ class Head:
         name, since = pose_for(now, poses, self.speech, self.state)
         if self.dismissed and "asleep" in poses and now > max(self.dismissed + 2.2, self.speech[2] if self.speech else 0):
             name, since = "asleep", self.dismissed
+        if self.ear:
+            name, since = "curious" if "curious" in poses else "idle", 0
         moves = 0 < self.gone < 1
         if moves and not (self.speech and now < self.speech[2]):  # on his way
             face = self.look["leaves"].get("face", "asleep") if self.goes else "hello"
@@ -470,7 +494,10 @@ class Head:
         elif moves:  # he looks where he goes
             mirrored = (self.out < 0) == self.goes
         sign = None
-        if not text and not moves and self.gone == 0:
+        if self.ear and not moves:
+            text, left = None, self.ear["until"] and self.ear["until"] - now
+            sign = "ear", self.ear.get("text"), tuple(self.levels), left and round(left * 10)
+        elif not text and not moves and self.gone == 0:
             if name == "asleep":
                 sign = "asleep", int(now * 8)
             elif name == "working" and not self.content and self.shows != "voice":
@@ -491,6 +518,8 @@ class Head:
             self.fly(bits, since_poke)
         if text:
             self.bubble(*text, self.content.get("kind") == "thought")
+        elif sign and sign[0] == "ear":
+            self.listening(left and left / self.ear["seconds"])
         elif sign and sign[0] == "asleep":
             self.snore(now)
         elif sign:
@@ -527,6 +556,19 @@ class Head:
             sand = row < 4 and row > step % 5 or row > 4 and 8 - row < step % 5
             if 0 < row < 8 and half > 1:
                 box(x - (half - 1) * s, line, x + (half - 1) * s, line + 2 * s, fill="#f0b43c" if sand else PAPER, width=0)
+
+    def listening(self, left):
+        """What he hears, over bars that move with the voice; and once it is over, how much longer it is shown."""
+        s, box = self.size, self.canvas.create_rectangle
+        said, rows, columns = bubble_lines(self.ear.get("text") or "", 9999)
+        x, top, wide, high = self.bubble(said, rows + 1, max(columns, 14), False)
+        middle = top + 9 * s + rows * self.line + self.line // 2
+        if left is None:
+            for n, level in enumerate(self.levels):
+                half, at = round(1 + 7 * level) * s, x + 14 * s + n * 9 * s
+                box(at, middle - half, at + 5 * s, middle + half, fill=RED, width=0)
+        elif self.ear.get("is_asking"):  # a click in this time keeps it from being sent
+            box(x + 12 * s, middle - 2 * s, x + 12 * s + round((wide - 24 * s) * max(0, left)), middle + 2 * s, fill=RED, width=0)
 
     def snore(self, now):
         """Small Zs drift up from his head."""

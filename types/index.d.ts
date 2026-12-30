@@ -10,6 +10,12 @@ export type Presence = 'always' | 'critical' | 'background' | 'front'
 /** Whether an avatar is heard, read, or both; 'silent thoughts' are read only, answers are both. */
 export type Show = 'both' | 'voice' | 'bubbles' | 'silent thoughts'
 
+/** Into the message box, or to Claude at once. */
+export type WhenHeard = 'fill' | 'send'
+
+/** The model that turns speech into text, for all sessions, and whether it can be used yet. */
+export type Listener = { with: string; status: 'none' | 'fetching' | 'ready' | 'failed'; done?: number | null; message?: string | null }
+
 export type Line = { say: string; mood?: string }
 
 export type LineFor = 'hello' | 'permission' | 'voice' | 'start' | 'aside' | 'answer'
@@ -47,6 +53,8 @@ export type Controls = {
   thoughtModel?: string
   /** Minutes without anything happening until the avatar hides; 0 is never. */
   hideAfter?: number
+  /** What becomes of the words that the person says to the avatar; without it, they are filled in. */
+  whenHeard?: WhenHeard
   /** Speaking speed; without it, the one in the plugin's settings. */
   speed?: number
 }
@@ -61,6 +69,6 @@ export type Scope = 'session' | 'all'
 
 declare module 'claude-code' {
   interface PluginState {
-    'spoken-replies': { controls: Controls; isSpeaking: boolean; lastReply: string; hasSummaries: boolean; avatars: Avatar[]; layers: Layers; scope: Scope }
+    'spoken-replies': { controls: Controls; isSpeaking: boolean; lastReply: string; hasSummaries: boolean; avatars: Avatar[]; layers: Layers; scope: Scope; listener: Listener }
   }
 }

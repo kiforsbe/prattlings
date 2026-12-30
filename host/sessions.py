@@ -29,6 +29,7 @@ class Session:
         self.home, self.choices, self.client, self.key = home, choices, client, key
         self.id = file_name(client, key)
         self.suggested, self.label, self.is_quiet = {}, "", False
+        self.listens, self.confirms = False, 0  # whether the client wants what is said to the avatar; seconds to think again
         self.doing, self.since = "hello", time.time()
         self.connection = None  # None while its client is gone
         self.missing_since = 0.0

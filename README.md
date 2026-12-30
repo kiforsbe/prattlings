@@ -109,6 +109,23 @@ Needs Windows, a Claude Code version with hooks modules (built on 2.1.358) and
 
 3. Start a new Code session. Sessions already open need a full restart of the app.
 
+## Talking to Claude
+
+Choose a model under **Talking to Claude** in the settings panel. It is downloaded once, and nothing you say leaves
+your computer.
+
+| | Moonshine | Parakeet |
+|---|---|---|
+| Languages | English | 25 European ones. Good in English, weaker in Swedish |
+| Your words appear | While you speak | When you have finished |
+| Download, and memory while in use | 160 MB, 350 MB | 660 MB, 1.5 GB |
+
+Then click an avatar and speak. Everybody falls silent, and he shows what he hears. A pause of a second and a half
+finishes, another click does so at once, and a right-click forgets it. Your words land in the message box of his session,
+or wait until you open it. With **When heard** on **Send** they go to Claude after three seconds, unless you click him.
+
+**Shift** and click teases him, as a click does while no model is chosen.
+
 ## Avatars for your other programs
 
 Any program or script on your computer can use them as well, while a Claude session is open:
