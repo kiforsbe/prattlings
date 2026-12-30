@@ -65,6 +65,7 @@ class Talked(Served):
 
     def test_there_is_time_to_think_again(self):
         self.me("open", avatar="tabby", listens=True, confirm=0.4)
+        self.me.wait("opened")
         for click, sure in ((False, True), (True, False)):
             self.me.events.clear()
             self.did("talk")

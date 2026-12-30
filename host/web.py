@@ -29,7 +29,7 @@ def may_enter(headers, port):
 
 class Handler(BaseHTTPRequestHandler):
     timeout = 10  # for a client that does not finish what it sends
-    server_version, sys_version = "SpokenReplies", ""
+    server_version, sys_version = "Prattlings", ""
 
     def log_message(self, *_):
         pass  # requests are nobody's business

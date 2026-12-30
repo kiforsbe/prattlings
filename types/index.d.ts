@@ -81,6 +81,6 @@ export type Scope = 'session' | 'all'
 
 declare module 'claude-code' {
   interface PluginState {
-    'spoken-replies': { controls: Controls; isSpeaking: boolean; lastReply: string; hasSummaries: boolean; avatars: Avatar[]; layers: Layers; scope: Scope; listener: Listener }
+    'prattlings': { controls: Controls; isSpeaking: boolean; lastReply: string; hasSummaries: boolean; avatars: Avatar[]; layers: Layers; scope: Scope; listener: Listener }
   }
 }

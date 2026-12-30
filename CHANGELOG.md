@@ -1,10 +1,12 @@
 # Changelog
 
-Notable changes to Spoken replies are recorded here.
+Notable changes to Prattlings are recorded here.
 
 ## [Unreleased]
 
 ## [0.6.0] - 2026-12-30
+
+Spoken replies is now called Prattlings.
 
 ### Added
 

@@ -173,10 +173,10 @@ class Microphone:
 
 
 class Recording(Microphone):
-    """A file in place of the microphone, for tests: SPOKEN_REPLIES_MICROPHONE names it."""
+    """A file in place of the microphone, for tests: PRATTLINGS_MICROPHONE names it."""
 
     def __enter__(self):
-        with wave.open(os.environ["SPOKEN_REPLIES_MICROPHONE"]) as file:
+        with wave.open(os.environ["PRATTLINGS_MICROPHONE"]) as file:
             sound = np.frombuffer(file.readframes(file.getnframes()), "<i2").astype(np.float32) / 32768
         self.is_open = True
 
@@ -264,7 +264,7 @@ class Ears:
         sound, pause, told, text = [], Pause(), 0.0, None
         is_certain, looked = not names, 0
         clean = (lambda text: after_names(text, names)) if names else (lambda text: text)
-        with wire or (Recording if "SPOKEN_REPLIES_MICROPHONE" in os.environ else Microphone)() as microphone:
+        with wire or (Recording if "PRATTLINGS_MICROPHONE" in os.environ else Microphone)() as microphone:
             if is_certain:
                 self.tell(did="hearing", level=0, text="")
             if not self.model:

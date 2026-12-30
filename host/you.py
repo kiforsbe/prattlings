@@ -23,7 +23,7 @@ class You(Head):
     def __init__(self, crowd):
         self.place_now, self.until = {**crowd.stack}, 0
         super().__init__(crowd, YOU)
-        self.table = Table(crowd.root, os.environ.get("SPOKEN_REPLIES_BACKDROP"), CLEAR)
+        self.table = Table(crowd.root, os.environ.get("PRATTLINGS_BACKDROP"), CLEAR)
         self.straight, self.is_right = (0, 0), False
 
     @property

@@ -85,7 +85,7 @@ session; a Claude Code session is just one thing that can be represented by one.
 flowchart LR
     subgraph c1["Client: Claude Code"]
         a1["website"]
-        a2["spokenreplies"]
+        a2["prattlings"]
     end
     subgraph c2["Client: backup tool"]
         b1["nightly"]
@@ -917,8 +917,7 @@ recorded conversations tests the protocol from both sides.
 3. **Should new programs be allowed at once, or ask first?** The draft allows them and lets you mute.
 4. **How many avatars are too many?** Many open sessions could fill the desktop. The draft counts on
    idle ones leaving; a client could also open a session with only a voice.
-5. **Is this still "Spoken replies"?** The host would work without Claude, so it could become a
-   project of its own, with the plugin as its first client.
+5. ~~Is this still "Spoken replies"?~~ No: other programs can use the host as well, so it is now called Prattlings.
 6. **Is a click right for listening?** It takes the place of teasing for Claude's avatars. The draft moves
    that to Shift and click; it could also be the other way around.
 7. **Should he listen again by himself after an answer?** That would make it a real conversation, but he could take up

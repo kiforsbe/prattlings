@@ -1,6 +1,6 @@
 # Architecture
 
-Spoken replies is a Claude Code plugin with two helper programs in Python. The plugin decides *what*
+Prattlings is a Claude Code plugin with two helper programs in Python. The plugin decides *what*
 is said and *when*; the host speaks, for all sessions together; the avatar program draws the
 characters. The host does not depend on Claude: [other programs can use it too](docs/CLIENTS.md).
 [A proposal](docs/proposals/shared-host.md) tells why it is so, and what may come next.

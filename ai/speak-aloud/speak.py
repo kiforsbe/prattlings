@@ -1,4 +1,4 @@
-"""Says something through the Spoken replies host. Needs Python 3.9 or later, and no packages.
+"""Says something through the Prattlings host. Needs Python 3.9 or later, and no packages.
 
     python speak.py --client Codex --avatar robot --mood proud "The tests pass."
 """

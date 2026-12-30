@@ -39,7 +39,7 @@ requests of one client wait in line.
 it; when it runs already, the new one leaves at once:
 
 ```powershell
-& "$HOME\.claude-speech\venv\Scripts\python.exe" C:\path\to\spokenreplies\host\host.py "$HOME\.claude-speech" --start
+& "$HOME\.claude-speech\venv\Scripts\python.exe" C:\path\to\prattlings\host\host.py "$HOME\.claude-speech" --start
 ```
 
 It ends five minutes after the last client has gone.

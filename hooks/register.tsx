@@ -106,7 +106,7 @@ const THINK_AGAIN = 0.5
 const SPEEDS = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5]
 
 /** The settings panel. */
-const PANE = 'spoken-replies-settings'
+const PANE = 'prattlings-settings'
 
 /** An 'avatar' of this kind is a plain voice without a head. */
 const PLAIN = 'voice:'
@@ -142,16 +142,16 @@ const PLAIN_VOICES = [
   ['bleep', 'Bleep'],
 ].map(([voice, name]) => ({ value: `${PLAIN}${voice}`, label: `Voice: ${name}` }))
 
-const controls = atom({ plugin: 'spoken-replies', key: 'controls' } as const, DEFAULTS)
-const isSpeaking = atom({ plugin: 'spoken-replies', key: 'isSpeaking' } as const, false)
+const controls = atom({ plugin: 'prattlings', key: 'controls' } as const, DEFAULTS)
+const isSpeaking = atom({ plugin: 'prattlings', key: 'isSpeaking' } as const, false)
 /** Claude Code's own showThinkingSummaries: without it, thinking arrives with no text. */
-const hasSummaries = atom({ plugin: 'spoken-replies', key: 'hasSummaries' } as const, false)
-const avatars = atom({ plugin: 'spoken-replies', key: 'avatars' } as const, [] as Avatar[])
-const layers = atom({ plugin: 'spoken-replies', key: 'layers' } as const, { all: { ...DEFAULTS, show: 'both', voices: {} }, own: {} } as Layers)
-const listener = atom({ plugin: 'spoken-replies', key: 'listener' } as const, { with: 'none', status: 'none' } as Listener)
+const hasSummaries = atom({ plugin: 'prattlings', key: 'hasSummaries' } as const, false)
+const avatars = atom({ plugin: 'prattlings', key: 'avatars' } as const, [] as Avatar[])
+const layers = atom({ plugin: 'prattlings', key: 'layers' } as const, { all: { ...DEFAULTS, show: 'both', voices: {} }, own: {} } as Layers)
+const listener = atom({ plugin: 'prattlings', key: 'listener' } as const, { with: 'none', status: 'none' } as Listener)
 /** Which of the two the settings panel changes. */
-const scope = atom({ plugin: 'spoken-replies', key: 'scope' } as const, 'session' as Scope)
-const lastReply = atom({ plugin: 'spoken-replies', key: 'lastReply' } as const, '')
+const scope = atom({ plugin: 'prattlings', key: 'scope' } as const, 'session' as Scope)
+const lastReply = atom({ plugin: 'prattlings', key: 'lastReply' } as const, '')
 
 let speed = 1
 /** The voice without an avatar. */
@@ -194,7 +194,7 @@ let thought = new AbortController()
 
 /** Timings and faults, never message text: to the debug log, and to speech.log while the voice runs. */
 const note = ($: EngineInterface, text: string) => {
-  $.ui.log(`spoken-replies: ${text}`, { to: 'debug' })
+  $.ui.log(`prattlings: ${text}`, { to: 'debug' })
   if (child) $.process.send({ token: child, text: `${JSON.stringify({ cmd: 'log', text })}\n` }).catch(() => {})
 }
 
@@ -328,7 +328,7 @@ const send = ($: EngineInterface, message: { cmd: string } & Record<string, unkn
         child = null
         if (!isRetry) continue
         note($, `cannot speak: ${error}`)
-        if (!hasWarned) $.ui.toast('Spoken replies: the speech program could not start.')
+        if (!hasWarned) $.ui.toast('Prattlings: the speech program could not start.')
         hasWarned = true
       }
     }
@@ -606,7 +606,7 @@ const toggleSummaries = async ($: EngineInterface) => {
     await update($, hasSummaries, () => isOn)
   } catch (error) {
     note($, `setting not changed: ${error}`)
-    $.ui.toast('Spoken replies: could not change the thinking text setting.')
+    $.ui.toast('Prattlings: could not change the thinking text setting.')
   }
 }
 
@@ -716,7 +716,7 @@ const toggleSettings = async ($: EngineInterface) => {
   if ((await $.ui.panes()).some(({ id }) => id === PANE)) return $.ui.close({ id: PANE })
   await refresh($)
   await update($, scope, () => 'session')
-  await $.ui.open({ id: PANE, title: 'Spoken replies', focus: true, closeOnEscape: true })
+  await $.ui.open({ id: PANE, title: 'Prattlings', focus: true, closeOnEscape: true })
 }
 
 const pickAvatar = async ($: EngineInterface, picked: string, to: Scope = 'session') => {

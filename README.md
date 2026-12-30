@@ -1,9 +1,12 @@
-# Spoken replies
+# Prattlings
 
-A Claude Code plugin that speaks Claude's replies aloud on Windows, with a local
-[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voice. Claude Haiku picks what is worth
-saying and shortens it, and the voice says less when you are looking at something else.
-If you like, a small character on your desktop says it, in his own words and with feeling.
+**Claude talks. You talk back. A sarcastic cat has opinions.**
+
+Prattlings are small characters on your Windows desktop who tell you what Claude is up to, out loud and each in his own way.
+Call one by name, say what you want, and it goes to the right session. Voices and speech recognition run on your own computer.
+
+It is a plugin for Claude Code, and other programs can use the characters too. Claude Haiku picks what is worth saying and
+shortens it, and they say less when you are looking at something else. If you want no characters, a plain voice will do.
 
 <p align="center">
   <img src="docs/images/avatars.png" alt="Sprocket the robot, Quill the owl, Baron Soot the black cat and Biscuit the tabby" width="700" />
@@ -102,21 +105,21 @@ Needs Windows, a Claude Code version with hooks modules (built on 2.1.358) and
    about 230 MB. The folder is separate because Windows does not load the speech libraries from a very long path.
 
    ```powershell
-   git clone https://github.com/kiforsbe/spokenreplies
+   git clone https://github.com/kiforsbe/prattlings
    ```
 
    ```powershell
-   ./spokenreplies/scripts/setup.ps1
+   ./prattlings/scripts/setup.ps1
    ```
 
 2. Install the plugin. In a Code session, type:
 
    ```
-   /plugin install spoken-replies --marketplace kiforsbe/spokenreplies
+   /plugin install prattlings --marketplace kiforsbe/prattlings
    ```
 
    Or run it from the clone, to change it: in `~/.claude/settings.json`, set
-   `{ "env": { "CLAUDE_CODE_PLUGIN_DIRS": "C:/path/to/spokenreplies" } }`.
+   `{ "env": { "CLAUDE_CODE_PLUGIN_DIRS": "C:/path/to/prattlings" } }`.
 
 3. Start a new Code session. Sessions already open need a full restart of the app.
 

@@ -1,6 +1,6 @@
 ---
 name: make-avatar
-description: Make a new desktop avatar for spoken replies from a photo, a picture or a description - drawn, animated with thirteen faces, given a voice and a character, and put in the menu. Use when the person wants an avatar of themselves, of their pet or of an invented character, or wants to change one that was made this way.
+description: Make a new desktop avatar for Prattlings from a photo, a picture or a description - drawn, animated with thirteen faces, given a voice and a character, and put in the menu. Use when the person wants an avatar of themselves, of their pet or of an invented character, or wants to change one that was made this way.
 ---
 
 # Make an avatar

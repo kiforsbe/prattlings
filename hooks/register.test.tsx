@@ -4,7 +4,7 @@ import type { Engine } from 'claude-code/testing'
 
 const LONG = `It works now. ${'More detail here. '.repeat(40)}`
 
-const PANEL = { plugin: 'spoken-replies', component: 'Pane', requestId: 'spoken-replies-settings', props: { title: 'Spoken replies' } }
+const PANEL = { plugin: 'prattlings', component: 'Pane', requestId: 'prattlings-settings', props: { title: 'Prattlings' } }
 
 /** Stands for the engine: a model reply, Haiku, and the speech program. */
 const world = (
@@ -228,7 +228,7 @@ test('the menus mute, and an avatar brings its own voice', async ($, on) => {
   await run($)
   expect(seen.sent.at(-1)).toMatchObject({ voice: 'af_heart' })
   for (const surface of ['desktop', 'terminal'] as const) {
-    const ui = await $.ui.mount({ plugin: 'spoken-replies', surface, component: 'AbovePrompt', props: {} } as never)
+    const ui = await $.ui.mount({ plugin: 'prattlings', surface, component: 'AbovePrompt', props: {} } as never)
     await ui.select({ key: 'avatar', value: 'owl' })
     await ui.press({ key: 'read' })
     expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', avatar: 'owl' })
@@ -377,7 +377,7 @@ test('the row: menus first and in order, then read it all', async ($, on) => {
   const seen = world(on)
   await run($)
   for (const surface of ['desktop', 'terminal'] as const) {
-    const ui = await $.ui.mount({ plugin: 'spoken-replies', surface, component: 'AbovePrompt', props: {} } as never)
+    const ui = await $.ui.mount({ plugin: 'prattlings', surface, component: 'AbovePrompt', props: {} } as never)
     const labels = []
     for (const key of ['mode', 'avatar', 'settings']) labels.push((await ui.find({ key }))?.props.label)
     expect(labels).toEqual(['Replies', 'Claude', 'Settings'])
@@ -515,7 +515,7 @@ test('a session keeps its own avatar, whatever new sessions start with', async (
   const seen = world(on, { avatar: 'robot', ownAvatars: { s1: 'owl', s2: 'none' } })
   await run($)
   expect(seen.sent.at(-1)?.avatar).toBe('owl')
-  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  const ui = await $.ui.mount({ plugin: 'prattlings', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
   const options = (await ui.find({ key: 'avatar' }))?.props.options as { label: string }[]
   expect(options.map(({ label }) => label)).toEqual(expect.arrayContaining(['Robot', 'Owl', 'Voice: Heart US', 'Voice: Bleep']))
   await ui.unmount()
@@ -525,7 +525,7 @@ test('an avatar speaks in his own manner, and says hello in his own words', asyn
   const seen = world(on, { avatar: 'robot' })
   await run($)
   expect(seen.systems[0]).toContain('MANNER OF robot')
-  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  const ui = await $.ui.mount({ plugin: 'prattlings', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
   await ui.select({ key: 'avatar', value: 'owl' })
   await settle($)
   expect(seen.sent.at(-1)).toMatchObject({ text: 'Hello from owl.', mood: 'proud' })
@@ -542,7 +542,7 @@ test('an avatar chosen for new sessions in his own menu is used', async ($, on) 
 test('the settings button opens the panel, and closes it', async ($, on) => {
   const seen = world(on)
   await run($)
-  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  const ui = await $.ui.mount({ plugin: 'prattlings', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
   await ui.press({ key: 'settings' })
   expect(seen.isOpen).toBe(true)
   await ui.press({ key: 'settings' })
@@ -713,7 +713,7 @@ test('the panel chooses the models, says what they cost, and Haiku helps out whe
 test('an avatar added later is in the menu after the next message', async ($, on) => {
   const seen = world(on, { avatar: 'robot' })
   await run($)
-  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  const ui = await $.ui.mount({ plugin: 'prattlings', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
   const names = async () => ((await ui.find({ key: 'avatar' }))?.props.options as { label: string }[]).map(({ label }) => label)
   expect(await names()).not.toContain('Newcomer')
   seen.added.push('new')
@@ -733,7 +733,7 @@ test('the stop button is there from the first sentence until the last is done', 
   const hear = async (event: object) => (seen.tell(event), settle($))
   await run($)
   expect(said(seen).length).toBe(2)
-  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  const ui = await $.ui.mount({ plugin: 'prattlings', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
   const isThere = async () => (await ui.find({ key: 'stop' })) !== undefined
   expect(await isThere()).toBe(false)
   await hear({ ev: 'speaking', id: 1 })
@@ -781,7 +781,7 @@ test('a change made elsewhere shows at once', async ($, on) => {
 test('a setting the host does not take leaves everything as it was', async ($, on) => {
   const seen = world(on, { canOpen: false })
   await run($)
-  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  const ui = await $.ui.mount({ plugin: 'prattlings', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
   await ui.select({ key: 'avatar', value: 'owl' })
   expect((await ui.find({ key: 'avatar' }))?.props.value).toBe('voice:af_heart')
   expect(seen.files).toEqual({})

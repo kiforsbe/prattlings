@@ -1,4 +1,4 @@
-# Contributing to Spoken replies
+# Contributing to Prattlings
 
 Bug reports, focused improvements and documentation are welcome. Follow the
 [code of conduct](CODE_OF_CONDUCT.md).

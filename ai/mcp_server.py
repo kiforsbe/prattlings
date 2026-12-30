@@ -17,7 +17,7 @@ from speak import say  # noqa: E402
 
 MODERN, LEGACY = "2026-07-28", ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 META = "io.modelcontextprotocol/"
-SERVER = {"name": "spoken-replies", "title": "Spoken replies", "version": "1.0.0"}
+SERVER = {"name": "prattlings", "title": "Prattlings", "version": "1.0.0"}
 MOODS = ["happy", "proud", "surprised", "curious", "sorry", "sheepish", "worried", "determined"]
 KEPT = {"ttlMs": 3_600_000, "cacheScope": "private"}  # how long a client may keep the list of tools
 INSTRUCTIONS = (

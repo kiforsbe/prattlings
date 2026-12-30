@@ -47,7 +47,7 @@ Avoid double quotes and dollar signs in the text, as the command line may take t
 
 ## When it does not work
 
-- `Not said: the host does not run and could not be started`: Spoken replies is not installed here, or never ran. Tell the
+- `Not said: the host does not run and could not be started`: Prattlings is not installed here, or never ran. Tell the
   person once in writing, and go on without a voice.
 - `Not said: ...` with another reason: it says what to change.
 

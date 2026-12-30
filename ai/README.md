@@ -1,7 +1,7 @@
 # For other AIs
 
 Two ways to give an AI that is not Claude Code a voice and an avatar. Both need
-[Spoken replies](../README.md) on the same computer, and start its host themselves when it does not run.
+[Prattlings](../README.md) on the same computer, and start its host themselves when it does not run.
 
 Claude Code needs neither: its plugin already speaks, and everything would be said twice.
 
@@ -22,9 +22,9 @@ An AI without skills can be told in its instructions to read `SKILL.md`. Try it 
 ```json
 {
   "mcpServers": {
-    "spoken-replies": {
+    "prattlings": {
       "command": "C:/Users/you/.claude-speech/venv/Scripts/python.exe",
-      "args": ["C:/path/to/spokenreplies/ai/mcp_server.py", "--avatar", "owl"]
+      "args": ["C:/path/to/prattlings/ai/mcp_server.py", "--avatar", "owl"]
     }
   }
 }

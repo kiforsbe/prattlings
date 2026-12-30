@@ -38,7 +38,7 @@ class Head:
         self.window = self.root = tk.Toplevel(crowd.root)
         self.window.withdraw()
         self.window.overrideredirect(True)
-        backdrop = os.environ.get("SPOKEN_REPLIES_BACKDROP")  # only for taking test pictures
+        backdrop = os.environ.get("PRATTLINGS_BACKDROP")  # only for taking test pictures
         if not backdrop:
             self.window.attributes("-transparentcolor", CLEAR)
         self.canvas = tk.Canvas(self.window, bg=backdrop or CLEAR, highlightthickness=0, bd=0)
@@ -251,7 +251,7 @@ class Head:
             self.crowd.root, self.things, self.pick("thing", range(self.things.height() // side)), self.size,
             (self.place[0] + wide // 2 + way * (wide // 2 - 6 * self.size), self.place[1] + high), way,
             sum(ctypes.windll.user32.GetSystemMetrics(n) for n in (77, 79)),
-            os.environ.get("SPOKEN_REPLIES_BACKDROP"), CLEAR, lambda: noise("scrape"), broken,
+            os.environ.get("PRATTLINGS_BACKDROP"), CLEAR, lambda: noise("scrape"), broken,
         )
 
     def choose(self, **change):

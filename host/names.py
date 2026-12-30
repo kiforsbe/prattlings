@@ -155,7 +155,7 @@ class Waiting:
     def run(self):
         while not self.has_ended:
             try:
-                with (Recording if "SPOKEN_REPLIES_MICROPHONE" in os.environ else Microphone)() as microphone:
+                with (Recording if "PRATTLINGS_MICROPHONE" in os.environ else Microphone)() as microphone:
                     silent = 0.0
                     while not self.has_ended:
                         self.obey()

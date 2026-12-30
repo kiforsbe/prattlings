@@ -1,5 +1,6 @@
 {
-  "name": "spokenreplies",
+  "name": "prattlings",
+  "description": "Prattlings: small desktop characters who speak for Claude, and listen when you talk back.",
   "owner": { "name": "kiforsbe" },
-  "plugins": [{ "name": "spoken-replies", "source": "./" }]
+  "plugins": [{ "name": "prattlings", "source": "./" }]
 }

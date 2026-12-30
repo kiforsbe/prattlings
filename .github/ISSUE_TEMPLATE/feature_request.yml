@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement to Spoken replies.
+description: Suggest an improvement to Prattlings.
 body:
   - type: markdown
     attributes:
