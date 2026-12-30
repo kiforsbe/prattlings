@@ -95,7 +95,7 @@ class Avatars(unittest.TestCase):
         self.assertEqual(avatar.pose_for(110, poses, ("happy", 100, 103), working)[0], "working")
         self.assertEqual(avatar.pose_for(101, poses, ("sheepish", 100, 103), working)[0], "idle")
         self.assertEqual(avatar.pose_for(900, poses, None, {"doing": "idle", "at": 100})[0], "asleep")
-        self.assertEqual(avatar.pose_for(5000, poses, None, working)[0], "asleep")
+        self.assertEqual(avatar.pose_for(9000, poses, None, working)[0], "asleep")
 
     def test_the_bubble_shows_what_has_been_said(self):
         self.assertEqual(avatar.bubble_lines("Hello there", 5), (["Hello"], 1, 11))
@@ -113,9 +113,12 @@ class Sleep(unittest.TestCase):
         self.assertFalse(avatar.should_hide(9e9, {**idle, "hideAfter": 0}, 0))
 
     def test_he_stays_while_claude_works_or_waits_for_an_answer(self):
-        for doing in ("working", "curious"):
-            self.assertFalse(avatar.should_hide(1000 + 1200, {"doing": doing, "at": 1000, "hideAfter": 5}, 0))
-            self.assertTrue(avatar.should_hide(1000 + 1900, {"doing": doing, "at": 1000, "hideAfter": 5}, 0))
+        for doing, seconds in (("working", 7200), ("background", 7200), ("curious", 1800)):
+            state = {"doing": doing, "at": 1000, "hideAfter": 5}
+            self.assertFalse(avatar.should_hide(1000 + seconds - 10, state, 0))
+            self.assertTrue(avatar.should_hide(1000 + seconds + 10, state, 0))
+            self.assertNotEqual(avatar.pose_for(1000 + seconds - 10, {"idle": {}, "asleep": {}, "working": {}}, None, state)[0], "asleep")
+        self.assertEqual(avatar.pose_for(1100, {"idle": {}, "working": {}}, None, {"doing": "background", "at": 1000})[0], "working")
 
     def test_every_way_out_starts_in_his_place_and_ends_past_the_edge(self):
         for by in avatar.LEAVES:
@@ -128,7 +131,7 @@ class Sleep(unittest.TestCase):
 
     def test_he_dozes_before_he_hides(self):
         poses = {"idle": {}, "asleep": {}}
-        self.assertEqual(avatar.pose_for(1000 + 250, poses, None, {"doing": "idle", "at": 1000, "hideAfter": 5})[0], "asleep")
+        self.assertEqual(avatar.pose_for(1000 + 110, poses, None, {"doing": "idle", "at": 1000, "hideAfter": 5})[0], "asleep")
         self.assertEqual(avatar.pose_for(1000 + 250, poses, None, {"doing": "idle", "at": 1000, "hideAfter": 15})[0], "idle")
 
 

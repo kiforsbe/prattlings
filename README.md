@@ -79,8 +79,9 @@ determined, worried or calm.
 - Right-click him to give him another voice, to choose voice, bubbles or both (or silent thoughts), move him to a corner, make him larger, mirror him, hang him upside down, keep
   him on top or not, let clicks go through him (hold Ctrl to reach him again), or hide him. Choosing
   an avatar in the menu brings him back.
-- When nothing happens in his session for 15 minutes he dozes off and leaves, and he comes back when
-  something does. **Settings** has the time, and **Send to sleep** in his right-click menu does it now.
+- A cloud with dots over his head: Claude is working. With an hourglass: it has answered, but something
+  still runs in the background. When nothing happens for 5 minutes he falls asleep, after 15 he
+  leaves, and he comes back when something does. **Settings** has the time, and **Send to sleep** in his right-click menu does it now.
 - He keeps out of the way of full-screen games and films, and leaves when Claude is closed.
 
 An avatar is a folder with a JSON file and a picture. [Make your own](avatars/README.md).

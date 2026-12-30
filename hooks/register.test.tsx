@@ -572,6 +572,21 @@ test('without Haiku the answer is announced in his way', async ($, on) => {
   expect(said(seen).at(-1)).toBe('My findings. It works now.')
 })
 
+test('the head stays at work while something runs in the background', async ($, on) => {
+  const seen = world(on, { avatar: 'robot' })
+  on('classic.Stop', () => ({}) as never)
+  await run($)
+  expect(seen.doing.at(-1)).toBe('idle')
+  const stop = { hook_event_name: 'Stop', stop_hook_active: false, session_id: 's1', transcript_path: '', cwd: '/' }
+  await $.classic.Stop({ ...stop, background_tasks: [] } as never)
+  expect(seen.doing.at(-1)).toBe('idle')
+  await $.classic.Stop({ ...stop, background_tasks: [{ id: 'b', type: 'shell', status: 'running', description: 'build' }] } as never)
+  expect(seen.doing.at(-1)).toBe('background')
+  for await (const _ of $.turn.step(STEP as never)) void _ // the turn that the finished task starts
+  await settle($)
+  expect(seen.doing.slice(-2)).toEqual(['working', 'idle'])
+})
+
 test('a session has its own settings over the global ones, and can go back to them', async ($, on) => {
   const seen = world(on, { avatar: 'robot', presence: 'always' })
   await run($)

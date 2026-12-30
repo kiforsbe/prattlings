@@ -52,9 +52,9 @@ back to it.
 
 | Pose | When |
 |---|---|
-| `idle`, `asleep` | Nothing to do; nothing for ten minutes |
+| `idle`, `asleep` | Nothing to do; nothing for five minutes |
 | `hello` | A session starts, or the avatar is chosen |
-| `working` | Claude is busy |
+| `working` | Claude is busy, or something it started still runs |
 | `curious` | Claude needs an answer |
 | `worried` | A reply ended in an error |
 | `happy`, `surprised`, `sorry`, `proud`, `curious`, `sheepish`, `determined`, `worried` | Haiku picks one for each sentence, with Replies or Thoughts on Smart |

@@ -288,10 +288,16 @@ const findAvatars = async ($: EngineInterface) => {
   if (JSON.stringify(now) !== JSON.stringify(await read($, avatars))) await update($, avatars, () => now)
 }
 
-type Doing = 'idle' | 'hello' | 'working' | 'curious' | 'worried' | 'gone'
+/** 'background': Claude has answered, but something it started still runs. */
+type Doing = 'idle' | 'hello' | 'working' | 'background' | 'curious' | 'worried' | 'gone'
+
+/** What the head was told last, and when: during long work he hears it again now and then. */
+let told: { doing: Doing; at: number } = { doing: 'idle', at: 0 }
+const TELL_EVERY = 60_000
 
 /** Tells this session's head what Claude is doing. Never throws: he is only decoration. */
 const act = async ($: EngineInterface, doing: Doing, worn?: Avatar, session?: string) => {
+  told = { doing, at: await $.clock.now() }
   try {
     const avatar = worn ?? (await wornAvatar($))
     if (!avatar) return
@@ -692,6 +698,9 @@ export const register: Register = (on, options) => {
   on('turn.step', async function* ($, e, next) {
     const mine = round
     const isMain = e.agentId === undefined
+    // Also turns that nobody asked for, such as the one after a background task; and agents at work.
+    const doing = isMain ? 'working' : told.doing === 'background' ? 'background' : undefined
+    if (doing && (told.doing !== doing || (await $.clock.now()) - told.at > TELL_EVERY)) aside($, act($, doing))
     if (isMain && e.index === 0) {
       thinking = ''
       fresh = ''
@@ -763,6 +772,12 @@ export const register: Register = (on, options) => {
     if (e.agentId === undefined && e.isAborted) aside($, hush($))
     if (e.agentId === undefined && e.reason !== 'answer') aside($, act($, e.isAborted ? 'idle' : 'worried'))
     return next(e)
+  })
+
+  on('classic.Stop', async ($, e, next) => {
+    const stopped = await next(e)
+    if (e.background_tasks?.length) await act($, 'background')
+    return stopped
   })
 
   // A question or a permission prompt always waits on the person, so it needs no judging.

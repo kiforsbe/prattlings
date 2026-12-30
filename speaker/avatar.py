@@ -33,7 +33,9 @@ from thing import TURNS, Thing
 CLEAR = "#ff00ff"  # this colour is see-through, and clicks go through it
 PAPER, CLOUD, INK, EDGE = "#f8ecd0", "#e6f0f6", "#2a1712", "#2a1712"
 COLUMNS, LINES, LINGER = 34, 4, 2.5
-SLEEPY_AFTER, WORK_ENDS = 600, 1800
+SLEEPY_AFTER = 600
+# Seconds he believes the plugin that something goes on, without hearing it again.
+BUSY = {"working": 7200, "background": 7200, "curious": 1800}
 HIDE_AFTER = 15  # minutes without anything happening until he goes, unless the settings say otherwise
 LEAVES = {"sink": 0.9, "fly": 1.7, "stroll": 2.8, "bounce": 2.2}  # how he can go, and come, and how many seconds that takes
 STEP, SHOWN = 46, 5  # how far each head in a stack looks out behind the one before him, and how many do
@@ -169,7 +171,7 @@ def minutes_until_hidden(state):
 def should_hide(now, state, active):
     """Whether nothing happened in his session for so long that he goes. `active`: when he last spoke or was touched."""
     doing, since = (state or {}).get("doing", "idle"), float((state or {}).get("at", 0))
-    if doing in ("working", "curious") and now - since < WORK_ENDS:
+    if now - since < BUSY.get(doing, 0):
         return False
     minutes = minutes_until_hidden(state)
     return minutes > 0 and now - max(since, active) > minutes * 60
@@ -181,11 +183,13 @@ def pose_for(now, poses, speech, state):
         name, since = speech[0] or "idle", speech[1]
         return (name if name in poses else "idle"), since
     doing, since = (state or {}).get("doing", "idle"), float((state or {}).get("at", 0))
-    if doing in ("working", "curious") and now - since > WORK_ENDS or doing in ("hello", "worried") and now - since > 60:
+    if doing in BUSY and now - since > BUSY[doing] or doing in ("hello", "worried") and now - since > 60:
         doing = "idle"
     hides = minutes_until_hidden(state) * 60
-    if doing == "idle" and now - max(since, speech[2] if speech else 0) > min(SLEEPY_AFTER, hides * 2 / 3 or SLEEPY_AFTER):
+    if doing == "idle" and now - max(since, speech[2] if speech else 0) > min(SLEEPY_AFTER, hides / 3 or SLEEPY_AFTER):
         doing = "asleep"
+    if doing == "background":  # Claude is done talking, but something it started still runs
+        doing = "working"
     return (doing if doing in poses else "idle"), since
 
 
@@ -918,7 +922,13 @@ class Head:
             down += round(self.gone ** 2 * (self.look["cell"][1] + 14))
         elif moves:  # he looks where he goes
             mirrored = (self.out < 0) == self.goes
-        frame = row, int(talking), breath, across, down, hanging, mirrored, bits and int(since_poke * 20), repr(text)
+        sign = None
+        if not text and not moves and self.gone == 0:
+            if name == "asleep":
+                sign = "asleep", int(now * 8)
+            elif name == "working" and not self.content and self.shows != "voice":
+                sign = (self.state or {}).get("doing"), int(now * 2.5)
+        frame = sign, row, int(talking), breath, across, down, hanging, mirrored, bits and int(since_poke * 20), repr(text)
         if frame == self.drawn:
             return
         self.drawn = frame
@@ -934,6 +944,10 @@ class Head:
             self.fly(bits, since_poke)
         if text:
             self.bubble(*text, self.content.get("kind") == "thought")
+        elif sign and sign[0] == "asleep":
+            self.snore(now)
+        elif sign:
+            self.busy(sign[0] == "background", sign[1])
 
     def fly(self, bits, age):
         """Hearts, feathers and the like come off him and rise, or fall."""
@@ -947,22 +961,58 @@ class Head:
             across = wide * (0.5 + (0.12 + 0.3 * t) * math.cos(n * 2.4)) + 5 * math.sin(6 * t + n)
             down = high * (0.4 + way * 0.32 * t) + 14 * math.sin(n * 1.7)
             left, top = self.x + round(across) * self.size, self.y + round(down) * self.size
-            for edge, colour in ((2 * self.size, EDGE), (0, colours[n % len(colours)])):  # the dark edge lies below
-                for row, signs in enumerate(picture):
-                    for column, sign in enumerate(signs):
-                        if sign == "#":
-                            x, y = left + column * dot, top + row * dot
-                            self.canvas.create_rectangle(x - edge, y - edge, x + dot + edge, y + dot + edge, fill=colour, width=0)
+            self.dots(picture, left, top, dot, colours[n % len(colours)])
 
-    def bubble(self, said, rows, columns, is_thought):
-        """A bubble that fits its text, with a tail for words and small puffs for thoughts."""
-        s, box, oval = self.size, self.canvas.create_rectangle, self.canvas.create_oval
+    def busy(self, is_background, step):
+        """A small cloud while Claude works: dots that come and go, or an hourglass for work in the background."""
+        s, box = self.size, self.canvas.create_rectangle
+        left, top, wide, high = self.bubble([], 1, 0, True)
+        x, y = left + wide // 2, top + high // 2
+        if not is_background:
+            for n in (0, 1, 2):
+                r = (4 if step % 4 == n else 3) * s
+                dot = x + (n - 1) * 13 * s
+                self.canvas.create_oval(dot - r, y - r, dot + r, y + r, fill=INK if step % 4 >= n else "#a9b9c4", width=0)
+            return
+        for row, half in enumerate((6, 5, 4, 2, 1, 2, 4, 5, 6)):  # two rows of pixels to a step
+            line = y + (2 * row - 9) * s
+            box(x - half * s, line, x + half * s, line + 2 * s, fill=INK, width=0)
+            sand = row < 4 and row > step % 5 or row > 4 and 8 - row < step % 5
+            if 0 < row < 8 and half > 1:
+                box(x - (half - 1) * s, line, x + (half - 1) * s, line + 2 * s, fill="#f0b43c" if sand else PAPER, width=0)
+
+    def snore(self, now):
+        """Small Zs drift up from his head."""
+        x, y, end = self.head_point()
+        x, y, way = (x, y, -1) if self.above else (x, self.y + end * self.size, 1)
+        for n in range(3):
+            t = (now / 3 + n / 3) % 1
+            across = round((14 + 34 * t + 4 * math.sin(5 * t + n)) * self.size)
+            down = way * round((14 + 54 * t) * self.size)
+            self.dots(("#####", "...#.", "..#..", ".#...", "#####"), x + across, y + down, (2 if t < 0.5 else 3) * self.size, CLOUD)
+
+    def dots(self, picture, left, top, dot, colour):
+        """A small picture of square dots with a dark edge. Never smooth: that would mix with the see-through colour."""
+        for edge, fill in ((2 * self.size, EDGE), (0, colour)):  # the edge lies below
+            for row, signs in enumerate(picture):
+                for column, sign in enumerate(signs):
+                    if sign == "#":
+                        x, y = left + column * dot, top + row * dot
+                        self.canvas.create_rectangle(x - edge, y - edge, x + dot + edge, y + dot + edge, fill=fill, width=0)
+
+    def head_point(self):
+        """Where bubbles point, on the canvas; and how far below his top he ends, on their other side."""
         cell_wide, cell_high = self.look["cell"]
         head_x, head_y = self.look.get("head", [cell_wide // 2, 0])
         head_x = cell_wide - int(head_x) if self.mirrored else head_x
         # Upwards and downwards from him, where he ends: at his head, or at his feet.
         head_y, end = (0, cell_high - int(head_y)) if self.hanging else (head_y, cell_high)
-        head_x, head_y = self.x + int(head_x) * s, self.y + int(head_y) * s
+        return self.x + int(head_x) * self.size, self.y + int(head_y) * self.size, end
+
+    def bubble(self, said, rows, columns, is_thought):
+        """A bubble that fits its text, with a tail for words and small puffs for thoughts. Returns where it is."""
+        s, box, oval = self.size, self.canvas.create_rectangle, self.canvas.create_oval
+        head_x, head_y, end = self.head_point()
         wide = max(columns * self.letter + 24 * s, 60 * s)
         high = rows * self.line + 18 * s
         left = min(max(head_x - wide // 3, self.margin), self.margin + self.bubble_wide - wide)
@@ -988,6 +1038,7 @@ class Head:
                 box(x - half, y, x + half, y + way * 2 * s, fill=paper, width=0)
         for i, line in enumerate(said):
             self.canvas.create_text(left + 12 * s, top + 9 * s + i * self.line, text=line, anchor="nw", fill=INK, font=self.font)
+        return left, top, wide, high
 
 
 def log(home, text):
