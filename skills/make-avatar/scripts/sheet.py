@@ -27,6 +27,7 @@ from painted import bounds, shrunk, without_background
 
 FACES = ("open", "blink", "up", "worried", "happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined", "asleep", "megaphone")
 MOVES = {"happy": "cheer", "surprised": "hop", "sorry": "droop", "proud": "nod", "worried": "shake", "hello": "hop"}
+LOOKS, LOWEST, HIGHEST = 178, 218, 250  # so large everybody looks: the root of the pixels he fills; and his height, at least and at most
 MOVED, NOTICED = 24, 40  # pixels a picture may be shifted at most; how much a colour changes when something is drawn anew
 
 
@@ -142,16 +143,15 @@ def make(folder, size, is_pixels):
 
     cut = {name: without_background(picture) for name, picture in pictures.items()}
     shape = cut["first"][1].shape
-    # The megaphone reaches out further, but nobody is to be smaller for that.
-    left, top, right, bottom = bounds(np.max([alpha for name, (_, alpha) in cut.items() if name != "megaphone"], 0))
-    side = max(bottom - top, right - left) * size / (size - 8)
-    middle = (left + right) / 2
+    # He stands in the middle of his cell, which is as large as his widest and highest pose needs.
+    scale, middle = scale_of(cut["first"][1], size), (left + right) / 2
+    reach = [bounds(alpha) for _, alpha in cut.values()]
+    aside = max(max(middle - a, c - middle) for a, _, c, _ in reach)
+    wide = max(size, 4 * int(np.ceil((2 * aside / scale + 6) / 4)))
+    high = max(size, 4 * int(np.ceil((max(d - b for _, b, _, d in reach) / scale + 6) / 4)))
 
     def cell(figure, low):
-        place = tuple(round(n) for n in (middle - side / 2, low - side, middle + side / 2, low))
-        if not is_pixels:
-            return shrunk(*figure, place, (size, size))
-        return pixelated(figure, place, size)
+        return fitted(figure, middle, low, scale, (wide, high), is_pixels)
 
     rows, names = [], [name for name in ("first", *FACES) if name in cut and name != "open"]
     for name in names:
@@ -167,7 +167,7 @@ def make(folder, size, is_pixels):
         rows.append(np.hstack([cell(one, low) for one in pair]))
     sheet = np.vstack(rows)
     save(sheet, folder / "sheet.png", 47 if is_pixels else 255)
-    preview(sheet, names, size, folder / "preview.png")
+    preview(sheet, names, (wide, high), folder / "preview.png")
 
     row = {name: n for n, name in enumerate(names)}
     blink = {"blink": [row["blink"]]} if "blink" in row else {}
@@ -176,13 +176,29 @@ def make(folder, size, is_pixels):
     for name in FACES[3:]:
         if name in row:
             poses[name] = {"rows": [row[name]], **({"move": MOVES[name]} if name in MOVES else {})}
-    figure = sheet[:size, :size, 3] > 0
+    figure = sheet[:high, :wide, 3] > 0
     peak = np.nonzero(figure.any(1))[0][0]
     points = [int(np.median(np.nonzero(figure[peak:peak + size // 12].any(0))[0])), int(peak) + size // 16]
     path = folder / "avatar.json"
     known = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    path.write_text(json.dumps({**known, "format": 1, "image": "sheet.png", "cell": [size, size], "still": 0, "head": points, "poses": poses}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    path.write_text(json.dumps({**known, "format": 1, "image": "sheet.png", "cell": [wide, high], "still": 0, "head": points, "poses": poses}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(*said, f"sheet.png: {len(names)} faces, {(folder / 'sheet.png').stat().st_size // 1000} kB", "missing: " + (", ".join(n for n in FACES if n not in cut) or "none"), sep="\n")
+
+
+def scale_of(alpha, size):
+    """How many pixels of the drawing make one on the desktop, so that all avatars look equally large."""
+    _, top, _, bottom = bounds(alpha)
+    high = bottom - top
+    return max(min((alpha > 0.5).sum() ** 0.5 / LOOKS, high / LOWEST), high / HIGHEST) * 240 / size
+
+
+def fitted(figure, middle, low, scale, cell, is_pixels):
+    """The figure in a cell, standing on its lower edge."""
+    wide, high = (n * scale for n in cell)
+    place = tuple(round(n) for n in (middle - wide / 2, low - high, middle + wide / 2, low))
+    if not is_pixels:
+        return shrunk(*figure, place, cell)
+    return np.repeat(np.repeat(shrunk(*figure, place, tuple(n // 2 for n in cell)), 2, 0), 2, 1)
 
 
 def portraits(folder, size, is_pixels=False):
@@ -201,19 +217,13 @@ def portraits(folder, size, is_pixels=False):
         with Image.open(file) as picture:
             figure = without_background(picture.convert("RGB"))
         left, top, right, bottom = bounds(figure[1])
-        side = max(bottom - top, right - left) * size / (size - 8)
-        place = tuple(round(k) for k in ((left + right - side) / 2, bottom - side, (left + right + side) / 2, bottom))
-        cell = Image.fromarray(pixelated(figure, place, size) if is_pixels or style == "pixel" else shrunk(*figure, place, (size, size)))
+        cell = Image.fromarray(fitted(figure, (left + right) / 2, bottom, scale_of(figure[1], size), (size, size + 12), is_pixels or style == "pixel"))
         x = n * (size + 24) + 12
         pen.text((x, 8), style or "portrait", fill="black")
-        for y in (32, size + 52):
+        for y in (24, size + 44):
             whole.paste(cell, (x, y), cell)
     whole.save(folder / "portraits.png")
     print(f"portraits.png: {len(files)}")
-
-
-def pixelated(figure, place, size):
-    return np.repeat(np.repeat(shrunk(*figure, place, (size // 2, size // 2)), 2, 0), 2, 1)
 
 
 def is_pixel_art(folder):
@@ -234,11 +244,12 @@ def save(sheet, out, colours):
 
 
 def preview(sheet, names, size, out):
-    across, wide = 4, 2 * size + 12
-    whole = Image.new("RGB", (across * wide, -(-len(names) // across) * (size + 26)), "#466e96")
+    across, high = 4, size[1]
+    wide = 2 * size[0] + 12
+    whole = Image.new("RGB", (across * wide, -(-len(names) // across) * (high + 26)), "#466e96")
     for n, name in enumerate(names):
-        x, y = n % across * wide + 6, n // across * (size + 26) + 20
-        row = Image.fromarray(sheet[n * size:(n + 1) * size])
+        x, y = n % across * wide + 6, n // across * (high + 26) + 20
+        row = Image.fromarray(sheet[n * high:(n + 1) * high])
         whole.paste(row, (x, y), row)
         ImageDraw.Draw(whole).text((x + 4, y - 16), "idle" if name == "first" else name, fill="white")
     whole.save(out)

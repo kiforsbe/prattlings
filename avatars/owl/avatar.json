@@ -9,9 +9,9 @@
   "human": "bm_george",
   "bleep": { "pitch": 138, "letter": 0.034, "grunt": 0.12, "mouth": 0.8 },
   "image": "sheet.png",
-  "cell": [240, 240],
+  "cell": [320, 240],
   "still": 0,
-  "head": [106, 72],
+  "head": [138, 30],
   "leaves": { "by": "fly", "face": "happy" },
   "manner": "A scholarly old owl, a retired librarian at heart. Long, polished, slightly old-fashioned sentences: 'I am pleased to report', 'one gathers', 'rather', 'I dare say'. Dry understatement, a raised eyebrow at human haste. Treats code as manuscripts, bugs as misprints, data as a catalogue, and prefers the night. An occasional 'hoo'.",
   "examples": [

@@ -6,7 +6,7 @@ import os
 import time
 import tkinter as tk
 
-from figure import TABLES, across_from, mirrored_to_look
+from figure import BOX, TABLES, across_from, mirrored_to_look
 from head import CLEAR, SHOWN, STEP, Head
 from screen import YOU
 from table import Table
@@ -70,10 +70,8 @@ class You(Head):
         spot = self.place_now
         if self.sits == "apart" or not self.look or not other or self.away or self.crowd.hidden or other.hanging or other.grabbed or abs(self.straight[1] - spot["y"]) > 40:
             return self.table.hide()
-        mine, his = (spot["x"], self.look), (other.spot["x"], other.look)
-        first, second = sorted((mine, his), key=lambda one: one[0])
-        feet = other.spot["y"] + other.look["cell"][1] * self.size
-        self.table.show(self.sits, (first[0] + first[1]["cell"][0] * self.size + second[0]) / 2, feet, self.size, self.gone, self.on_top)
+        box = BOX * self.size
+        self.table.show(self.sits, (spot["x"] + other.spot["x"] + box) / 2, other.spot["y"] + box, self.size, self.gone, self.on_top)
 
     def appear(self):
         super().appear()
@@ -86,12 +84,12 @@ class You(Head):
     def face(self, other):
         """Across from him and as large as he is; and both look at each other."""
         spot, look = other.spot, other.look
-        wide, high = (n * spot["size"] for n in self.look["cell"])
-        his = spot["x"], spot["y"], *(n * spot["size"] for n in look["cell"]), spot["hanging"]
+        box = BOX * spot["size"]
+        his = spot["x"], spot["y"], box, box, spot["hanging"]
         behind = 0
         if self.crowd.stacked:  # they look out towards the middle, where he sits
             behind = min(SHOWN, sum(bool(head.look) and not head.away for head in self.crowd.heads.values()) - 1) * STEP * spot["size"]
-        self.straight = across_from(his, other.work_area(spot), wide, high, (self.state or {}).get("table"), behind)
+        self.straight = across_from(his, other.work_area(spot), box, box, (self.state or {}).get("table"), behind)
         away, up = self.crowd.moved or (0, 0)
         self.is_right = self.straight[0] > spot["x"]
         x, y = self.straight[0] + (away if self.is_right else -away), self.straight[1] - up

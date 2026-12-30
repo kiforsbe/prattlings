@@ -38,6 +38,11 @@ def face(mouth="closed", eyes="open", shift=0):
     return picture
 
 
+def figure_size(cells, cell):
+    rows, columns = np.nonzero(cells[:cell[1], :cell[0], 3])
+    return int(np.ptp(rows)), int(np.ptp(columns))
+
+
 class Words(unittest.TestCase):
     def test_a_photo_is_only_mentioned_when_there_is_one(self):
         self.assertNotIn("photograph", draw.first_prompt(WHO))
@@ -83,15 +88,35 @@ class Sheet(unittest.TestCase):
     def test_faces_line_up_and_only_the_mouth_opens(self):
         sheet.make(self.folder, 240, False)
         cells = self.cells()
-        self.assertEqual(cells.shape, (480, 480, 4))
+        wide, high = figure.load_avatar(self.folder)["cell"]
+        self.assertEqual(cells.shape, (2 * high, 2 * wide, 4))
         self.assertLessEqual(set(np.unique(cells[..., 3])), {0, 255})
         differs = lambda a, b: (np.abs(a - b).max(2) > 60)
-        first, opened, blink = cells[:240, :240], cells[:240, 240:], cells[240:, :240]
+        first, opened, blink = cells[:high, :wide], cells[:high, wide:], cells[high:, :wide]
         rows, _ = np.nonzero(differs(first, opened))
-        self.assertGreater(rows.min(), 85)  # below the eyes
-        self.assertLess(rows.max(), 160)
+        self.assertGreater(rows.min(), 0.36 * high)  # below the eyes
+        self.assertLess(rows.max(), 0.68 * high)
         rows, _ = np.nonzero(differs(first, blink))
-        self.assertLess(rows.max(), 90)  # it was moved back: only the eyes are different
+        self.assertLess(rows.max(), 0.4 * high)  # it was moved back: only the eyes are different
+
+    def test_everybody_is_equally_large_and_wide_poses_get_a_wider_cell(self):
+        sheet.make(self.folder, 240, False)
+        look = figure.load_avatar(self.folder)
+        small = figure_size(self.cells(), look["cell"])
+        for name in ("first", "open", "blink"):  # drawn half as large, and in one pose he stretches out an arm
+            picture = Image.open(self.folder / f"{name}.png")
+            tiny = Image.new("RGB", (400, 400), "#ff00ff")
+            tiny.paste(picture.resize((240, 240)), (80, 150))
+            picture.close()
+            tiny.save(self.folder / f"{name}.png")
+        with Image.open(self.folder / "first.png") as picture:
+            ImageDraw.Draw(picture).rectangle((200, 300, 395, 320), fill="#884400")
+            picture.save(self.folder / "happy.png")
+        sheet.make(self.folder, 240, False)
+        wide = figure.load_avatar(self.folder)["cell"]
+        self.assertGreater(wide[0], look["cell"][0])
+        for before, now in zip(small, figure_size(self.cells(), wide)):
+            self.assertAlmostEqual(before, now, delta=5)
 
     def test_the_preview_shows_every_portrait_once(self):
         face().save(self.folder / "first-clay.png")
@@ -117,8 +142,9 @@ class Sheet(unittest.TestCase):
             with_eye(face(mouth), is_open).save(self.folder / f"{name}.png")
         sheet.make(self.folder, 240, False)
         cells = self.cells()
-        closed, speaks = cells[240:, :240], cells[240:, 240:]
-        self.assertEqual(int((np.abs(closed - speaks).max(2)[:108, :100] > 60).sum()), 0)
+        wide, high = figure.load_avatar(self.folder)["cell"]
+        closed, speaks = cells[high:, :wide], cells[high:, wide:]
+        self.assertEqual(int((np.abs(closed - speaks).max(2)[:int(0.45 * high), :int(0.42 * wide)] > 60).sum()), 0)
 
     def test_the_same_mouth_twice_is_refused(self):
         shutil.copyfile(self.folder / "first.png", self.folder / "open.png")

@@ -10,9 +10,9 @@
   "bleep": { "pitch": 330, "letter": 0.031, "grunt": 0.12, "mouth": 1.7, "meow": 1.0, "purr": 0.12 },
   "image": "sheet.png",
   "things": "things.png",
-  "cell": [240, 240],
+  "cell": [248, 240],
   "still": 0,
-  "head": [77, 25],
+  "head": [101, 37],
   "leaves": { "by": "bounce", "face": "happy" },
   "manner": "A warm, cuddly tabby who adores the person and is distracted by everything. Breathless little sentences with 'and' and 'oh!', cosy words, real delight: 'Oh! It works! I'm so happy I could knead a blanket!' Everything is snuggly, tasty, sparkly or a bit scary. Thinks of sunbeams, naps, boxes, birds and dinner. Soft and comforting with bad news.",
   "examples": [

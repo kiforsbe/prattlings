@@ -10,7 +10,7 @@ from pathlib import Path
 
 import voices
 from figure import (
-    COLUMNS, FORGETS, LEAVES, LINES, LINGER, SHOW_LASTS, SQUIRMS, bubble_lines, load_avatar, motion, next_poke,
+    BOX, COLUMNS, FORGETS, LEAVES, LINES, LINGER, SHOW_LASTS, SQUIRMS, bubble_lines, load_avatar, motion, next_poke,
     pose_for, should_hide, sound_file, way_out,
 )
 from thing import TURNS, Thing
@@ -110,16 +110,16 @@ class Head:
         wide, high = (n * self.size for n in self.look["cell"])
         user32 = ctypes.windll.user32
         left, top, across, down = (user32.GetSystemMetrics(n) for n in (76, 77, 78, 79))
-        spot = self.spot
+        spot, box = self.spot, BOX * self.size
         x, y = spot["x"], spot["y"]
         if x is None or y is None:  # the lower right corner of the main screen, above the task bar
-            x, y = self.root.winfo_screenwidth() - wide - 40, self.root.winfo_screenheight() - high - 60
-        spot["x"], spot["y"] = min(max(x, left), left + across - wide), min(max(y, top), top + down - high)
+            x, y = self.root.winfo_screenwidth() - box - 40, self.root.winfo_screenheight() - box - 60
+        spot["x"], spot["y"] = min(max(x, left), left + across - box), min(max(y, top), top + down - box)
         # Those behind the first in a stack look out from behind him, towards the middle of the screen.
         rank = min(self.crowd.rank(self), SHOWN) if self.crowd.stacked else 0
         self.place = (
-            spot["x"] + self.crowd.side(spot, self) * rank * STEP * self.size,
-            spot["y"] + (1 if self.hanging else -1) * rank * 6 * self.size,
+            spot["x"] + (box - wide) // 2 + self.crowd.side(spot, self) * rank * STEP * self.size,
+            spot["y"] + (0 if self.hanging else box - high) + (1 if self.hanging else -1) * rank * 6 * self.size,
         )
         self.font = ("Consolas", -14 * self.size, "bold")
         self.line = 18 * self.size
@@ -377,7 +377,7 @@ class Head:
     def go_to(self, right, low):
         """A corner of the screen he is on, above the task bar; `right` None keeps him where he is across."""
         x0, y0, x1, y1 = self.work_area(self.spot)
-        wide, high = (n * self.size for n in self.look["cell"])
+        wide = high = BOX * self.size
         if right is not None:
             self.spot["x"] = x1 - wide - 20 if right else x0 + 20
         self.spot["y"] = y1 - high if low else y0 + (0 if self.hanging else 20)
@@ -390,7 +390,7 @@ class Head:
 
         user32 = ctypes.windll.user32
         user32.MonitorFromPoint.argtypes, user32.MonitorFromPoint.restype = [wintypes.POINT, wintypes.DWORD], wintypes.HANDLE
-        middle = wintypes.POINT(*(int(at + n * spot["size"] / 2) for at, n in zip((spot["x"], spot["y"]), self.look["cell"])))
+        middle = wintypes.POINT(*(int(at + BOX * spot["size"] / 2) for at in (spot["x"], spot["y"])))
         monitor = Monitor(size=ctypes.sizeof(Monitor))
         user32.GetMonitorInfoW(wintypes.HANDLE(user32.MonitorFromPoint(middle, 2)), ctypes.byref(monitor))
         return monitor.work.left, monitor.work.top, monitor.work.right, monitor.work.bottom

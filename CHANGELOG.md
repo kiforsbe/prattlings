@@ -17,6 +17,7 @@ Notable changes to Spoken replies are recorded here.
 
 - The menu **Avatar** above the message box is now called **Claude**, as you can have an avatar too.
 - Biscuit, Quill and Sprocket are drawn anew: they sit at a slight angle, as Baron Soot does, and look at the one they talk to.
+- All avatars look about equally large, and stand on the same line.
 - Avatars that are always on top now stay behind the task bar, which cuts them off where it begins.
 - An avatar who comes in from the left edge no longer appears at the right one first.
 - Once a model is chosen, teasing an avatar takes Shift and a click.

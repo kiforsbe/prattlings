@@ -15,6 +15,7 @@ BUSY = {"working": 7200, "background": 7200, "curious": 1800}
 HIDE_AFTER = 15  # minutes without anything happening until he goes, unless the settings say otherwise
 LEAVES = {"sink": 0.9, "fly": 1.7, "stroll": 2.8, "bounce": 2.2}  # how he can go, and come, and how many seconds that takes
 FORMAT = 1
+BOX = 240  # everybody has a place of this size, whatever his cell is: he stands in its middle, on its lower edge
 DRAWN = ("image", "things", "cell", "still", "head", "poses")  # what a style has of its own
 FORGETS, SQUIRMS, SHOW_LASTS = 9, 0.7, 2.6  # seconds: pokes are forgiven, he squirms, a special reaction goes on
 POKES = [[{"say": "Hey!", "mood": "surprised"}, {"say": "Hee hee!", "mood": "happy"}, {"say": "Whoa!", "mood": "surprised", "show": "tumble"}]]

@@ -9,9 +9,9 @@
   "human": "am_puck",
   "bleep": { "pitch": 172, "letter": 0.03, "grunt": 0.085, "mouth": 1.2 },
   "image": "sheet.png",
-  "cell": [240, 240],
+  "cell": [276, 260],
   "still": 0,
-  "head": [106, 26],
+  "head": [124, 25],
   "leaves": { "by": "sink", "face": "asleep" },
   "manner": "A small, eager helper robot. Status reports in bouncy scraps, often without a verb: 'Bug: squashed. Tests: all green!' Counts and measures everything, gets thrilled when things work: 'Beep! It works!' Sees the world as a machine: cold is bad for joints, speed is good for gears, a choice is a calculation, tired is low battery.",
   "examples": [

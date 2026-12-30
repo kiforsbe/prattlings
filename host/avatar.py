@@ -32,7 +32,7 @@ import tkinter as tk
 from pathlib import Path
 
 from alone import log
-from figure import play, read_json
+from figure import BOX, play, read_json
 from head import Head
 from screen import YOU
 from window import come_forward
@@ -85,7 +85,7 @@ class Crowd:
         if head.session not in self.own:  # a new one stands beside the others
             row = sum(other.session in self.own for other in self.heads.values())
             side = self.side(self.stack, head)
-            wide = head.look["cell"][0] * self.stack["size"] if head.look else 240
+            wide = BOX * self.stack["size"]
             spot = {**self.stack}
             if spot["x"] is not None:
                 spot["x"] += side * row * (wide - 10)
@@ -97,7 +97,7 @@ class Crowd:
         if spot["x"] is None:
             return -1
         x0, _, x1, _ = head.work_area(spot)
-        return -1 if spot["x"] + head.look["cell"][0] * spot["size"] / 2 > (x0 + x1) / 2 else 1
+        return -1 if spot["x"] + BOX * spot["size"] / 2 > (x0 + x1) / 2 else 1
 
     def together(self, head):
         """The heads that share his place."""

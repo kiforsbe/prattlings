@@ -27,7 +27,7 @@ avatars/
 | `bleep` | Only for the bleep voice, all optional: `pitch` in Hz (50 to 600), `letter` and `grunt` in seconds for each letter and syllable, `mouth` (0.4 to 2.5, higher sounds smaller), and for cats `meow` and `purr` (0 to 1). |
 | `image` | The picture sheet: PNG with fully solid or fully clear pixels. |
 | `things` | Optional, for `knock`: a PNG with a row for each thing he may break, in eight square pictures that turn it clockwise. |
-| `cell` | `[width, height]` of one picture in the sheet. |
+| `cell` | `[width, height]` of one picture in the sheet. He stands in its middle, on its lower edge. Draw him about as large as the others here, some 230 high, and give wide poses a wider cell. |
 | `still` | Rows at the bottom that stay put while the rest breathes. |
 | `head` | `[x, y]` in the cell where the speech bubble points. |
 | `poses` | See below. |
