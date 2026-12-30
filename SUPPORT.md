@@ -12,12 +12,22 @@ guaranteed response time.
 
 | Line | Meaning |
 |---|---|
-| `silent; summary took ...` | Haiku found nothing worth saying |
-| `no summary: ...` | Haiku could not be reached; a short version was spoken instead |
+| `silent; summary took ...` | The model found nothing worth saying |
+| `no summary: ...` | The model could not be reached; Haiku or a short version took its place |
 | `session: not selected`, `window: background` | Claude was not in view |
 | `error ...` | The speech program failed; the text says how |
+| `avatar <name>: ...` | That avatar's `avatar.json` has a mistake; the text says which |
+| `aside: ...` | Something was still going on when the plugin was reloaded; harmless |
 
 Running `scripts/setup.ps1` again repairs missing packages and model files.
+
+## When the avatar is not there
+
+1. When nothing happened for a while he has left on purpose. Send a message, and he comes back.
+2. After **Hide all avatars**, choose one in the Avatar menu.
+3. He stays away while a game or film fills the screen.
+4. The menu lists only voices? Send a message: new avatars are found then.
+5. After an update, type `/reload-plugins` in sessions that are already open.
 
 ## Keep reports safe
 

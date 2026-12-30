@@ -6,30 +6,30 @@ Notable changes to Spoken replies are recorded here.
 
 ### Added
 
-- The voice of an avatar can be changed from its right-click menu.
-- An avatar can be heard, read, or both, or think in silent bubbles.
-- Every session has its own head. They stand in a stack with the speaker in front, or each in his own place.
-- Avatars react to being clicked, in different tempers, with funny sounds and a special reaction at the end.
-- Each avatar has a character: his own lines for many occasions, his own noises, and his own way of wording Haiku's summaries.
-- Two cats: Baron Soot, sarcastic and black, and Biscuit, a cuddly tabby. They meow, purr and knock things off the edge. The robot is now called Sprocket and the owl Quill.
-- Every avatar has a mumbling voice of his own and a human voice that suits him, at the top of his Voice menu.
-- New avatars appear in the menu after the next message, without a reload.
-- The settings panel can give answers and thoughts to another Claude model than Haiku, and says what each costs.
-- Every setting can be global or for one session, which can be reset to the global ones.
-- The avatars' characters are much stronger: Haiku gets examples of how each one talks, and words spoken as written get a few of his own in front.
-- An avatar dozes off and leaves when nothing happens in his session, each in his own way, and comes back when something does. The time is in the settings, and his right-click menu can send him to sleep at once.
-- An avatar shows that Claude is working, that something still runs in the background, or that he sleeps, and never sleeps while there is work.
-- Plain voices can be picked in the Avatar menu, for each session.
-- Avatars are dragged with Ctrl held down, so that a click never shifts them.
+- Two cats: Baron Soot, sarcastic and black, and Biscuit, a cuddly tabby. They meow, purr and knock things off the edge of the screen. The robot is now called Sprocket and the owl Quill.
+- Characters: every avatar has his own lines, noises, gestures and way of wording Haiku's summaries, and puts a few words of his own before what is spoken as written.
+- A mumbling voice and a human voice for every avatar, at the top of his Voice menu.
+- One head for each session. They stand in a stack with the speaker in front, or each in his own place.
+- Avatars react to being clicked, in different tempers, with sounds and a special reaction at the end. They also have something to say when they are dragged, hung upside down or woken.
+- Avatars show that Claude is working, that something still runs in the background, or that they sleep.
+- Avatars fall asleep and leave when their session is quiet, each in his own way, and come back when something happens. **Send to sleep** in the right-click menu does it at once.
+- A settings panel. Every setting can be global or for one session, and a session can be reset to the global ones.
+- A choice of model for answers and for thoughts, with what each costs. Haiku stays the default, and helps out when another model fails.
+- Speaking speed, and voice, bubbles, both or silent thoughts, can be chosen in the panel; the last also in an avatar's right-click menu, like his voice.
+- Plain voices in the Avatar menu, for a voice without a character.
 
 ### Changed
 
-- The button row holds only Replies, Avatar, Settings and Read all. Thoughts, When, the voice, the speed, what to show are in a settings panel.
-- "Make default" is no longer a button: it is the avatar under **Global** in the settings panel, and **Make him the default** in the avatar's own menu.
+- The button row holds only Replies, Avatar, Settings and Read all; the rest moved to the settings panel.
+- Avatars are dragged with Ctrl held down, so that a click never shifts them.
+- "Make default" is now the avatar under **Global** in the settings panel, and **Make him the default** in his right-click menu.
+- Of a long answer, an avatar tells the two or three things that matter most instead of all.
 
 ### Fixed
 
 - Starting an avatar no longer opens a command window.
+- New avatars appear in the menu after the next message, without a reload.
+- Work that was still going on during a reload no longer fails unnoticed.
 
 ## [0.3.0] - 2026-12-30
 

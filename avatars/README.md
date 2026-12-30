@@ -1,6 +1,6 @@
 # Avatars
 
-An avatar is a folder with an `avatar.json` and one picture. The plugin lists every folder it finds
+An avatar is a folder with an `avatar.json` and a picture sheet. The plugin lists every folder it finds
 here and in `~/.claude-speech/avatars`, so a new one needs no code: copy `robot`, change it, and
 send a message. A folder in `~/.claude-speech/avatars` with the same name takes the place of
 one from here, and survives updates.
@@ -71,10 +71,15 @@ back to it.
 ```
 
 A list of rounds, each one temper: ticklish, grumpy, flattered. One is picked by chance, and each
-click brings its next line. After nine quiet seconds, or at the end, another round begins. `mood`
-is a pose. `show` is a special reaction, `tumble` (upside down), `spin`, or `knock` (he pushes one of his `things` off the edge, with the pose in
-`push` on his face, and speaks when it breaks), and `bits` is what flies
-off him meanwhile: `hearts`, `stars`, `sparks` or `feathers`.
+click brings its next line. After nine quiet seconds, or at the end, another round begins.
+
+| Field | Meaning |
+|---|---|
+| `say`, `mood` | The words, and the pose he takes |
+| `sound` | A noise that comes first. See below. |
+| `show` | A special reaction: `tumble` (upside down), `spin`, or `knock` (he pushes one of his `things` off the edge and speaks when it breaks) |
+| `push` | For `knock`: the pose he takes while he pushes |
+| `bits` | What flies off him during `tumble` or `spin`: `hearts`, `stars`, `sparks` or `feathers` |
 
 ## Lines
 
@@ -82,18 +87,28 @@ off him meanwhile: `hearts`, `stars`, `sparks` or `feathers`.
 "lines": { "lifted": [{ "say": "Whee! I'm flying!", "mood": "happy", "sound": "whirr" }] }
 ```
 
-The same kind of lines, for `hello` (he is chosen in the menu), `permission` (Claude needs it: say so
-in every line), `voice` (he tries another voice), `lifted` (dragged), `hanging` (turned upside down),
-`goodnight` (sent to sleep)
-`woken` (clicked while asleep), and for a few words before Claude's own when those are spoken as
-written: `start` (the first line of a turn), `aside` (a line in between), `answer` (with Replies on Basic). Give each at least six; those he used lately wait their turn.
-All but `lifted`, `hanging`, `goodnight` and `woken` are said by the plugin and play no `sound`.
+The same kind of lines, for other occasions. Give each at least six; those he used lately wait their
+turn.
+
+| Occasion | When | `sound` |
+|---|---|---|
+| `hello` | He is chosen in the menu | no |
+| `permission` | Claude needs permission; say so in every line | no |
+| `voice` | He tries another voice | in his own menu only |
+| `start` | Before the first line of a turn, which is spoken as written | no |
+| `aside` | Before a line in between, with Thoughts on All | no |
+| `answer` | Before an answer, with Replies on Basic | no |
+| `lifted`, `hanging` | He is dragged, or turned upside down | yes |
+| `goodnight`, `woken` | He is sent to sleep, or clicked while asleep | yes |
 
 ## Sounds
 
-`sound` is played first: a `.wav` in the avatar's folder, or one from `speaker/sounds`, named without
-the ending: `beeps`, `whirr`, `screech`, `giggle`, `laugh`, `hoots`, `hmph`, `boing`, `pop`, `squeak`, `honk`, `flutter`, `tumble`,
-`whirl`, `clatter`, `sparkle`, `feathers`, and for cats `meow`, `mrow`, `mrrp`, `mrrps`, `purr`, `hiss`, `scrape`, `smash`. `tools/make-sounds.py` makes them.
+`sound` names a `.wav` in the avatar's folder, or one from `speaker/sounds`, without the ending:
 
-How the two characters here were drawn: `tools/art/make-avatars.py` and the prompts beside its
-pictures in `tools/art/source`.
+- For anyone: `boing`, `clatter`, `giggle`, `hmph`, `honk`, `laugh`, `pop`, `sparkle`, `squeak`, `tumble`, `whirl`
+- For machines: `beeps`, `whirr`
+- For birds: `feathers`, `flutter`, `hoots`, `screech`
+- For cats: `hiss`, `meow`, `mrow`, `mrrp`, `mrrps`, `purr`, `scrape`, `smash`
+
+How the characters here were drawn: `tools/art` and the prompts in `tools/art/source`. Ideas for more
+are in `tools/art/ideas`.

@@ -3,7 +3,7 @@
 A Claude Code plugin that speaks Claude's replies aloud on Windows, with a local
 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voice. Claude Haiku picks what is worth
 saying and shortens it, and the voice says less when you are looking at something else.
-If you like, a small character on your desktop says it, with feeling.
+If you like, a small character on your desktop says it, in his own words and with feeling.
 
 <p align="center">
   <img src="docs/images/avatars.png" alt="Sprocket the robot, Quill the owl, Baron Soot the black cat and Biscuit the tabby" width="700" />
@@ -13,7 +13,7 @@ Made for the Code tab of the Claude desktop app. Not affiliated with Anthropic.
 
 ## What you hear
 
-- Claude's first line to a new message, at once and as written.
+- Claude's first line to a new message, at once and as written, after a word or two of the avatar's own.
 - A one to three sentence version of each finished answer.
 - Questions and permission requests that wait on you.
 - If you like, the lines Claude writes between steps.
@@ -22,7 +22,8 @@ A new message from you stops the voice. Subagents are never spoken.
 
 ## Controls
 
-The row above the message box has **Replies**, **Avatar**, **Settings** and **Read all**.
+The row above the message box has **Replies**, **Avatar**, **Settings** and **Read all**, which reads
+the whole last answer and turns into **Stop** while speaking.
 
 | Menu | Choices |
 |---|---|
@@ -44,17 +45,14 @@ It has those two menus and:
 | **Models for Smart** | Which Claude model words the answers, and which judges the thoughts. Haiku costs least and is the default; Sonnet costs at least 20 times as much, Opus 40 and Fable 80. If the chosen one fails, Haiku words the answer. |
 | **Voice** | The avatar's mumbling, his human voice, or any other. |
 | **Speed** | How fast it speaks. |
-| **Show** | Voice, bubbles, both, or silent thoughts. |
-
-**Read all** reads the whole last answer; it turns into **Stop** while speaking.
+| **Show** | Voice, bubbles, both, or silent thoughts: answers are spoken, thoughts only appear in a bubble. |
+| **Hides** | How long nothing must happen before the avatar leaves: 5, 15, 30 or 60 minutes, or never. |
 
 A session is *in view* when it is the one selected in the app, and the Claude window is in front
 or at least half uncovered. Direct replies to your last message, questions, permission requests
 and failures are critical. Lines spoken as written are not judged, so they are only spoken in view.
 
-When several sessions
-have something to say, they take turns, each with its whole answer; the character on the desktop
-changes with them.
+When several sessions have something to say, they take turns, each with its whole answer.
 
 ## Avatars
 
@@ -65,23 +63,32 @@ changes with them.
 | **Baron Soot** | A sarcastic black cat with stalled plans for world domination | Sinister purring | Onyx |
 | **Biscuit** | A cuddly tabby who loves you, naps and dinner | Mrrps and meows | Bella |
 
-Each has his own lines, noises and gestures, and Haiku words your summaries the way he would talk.
-They mumble, one sound for each syllable, until you give them their human voice in the right-click
-menu. The words appear in a bubble that fits them: a speech bubble for answers, a thought bubble for the lines between steps. With **Smart**,
-Haiku also picks a feeling for every sentence: happy, surprised, sorry, proud, curious, sheepish,
-determined, worried or calm.
+Each has his own lines, noises and gestures, and with **Smart**, Haiku words your summaries the way he
+would talk and picks a feeling for every sentence. Facts, failures and questions stay as they are.
+They mumble, one sound for each syllable, until you give them their human voice. The words appear in
+a speech bubble for answers and a thought bubble for the lines between steps.
+
+**What he shows you**
+
+| | |
+|---|---|
+| A cloud with moving dots | Claude is working |
+| A cloud with an hourglass | Claude has answered, but something still runs in the background |
+| A curious look | Claude waits for you |
+| Zs | Nothing has happened for 5 minutes |
+| He leaves | Nothing has happened for 15 minutes, or as set under **Hides**; he comes back when something does |
+
+**What you can do with him**
 
 - Hold Ctrl and drag him anywhere.
 - Click him to stop him talking. Click him when he is quiet and he feels it: he may be ticklish,
   grumpy or flattered, and if you keep going something special happens.
 - Every session with an avatar has its own head. They stand in one stack, and whoever speaks comes
   to the front. Right-click and untick **Stack the avatars** to give each a place of his own.
-- Right-click him to give him another voice, to choose voice, bubbles or both (or silent thoughts), move him to a corner, make him larger, mirror him, hang him upside down, keep
-  him on top or not, let clicks go through him (hold Ctrl to reach him again), or hide him. Choosing
-  an avatar in the menu brings him back.
-- A cloud with dots over his head: Claude is working. With an hourglass: it has answered, but something
-  still runs in the background. When nothing happens for 5 minutes he falls asleep, after 15 he
-  leaves, and he comes back when something does. **Settings** has the time, and **Send to sleep** in his right-click menu does it now.
+- Right-click him for the rest: his voice, voice or bubbles, a corner to stand in, his size, mirroring,
+  hanging upside down, staying on top, letting clicks through (Ctrl reaches him again), sending him
+  to sleep, or making him the default for all sessions.
+- **Hide all avatars** hides them until you choose one in the Avatar menu.
 - He keeps out of the way of full-screen games and films, and leaves when Claude is closed.
 
 An avatar is a folder with a JSON file and a picture. [Make your own](avatars/README.md).
@@ -105,12 +112,15 @@ Needs Windows, a Claude Code version with hooks modules (built on 2.1.358) and
 ## Cost and privacy
 
 - Speech is generated on your computer. The program that speaks opens no network port.
-- **Smart** sends your last message and Claude's reply or note to Claude Haiku 5.5, through Claude
-  Code's own sign-in: one small call per spoken answer, and one per note with Thoughts on Smart.
-  **Off** and **Basic** make no calls.
+- **Smart** sends your last message, Claude's reply or note, and the avatar's character to the model
+  chosen under **Models for Smart**, through Claude Code's own sign-in: one small call per spoken
+  answer, and one per note with Thoughts on Smart. **Off** and **Basic** make no calls.
+- A typical answer costs about 0.02 cents with Haiku, the default. That is an estimate at the list
+  prices of December 2026; the other models cost at least 20 to 80 times as much.
 - To tell whether Claude is in view, the plugin checks which program owns each window and what
   covers Claude's. It takes no screenshots and reads no window titles or contents.
-- What an avatar says is passed on in memory and never written to disk.
+- What an avatar says is passed on in memory and never written to disk. For his menu, the name of the
+  session's project folder is kept in a small file in `~/.claude-speech`.
 - `~/.claude-speech/speech.log` holds timings, faults and whether Claude was in view, never text.
 
 ## Help and feedback

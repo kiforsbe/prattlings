@@ -11,7 +11,7 @@
     "voice": {
       "type": "string",
       "title": "Voice without an avatar",
-      "description": "An avatar brings its own voice. The first letter is the accent (a: US, b: UK), the second f or m.",
+      "description": "Used until a session or the settings panel chooses an avatar or another voice. The first letter is the accent (a: US, b: UK), the second f or m.",
       "default": "af_heart",
       "options": [
         "af_heart",
@@ -48,7 +48,7 @@
     "speed": {
       "type": "number",
       "title": "Speaking speed",
-      "description": "1 is normal, 1.2 is a little faster.",
+      "description": "1 is normal, 1.2 is a little faster. A speed chosen in the settings panel goes before this one.",
       "default": 1,
       "min": 0.5,
       "max": 2
@@ -62,7 +62,7 @@
     "thinkingFeatures": {
       "type": "boolean",
       "title": "Thinking features (experimental)",
-      "description": "Shows the Reasons and Thinking text buttons, and lets Haiku judge Claude's thinking itself. Off: none of them run.",
+      "description": "Shows the Reasons and Thinking text buttons in the settings panel, and lets Haiku judge Claude's thinking itself. Off: none of them run.",
       "default": false
     }
   }

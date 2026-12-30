@@ -14,6 +14,9 @@ below; `scripts/setup.ps1` downloads them to the user's computer, under their ow
 | numpy, protobuf, joblib, cloudpickle, pycparser | BSD-3-Clause and compatible |
 | attrs, cffi, dlinfo, flatbuffers, packaging, typing_extensions | MIT, Apache-2.0, BSD or PSF |
 
+The avatars' pictures were generated with an image model from the prompts in `tools/art`. Their noises
+are computed by `tools/make-sounds.py`.
+
 phonemizer and eSpeak NG are GPL. Anyone who distributes this plugin bundled with the installed
 Python environment needs to follow the GPL for that bundle.
 
