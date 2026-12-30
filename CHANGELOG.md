@@ -4,6 +4,8 @@ Notable changes to Spoken replies are recorded here.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
 ### Added
 
 - Two cats: Baron Soot, sarcastic and black, and Biscuit, a cuddly tabby. They meow, purr and knock things off the edge of the screen. The robot is now called Sprocket and the owl Quill.

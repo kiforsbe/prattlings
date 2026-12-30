@@ -2,7 +2,7 @@
 
 > **Draft, nothing here is built.** It describes how [the architecture](../../ARCHITECTURE.md) would
 > look if programs other than Claude could show an avatar and speak. Parts marked **new**, **changed**
-> or **gone** are compared with version 0.3 and its unreleased changes.
+> or **gone** are compared with version 0.4.0.
 
 - [Why](#why)
 - [Overview](#overview)
