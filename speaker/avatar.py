@@ -232,7 +232,8 @@ class Crowd:
         self.root.withdraw()
         self.heads, self.order = {}, []  # by session; the order begins with the one in front
         self.checked, self.missed, self.hidden, self.lonely = {}, 0, True, time.time()
-        self.talker, self.shows = None, voices.show(self.home)
+        self.talker = None
+        voices.forget_old(self.home)
         self.saying = self.speaker = None  # what anybody says, and a speech program for what heads say themselves
         found = read_json(self.home / "avatar-place.json") or {}
         usual = {**USUAL, "size": max(1, round(self.root.winfo_fpixels("1i") / 144))}
@@ -327,8 +328,6 @@ class Crowd:
             if read_json(self.home / "avatar-hidden.json") is True:
                 return False
             self.gather(now)
-        if self.due("show", 1):  # the settings panel can change it as well
-            self.shows = voices.show(self.home)
         if self.due("claude", 10):
             self.missed = 0 if claude_runs() else self.missed + 1
             if self.missed >= 3:
@@ -444,6 +443,7 @@ class Head:
         self.reachable, self.refused, self.cells = True, set(), {}
         self.folder = self.look = self.speech = self.content = self.state = self.drawn = self.grabbed = None
         self.pose, self.pose_since, self.blink_at, self.lingers = None, 0, time.time() + random.uniform(1, 4), 0
+        self.shows = voices.show(self.home, session)
         self.poked = self.later = None  # (round, line, when), and the words still to come
         self.recent, self.lifted_at, self.things, self.thing = {}, 0, None, None
         self.breath_from = random.uniform(0, 3)  # so that a stack does not breathe in step
@@ -588,7 +588,7 @@ class Head:
         self.content, self.speech = None, (mood, now, now + 1)
         self.crowd.to_front(self)
         words = {**self.line_of_his(line["say"][:200], mood), "kind": "poke"}
-        silent = self.crowd.shows == "bubbles"
+        silent = self.shows == "bubbles"
         if self.later:
             self.root.after_cancel(self.later)
             self.later = None
@@ -645,7 +645,7 @@ class Head:
         menu.add_command(label="Smaller" if self.size == 2 else "Larger", command=lambda: self.change("size", 3 - self.size))
         menu.add_cascade(label="Voice", menu=self.voice_menu())
         shows = tk.Menu(self.root, tearoff=0)
-        self.show = tk.StringVar(self.root, voices.show(self.home))
+        self.show = tk.StringVar(self.root, voices.show(self.home, self.session))
         for label, value in (
             ("Voice and bubbles", "both"), ("Voice only", "voice"), ("Bubbles only", "bubbles"),
             ("Voice for answers, silent thoughts", "silent thoughts"),
@@ -665,7 +665,7 @@ class Head:
         usual = self.home / "avatar-usual.json"
         self.is_usual = tk.BooleanVar(self.root, read_json(usual) == Path(self.folder).name)
         menu.add_checkbutton(
-            label="Use for new sessions", variable=self.is_usual,
+            label="Make him the default", variable=self.is_usual,
             command=lambda: usual.write_text(json.dumps(Path(self.folder).name if self.is_usual.get() else "none")),
         )
         menu.add_command(label="Hide", command=self.crowd.hide)
@@ -676,7 +676,7 @@ class Head:
         own, human = self.look.get("voice", voices.BLEEP), self.look.get("human")
         mumble = str(self.look.get("mumble") or "Mumbling")[:30]
         named = lambda voice: mumble if voice == voices.BLEEP else voice.partition("_")[2].capitalize()
-        self.voice = tk.StringVar(self.root, voices.chosen(self.home, self.folder, ""))
+        self.voice = tk.StringVar(self.root, voices.chosen(self.home, self.folder, "", self.session))
         menu = tk.Menu(self.root, tearoff=0)
 
         def add(place, label, voice):
@@ -698,12 +698,12 @@ class Head:
         return menu
 
     def keep_show(self):
-        (self.home / "avatar-show.json").write_text(json.dumps(self.show.get()))
-        self.crowd.shows = self.show.get()
+        voices.choose_show(self.home, self.show.get(), self.session)
+        self.shows = self.show.get()
 
     def speak_as(self, voice):
-        """Remembers the voice for this avatar, and lets him try it."""
-        voices.choose(self.home, self.folder, voice)
+        """Remembers the voice for this avatar in this session, and lets him try it."""
+        voices.choose(self.home, self.folder, voice, self.session)
         self.stage.click()
         self.crowd.saying = None
         self.remark("voice", time.time(), [{"say": "This is how I sound now.", "mood": "happy"}])
@@ -760,6 +760,8 @@ class Head:
             self.speech = *self.speech[:2], now  # cut off
 
     def live(self, now):
+        if self.crowd.due(f"show {self.session}", 1):  # the settings panel can change it as well
+            self.shows = voices.show(self.home, self.session)
         if self.thing and not self.thing.live(now):
             self.thing = None
         if self.lingers and now > self.lingers:
@@ -810,7 +812,7 @@ class Head:
         hanging = self.hanging != (show == "tumble" and since_poke > 0.3)
         mirrored = self.mirrored != (show == "spin" and int(since_poke / 0.13) % 2 == 1)
         bits = poke.get("bits") if show and poke.get("bits") in BITS else None
-        text = bubble_lines(self.content["text"], said) if self.content and said and self.crowd.shows != "voice" else None
+        text = bubble_lines(self.content["text"], said) if self.content and said and self.shows != "voice" else None
         frame = row, int(talking), breath, across, down, hanging, mirrored, bits and int(since_poke * 20), repr(text)
         if frame == self.drawn:
             return

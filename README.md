@@ -29,7 +29,13 @@ The row above the message box has **Replies**, **Avatar**, **Settings** and **Re
 | **Replies** | **Off**. **Basic**: no Haiku; short answers are read in full, long ones give their first sentence and closing question. **Smart**: Haiku picks what is worth saying and shortens it. |
 | **Avatar** | A character, who brings his own voice. Or one of the entries named **Voice**: just that voice, without a character. |
 
-**Settings** opens a panel beside the conversation; Escape or **Done** closes it. It has those two and:
+**Settings** opens a panel beside the conversation; Escape or **Done** closes it. At its top:
+
+- **Global**: the settings of every session, open or new, that has none of its own.
+- **This session**: what you change here, in the row or in the avatar's right-click menu counts for
+  this session only. **Reset to global** drops all of it.
+
+It has those two menus and:
 
 | Setting | Choices |
 |---|---|
@@ -39,7 +45,6 @@ The row above the message box has **Replies**, **Avatar**, **Settings** and **Re
 | **Voice** | The avatar's mumbling, his human voice, or any other. |
 | **Speed** | How fast it speaks. |
 | **Show** | Voice, bubbles, both, or silent thoughts. |
-| **New sessions** | The avatar or voice that new sessions start with. |
 
 **Read all** reads the whole last answer; it turns into **Stop** while speaking.
 
@@ -47,11 +52,9 @@ A session is *in view* when it is the one selected in the app, and the Claude wi
 or at least half uncovered. Direct replies to your last message, questions, permission requests
 and failures are critical. Lines spoken as written are not judged, so they are only spoken in view.
 
-An avatar belongs to one session. When several sessions
+When several sessions
 have something to say, they take turns, each with its whole answer; the character on the desktop
 changes with them.
-
-Everything but the avatar and its voice applies to new sessions too.
 
 ## Avatars
 

@@ -43,11 +43,16 @@ export type Controls = {
   speed?: number
 }
 
-/** What the avatars' own menus change too. It lives in files in the speech folder. */
-export type Shared = { show: Show; voices: Record<string, string> }
+/** What the avatars' own menus change too, so it lives in files in the speech folder. A voice '' is the avatar's own. */
+export type Shown = { show: Show; voices: Record<string, string> }
+
+/** The settings of all sessions, and what this session chose for itself on top of them. */
+export type Layers = { all: Controls & Shown; own: Partial<Controls & Shown> }
+
+export type Scope = 'session' | 'all'
 
 declare module 'claude-code' {
   interface PluginState {
-    'spoken-replies': { controls: Controls; isSpeaking: boolean; lastReply: string; hasSummaries: boolean; avatars: Avatar[]; usualAvatar: string; shared: Shared }
+    'spoken-replies': { controls: Controls; isSpeaking: boolean; lastReply: string; hasSummaries: boolean; avatars: Avatar[]; layers: Layers; scope: Scope }
   }
 }

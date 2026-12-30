@@ -126,7 +126,7 @@ class Speaker:
             name: min(high, max(low, float(given[name])))
             for name, (low, high) in BLEEP_LIMITS.items() if isinstance(given.get(name), (int, float))
         }
-        voice = voices.chosen(HOME, message.get("avatar"), message.get("voice") or "af_heart")
+        voice = voices.chosen(HOME, message.get("avatar"), message.get("voice") or "af_heart", message.get("session"))
         manner = {name: message.get(name) for name in ("mood", "avatar", "kind", "session")}, own
         for text in sentences(str(message.get("text", ""))):
             with self.lock:
@@ -156,7 +156,7 @@ class Speaker:
                 if text is None:
                     emit("ready")
                 elif generation == self.generation:
-                    if manner["avatar"] and not voices.is_heard(HOME, manner["kind"]):  # in the bubble only: the same time, but silence
+                    if manner["avatar"] and not voices.is_heard(HOME, manner["kind"], manner["session"]):  # in the bubble only: the same time, but silence
                         samples, rate, letters, mouth = bleep.create(text, speed)
                         sound = np.zeros(len(samples) + int(READ_SECONDS * rate), np.float32), rate, letters, mouth
                     elif voice == BLEEP:
@@ -251,7 +251,7 @@ def main():
                 elif message.get("cmd") == "stop":
                     speaker.stop()
                 elif message.get("cmd") == "warm":
-                    speaker.warm(voices.chosen(HOME, message.get("avatar"), message.get("voice") or "af_heart"))
+                    speaker.warm(voices.chosen(HOME, message.get("avatar"), message.get("voice") or "af_heart", message.get("session")))
                 elif message.get("cmd") == "log":
                     log(message.get("text", ""))
             except Exception as error:

@@ -15,13 +15,14 @@ Notable changes to Spoken replies are recorded here.
 - Every avatar has a mumbling voice of his own and a human voice that suits him, at the top of his Voice menu.
 - New avatars appear in the menu after the next message, without a reload.
 - The settings panel can give answers and thoughts to another Claude model than Haiku, and says what each costs.
+- Every setting can be global or for one session, which can be reset to the global ones.
 - Plain voices can be picked in the Avatar menu, for each session.
 - Avatars are dragged with Ctrl held down, so that a click never shifts them.
 
 ### Changed
 
-- The button row holds only Replies, Avatar, Settings and Read all. Thoughts, When, the voice, the speed, what to show and the avatar for new sessions are in a settings panel.
-- "Make default" is no longer a button: it is **New sessions** in the settings panel, and **Use for new sessions** in the avatar's own menu.
+- The button row holds only Replies, Avatar, Settings and Read all. Thoughts, When, the voice, the speed, what to show are in a settings panel.
+- "Make default" is no longer a button: it is the avatar under **Global** in the settings panel, and **Make him the default** in the avatar's own menu.
 
 ### Fixed
 

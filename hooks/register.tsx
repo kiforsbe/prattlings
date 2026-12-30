@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
-import type { Aloud, Avatar, Controls, Line, Presence, Shared, Show } from '../types'
+import type { Aloud, Avatar, Controls, Layers, Line, Presence, Scope, Show } from '../types'
 import { BLEEP, parseAvatar } from './avatars'
 import { ACTING, ask, askAloud, AWAY, feeling, inManner, limits, MODEL, MODELS, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
 import { isSelected } from './layout'
@@ -17,8 +17,9 @@ const DEFAULTS: Controls = {
   avatar: 'none',
 }
 const SAVED = 'controls'
-/** The avatar of each session, by the session's id. */
-const OWN = 'avatars'
+/** What each session chose for itself, by the session's id; and before that, only its avatar. */
+const OWN = 'sessions'
+const OWN_AVATARS = 'avatars'
 
 /** Thoughts drawn from the thinking itself: the least time between two, and before a turn's first. */
 const THOUGHT_EVERY = 20_000
@@ -100,9 +101,9 @@ const isSpeaking = atom({ plugin: 'spoken-replies', key: 'isSpeaking' } as const
 /** Claude Code's own showThinkingSummaries: without it, thinking arrives with no text. */
 const hasSummaries = atom({ plugin: 'spoken-replies', key: 'hasSummaries' } as const, false)
 const avatars = atom({ plugin: 'spoken-replies', key: 'avatars' } as const, [] as Avatar[])
-/** The avatar of new sessions; this session's own is in `controls`. */
-const usualAvatar = atom({ plugin: 'spoken-replies', key: 'usualAvatar' } as const, 'none')
-const shared = atom({ plugin: 'spoken-replies', key: 'shared' } as const, { show: 'both', voices: {} } as Shared)
+const layers = atom({ plugin: 'spoken-replies', key: 'layers' } as const, { all: { ...DEFAULTS, show: 'both', voices: {} }, own: {} } as Layers)
+/** Which of the two the settings panel changes. */
+const scope = atom({ plugin: 'spoken-replies', key: 'scope' } as const, 'session' as Scope)
 const lastReply = atom({ plugin: 'spoken-replies', key: 'lastReply' } as const, '')
 
 let speed = 1
@@ -357,6 +358,7 @@ const hush = ($: EngineInterface) => {
 
 /** One Haiku call decides whether the reply is for the person, and words it. */
 const speakReply = async ($: EngineInterface, reply: string, forced?: string): Promise<void> => {
+  if (!forced) await refresh($) // another session may have changed the settings of all
   // Values kept from before a setting existed fall back to its default.
   const { isMuted, hasHaiku, hasReasons, answerModel } = { ...DEFAULTS, ...(await read($, controls)) }
   const model = forced ?? answerModel ?? MODEL
@@ -473,21 +475,6 @@ const toggleSummaries = async ($: EngineInterface) => {
   }
 }
 
-/** What is remembered: the avatar for this session alone, everything else for all of them. */
-const remember = async ($: EngineInterface, next: Controls) => {
-  await $.store.set(SAVED, { ...next, avatar: await read($, usualAvatar) })
-  const own = ((await $.store.get(OWN)) ?? {}) as Record<string, string>
-  const id = await $.session.id()
-  const others = Object.entries(own).filter(([other]) => other !== id)
-  await $.store.set(OWN, Object.fromEntries([...others.slice(-199), [id, next.avatar]]))
-}
-
-const change = async ($: EngineInterface, part: Partial<Controls>) => {
-  const next = { ...DEFAULTS, ...(await read($, controls)), ...part }
-  await update($, controls, () => next)
-  await remember($, next)
-}
-
 const readFile = async ($: EngineInterface, name: string): Promise<unknown> => {
   try {
     return JSON.parse(String(await $.fs.read(`${await speechFolder($)}/${name}.json`)))
@@ -499,43 +486,98 @@ const readFile = async ($: EngineInterface, name: string): Promise<unknown> => {
 const writeFile = async ($: EngineInterface, name: string, value: unknown) =>
   $.fs.write(`${await speechFolder($)}/${name}.json`, JSON.stringify(value))
 
-const readUsual = async ($: EngineInterface): Promise<string | undefined> => {
-  const id = await readFile($, 'avatar-usual')
-  return typeof id === 'string' && id ? id : undefined
-}
+const isShow = (value: unknown): value is Show => SHOWS.some(show => show.value === value)
+const record = (value: unknown) => (value && typeof value === 'object' ? value : {}) as Record<string, never>
 
-/** The avatar, or plain voice, that new sessions start with. */
-const makeUsual = async ($: EngineInterface, id: string) => {
-  await update($, usualAvatar, () => id)
-  await writeFile($, 'avatar-usual', id)
-  await remember($, { ...DEFAULTS, ...(await read($, controls)) })
-}
-
-const readVoices = async ($: EngineInterface): Promise<Record<string, string>> => {
-  const found = await readFile($, 'avatar-voices')
-  return found && typeof found === 'object' ? (found as Record<string, string>) : {}
-}
-
-const readShared = async ($: EngineInterface) => {
+/** Reads both layers afresh: other sessions and the avatars' own menus change them as well. */
+const refresh = async ($: EngineInterface) => {
+  const id = await $.session.id()
+  const saved = record(await $.store.get(SAVED)) as Partial<Controls> & { isThinkingAloud?: boolean }
+  // Before 'aloud' there was an on and off switch.
+  if (!saved.aloud && saved.isThinkingAloud) saved.aloud = 'every'
+  const usual = await readFile($, 'avatar-usual')
   const show = await readFile($, 'avatar-show')
-  const voices = await readVoices($)
-  await update($, shared, () => ({ show: SHOWS.find(({ value }) => value === show)?.value ?? 'both', voices }))
+  const own = record(await readFile($, `avatar-own-${id}`)) as Partial<Layers['own']>
+  const chosen = record(await $.store.get(OWN))[id] as Partial<Controls> | undefined
+  const avatar = record(await $.store.get(OWN_AVATARS))[id] as string | undefined
+  const next: Layers = {
+    all: {
+      ...DEFAULTS,
+      ...saved,
+      ...(typeof usual === 'string' && usual && { avatar: usual }),
+      show: isShow(show) ? show : 'both',
+      voices: record(await readFile($, 'avatar-voices')),
+    },
+    own: {
+      ...(chosen ?? (avatar && { avatar })),
+      ...(isShow(own.show) && { show: own.show }),
+      ...(Object.keys(record(own.voices)).length > 0 && { voices: record(own.voices) }),
+    },
+  }
+  if (JSON.stringify(next) !== JSON.stringify(await read($, layers))) await update($, layers, () => next)
+  const { show: _, voices: __, ...now } = { ...next.all, ...next.own }
+  if (JSON.stringify(now) !== JSON.stringify(await read($, controls))) await update($, controls, () => now)
 }
 
-const pickShow = async ($: EngineInterface, show: Show) => {
-  await writeFile($, 'avatar-show', show)
-  await update($, shared, now => ({ ...now, show }))
+/** Changes settings for this session only, or for all that have no choice of their own. */
+const change = async ($: EngineInterface, part: Partial<Controls>, to: Scope = 'session') => {
+  if (to === 'all') {
+    await $.store.set(SAVED, { ...DEFAULTS, ...record(await $.store.get(SAVED)), ...part })
+    if (part.avatar) await writeFile($, 'avatar-usual', part.avatar)
+  } else {
+    const id = await $.session.id()
+    const own = record(await $.store.get(OWN)) as Record<string, Partial<Controls>>
+    const avatar = record(await $.store.get(OWN_AVATARS))[id] as string | undefined
+    const others = Object.entries(own).filter(([other]) => other !== id)
+    const mine = { ...(own[id] ?? (avatar && { avatar })), ...part }
+    await $.store.set(OWN, Object.fromEntries([...others.slice(-199), [id, mine]]))
+  }
+  await refresh($)
 }
 
-/** Another voice for this session's avatar, who tries it at once; '' is his own. */
-const pickVoice = async ($: EngineInterface, voice: string) => {
-  const avatar = await wornAvatar($)
-  if (!avatar) return
-  const { [avatar.id]: _, ...others } = await readVoices($)
-  const voices = voice ? { ...others, [avatar.id]: voice } : others
-  await writeFile($, 'avatar-voices', voices)
-  await update($, shared, now => ({ ...now, voices }))
-  await tryVoice($)
+const pickShow = async ($: EngineInterface, show: Show, to: Scope) => {
+  if (to === 'all') await writeFile($, 'avatar-show', show)
+  else {
+    const file = `avatar-own-${await $.session.id()}`
+    await writeFile($, file, { ...record(await readFile($, file)), show })
+  }
+  await refresh($)
+}
+
+/** Another voice for an avatar; '' is his own. He tries it at once if he is here and it counts for him. */
+const pickVoice = async ($: EngineInterface, avatar: Avatar, voice: string, to: Scope) => {
+  if (to === 'all') {
+    const { [avatar.id]: _, ...others } = record(await readFile($, 'avatar-voices')) as Record<string, string>
+    await writeFile($, 'avatar-voices', voice ? { ...others, [avatar.id]: voice } : others)
+  } else {
+    const file = `avatar-own-${await $.session.id()}`
+    const own = record(await readFile($, file)) as { voices?: Record<string, string> }
+    await writeFile($, file, { ...own, voices: { ...record(own.voices), [avatar.id]: voice } })
+  }
+  await refresh($)
+  const { own } = await read($, layers)
+  if ((await wornAvatar($))?.id === avatar.id && (to === 'session' || own.voices?.[avatar.id] === undefined)) await tryVoice($)
+}
+
+/** This session follows the settings of all sessions again. */
+const forgetOwn = async ($: EngineInterface) => {
+  const before = await wornAvatar($)
+  const id = await $.session.id()
+  // An empty choice, so that the avatar from before there were such choices does not count either.
+  await $.store.set(OWN, { ...record(await $.store.get(OWN)), [id]: {} })
+  await writeFile($, `avatar-own-${id}`, {})
+  await refresh($)
+  await follow($, before)
+}
+
+/** Lets the head go, or come, when the settings changed which avatar this session has. */
+const follow = async ($: EngineInterface, before: Avatar | undefined) => {
+  const now = await wornAvatar($)
+  if (now?.folder === before?.folder) return
+  if (!now) return act($, 'gone', before)
+  await $.fs.write(`${await speechFolder($)}/avatar-hidden.json`, 'false').catch(() => {})
+  await act($, 'hello')
+  await summon($)
 }
 
 const tryVoice = async ($: EngineInterface) => {
@@ -546,30 +588,32 @@ const tryVoice = async ($: EngineInterface) => {
 
 const toggleSettings = async ($: EngineInterface) => {
   if ((await $.ui.panes()).some(({ id }) => id === PANE)) return $.ui.close({ id: PANE })
-  await readShared($)
-  const usual = await readUsual($)
-  if (usual) await update($, usualAvatar, () => usual)
+  await refresh($)
+  await update($, scope, () => 'session')
   await $.ui.open({ id: PANE, title: 'Spoken replies', focus: true, closeOnEscape: true })
 }
 
-const pickAvatar = async ($: EngineInterface, picked: string) => {
+const pickAvatar = async ($: EngineInterface, picked: string, to: Scope = 'session') => {
   const before = await wornAvatar($)
+  const heard = (await read($, controls)).avatar
   await hush($)
-  await change($, { avatar: picked })
-  if (!(await wornAvatar($))) {
-    await act($, 'gone', before)
-    return say($, 'This is how I sound now.')
+  await change($, { avatar: picked }, to)
+  // Chosen for all, while this session has a choice of its own: nothing changes here.
+  if (to === 'all' && (await read($, controls)).avatar === heard) return
+  const now = await wornAvatar($)
+  await follow($, before)
+  if (!now) return say($, 'This is how I sound now.')
+  if (now.folder === before?.folder) {
+    await $.fs.write(`${await speechFolder($)}/avatar-hidden.json`, 'false').catch(() => {})
+    await summon($)
   }
-  await $.fs.write(`${await speechFolder($)}/avatar-hidden.json`, 'false').catch(() => {})
-  await act($, 'hello')
-  await summon($)
   const hello = await lineFor($, 'hello')
   if (hello) await say($, hello.say, round, hello.mood)
 }
 
-const pickMode = async ($: EngineInterface, mode: string) => {
+const pickMode = async ($: EngineInterface, mode: string, to: Scope = 'session') => {
   await hush($)
-  await change($, { isMuted: mode === 'off', ...(mode !== 'off' && { hasHaiku: mode === 'haiku' }) })
+  await change($, { isMuted: mode === 'off', ...(mode !== 'off' && { hasHaiku: mode === 'haiku' }) }, to)
 }
 
 /** An avatar's own voices first, then all others. */
@@ -594,14 +638,7 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
-    const saved = (await $.store.get(SAVED)) as (Partial<Controls> & { isThinkingAloud?: boolean }) | undefined
-    // Before 'aloud' there was an on and off switch.
-    if (saved && !saved.aloud && saved.isThinkingAloud) saved.aloud = 'every'
-    const usual = (await readUsual($)) ?? saved?.avatar ?? DEFAULTS.avatar
-    const own = ((await $.store.get(OWN)) ?? {}) as Record<string, string>
-    await update($, usualAvatar, () => usual)
-    const avatar = own[await $.session.id()] ?? usual
-    await update($, controls, () => ({ ...DEFAULTS, ...saved, avatar }))
+    await refresh($)
     await findAvatars($)
     await act($, 'hello')
     aside($, summon($))
@@ -623,12 +660,13 @@ export const register: Register = (on, options) => {
       aside($, hush($))
       // A reload does not start the plugin again when only avatars are new, so look for them here too.
       await findAvatars($).catch(error => note($, `avatars: ${error}`))
-      const usual = await readUsual($)
-      if (usual) await update($, usualAvatar, () => usual)
+      const before = await wornAvatar($)
+      await refresh($)
+      if (before && !(await wornAvatar($))) await act($, 'gone', before)
       // Load the voice while Claude is thinking, so that it is ready for the answer.
       if (!(await read($, controls)).isMuted) {
         const avatar = await wornAvatar($)
-        aside($, send($, { cmd: 'warm', voice: await voiceOf($, avatar), avatar: avatar?.folder }))
+        aside($, send($, { cmd: 'warm', voice: await voiceOf($, avatar), avatar: avatar?.folder, session: await $.session.id() }))
       }
       aside($, act($, 'working').then(() => summon($)))
     }
@@ -778,11 +816,12 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const now = { ...DEFAULTS, ...(await read($, controls)) }
+    const { all, own } = await read($, layers)
+    const to = await read($, scope)
+    const now = to === 'all' ? all : { ...all, ...own, voices: { ...all.voices, ...own.voices } }
     const { isMuted, hasHaiku, hasReasons, aloud, presence, avatar } = now
     const known = await read($, avatars)
-    const usual = await read($, usualAvatar)
-    const { show, voices } = await read($, shared)
+    const { show, voices } = now
     const summaries = await read($, hasSummaries)
     const worn = known.find(({ id }) => id === avatar)
     const modelOf = (id: string | undefined) => MODELS.find(({ value }) => value === id) ?? MODELS[0]!
@@ -799,14 +838,38 @@ export const register: Register = (on, options) => {
         {text}
       </Text>
     )
-    const about = (text: string) => (
-      <Text size="footnote" dimColor>
-        {text}
-      </Text>
-    )
+    const about = (text: string, ...keys: (keyof Layers['all'])[]) => {
+      const isOwn = keys.some(key => own[key] !== undefined)
+      const whose = !isOwn ? '' : to === 'all' ? 'This session has its own setting. ' : 'Set for this session. '
+      return whose || text ? (
+        <Text size="footnote" dimColor>
+          {whose + text}
+        </Text>
+      ) : undefined
+    }
 
     return (
       <Box flexDirection="column" gap="lg" padding="md">
+        <Box flexDirection="column" gap="xs">
+          <Box gap="xs">
+            {([['session', 'This session'], ['all', 'Global']] as const).map(([value, label]) => (
+              <Button
+                key={`scope-${value}`}
+                label={label}
+                variant={to === value ? 'primary' : 'secondary'}
+                onPress={() => update($, scope, () => value)}
+              />
+            ))}
+          </Box>
+          {about(
+            to === 'all'
+              ? 'For every session, open or new, that has no setting of its own.'
+              : 'Changes here count for this session only. Everything else follows Global.',
+          )}
+          {to === 'session' && Object.keys(own).length > 0 && (
+            <Button key="forget" label="Reset to global" onPress={() => forgetOwn($)} />
+          )}
+        </Box>
         <Box flexDirection="column" gap="md">
           {heading('What you hear')}
           <Box flexDirection="column" gap="xs">
@@ -815,9 +878,9 @@ export const register: Register = (on, options) => {
               label={WORDS.replies}
               options={MODES}
               value={isMuted ? 'off' : hasHaiku ? 'haiku' : 'voice'}
-              onSelect={mode => pickMode($, mode)}
+              onSelect={mode => pickMode($, mode, to)}
             />
-            {about('Smart: a Claude model shortens each answer and skips what is not for you, which uses credits. Basic is free: short answers in full, long ones only their first sentence and question.')}
+            {about('Smart: a Claude model shortens each answer and skips what is not for you, which uses credits. Basic is free: short answers in full, long ones only their first sentence and question.', 'isMuted', 'hasHaiku')}
           </Box>
           {!isMuted && (
             <Box flexDirection="column" gap="xs">
@@ -828,10 +891,10 @@ export const register: Register = (on, options) => {
                 value={aloud === 'haiku' && !hasHaiku ? 'off' : aloud}
                 onSelect={async picked => {
                   thought.abort()
-                  await change($, { aloud: picked as Aloud })
+                  await change($, { aloud: picked as Aloud }, to)
                 }}
               />
-              {about(`The lines Claude writes while it works. ${hasHaiku ? 'Smart: only those worth hearing.' : 'All: every one of them.'}`)}
+              {about(`The lines Claude writes while it works. ${hasHaiku ? 'Smart: only those worth hearing.' : 'All: every one of them.'}`, 'aloud')}
             </Box>
           )}
           {!isMuted && (
@@ -841,10 +904,11 @@ export const register: Register = (on, options) => {
                 label={WORDS.presence}
                 options={hasHaiku ? PRESENCE : PRESENCE.filter(({ value }) => value !== 'critical')}
                 value={presence === 'critical' && !hasHaiku ? 'always' : presence}
-                onSelect={picked => change($, { presence: picked as Presence })}
+                onSelect={picked => change($, { presence: picked as Presence }, to)}
               />
               {about(
                 `${hasHaiku ? 'Critical: while you look at something else, only what matters. ' : ''}Away: only while you look at something else. Front: only while this session is in view.`,
+                'presence',
               )}
             </Box>
           )}
@@ -858,9 +922,9 @@ export const register: Register = (on, options) => {
                 label="Answers"
                 options={MODELS.map(({ value, label }) => ({ value, label }))}
                 value={answering.value}
-                onSelect={answerModel => change($, { answerModel })}
+                onSelect={answerModel => change($, { answerModel }, to)}
               />
-              {about(answering.about)}
+              {about(answering.about, 'answerModel')}
             </Box>
             {aloud === 'haiku' && (
               <Box flexDirection="column" gap="xs">
@@ -869,9 +933,9 @@ export const register: Register = (on, options) => {
                   label="Thoughts"
                   options={MODELS.map(({ value, label }) => ({ value, label }))}
                   value={thinkingBy.value}
-                  onSelect={thoughtModel => change($, { thoughtModel })}
+                  onSelect={thoughtModel => change($, { thoughtModel }, to)}
                 />
-                {about(`${thinkingBy.about} Thoughts can come many times in one answer.`)}
+                {about(`${thinkingBy.about} Thoughts can come many times in one answer.`, 'thoughtModel')}
               </Box>
             )}
           </Box>
@@ -883,15 +947,16 @@ export const register: Register = (on, options) => {
             label={WORDS.avatar}
             options={[{ value: 'none', label: 'None, just a voice' }, ...characters]}
             value={worn ? worn.id : 'none'}
-            onSelect={picked => pickAvatar($, picked === 'none' ? plain : picked)}
+            onSelect={picked => pickAvatar($, picked === 'none' ? plain : picked, to)}
           />
+          {about('', 'avatar')}
           {worn ? (
             <Select
               key="voice"
               label="Voice"
               options={voicesOf(worn)}
               value={voices[worn.id] ?? ''}
-              onSelect={picked => pickVoice($, picked)}
+              onSelect={picked => pickVoice($, worn, picked, to)}
             />
           ) : (
             <Select
@@ -899,42 +964,34 @@ export const register: Register = (on, options) => {
               label="Voice"
               options={PLAIN_VOICES.map(({ value, label }) => ({ value, label: label.replace('Voice: ', '') }))}
               value={avatar.startsWith(PLAIN) ? avatar : plain}
-              onSelect={picked => pickAvatar($, picked)}
+              onSelect={picked => pickAvatar($, picked, to)}
             />
           )}
+          {about('', 'voices')}
           <Select
             key="speed"
             label="Speed"
             options={rates.map(value => ({ value: String(value), label: value === 1 ? 'Normal' : `${value}×` }))}
             value={String(rate)}
             onSelect={async picked => {
-              await change($, { speed: Number(picked) })
+              await change($, { speed: Number(picked) }, to)
               await tryVoice($)
             }}
           />
+          {about('', 'speed')}
           {worn && (
             <Box flexDirection="column" gap="xs">
-              <Select key="show" label="Show" options={SHOWS} value={show} onSelect={picked => pickShow($, picked as Show)} />
-              {about('Silent thoughts: answers are spoken, thoughts only appear in a bubble. Right-click the avatar for his size and place.')}
+              <Select key="show" label="Show" options={SHOWS} value={show} onSelect={picked => pickShow($, picked as Show, to)} />
+              {about('Silent thoughts: answers are spoken, thoughts only appear in a bubble. Right-click the avatar for his size and place.', 'show')}
             </Box>
           )}
-          <Box flexDirection="column" gap="xs">
-            <Select
-              key="usual"
-              label="New sessions"
-              options={[...characters, ...PLAIN_VOICES]}
-              value={known.some(({ id }) => id === usual) || usual.startsWith(PLAIN) ? usual : plain}
-              onSelect={picked => makeUsual($, picked)}
-            />
-            {about('Avatar and voice belong to this session. This is what the next ones start with.')}
-          </Box>
         </Box>
         {hasThinkingFeatures && !isMuted && hasHaiku && (
           <Box gap="sm" flexWrap="wrap">
             <Button
               key="reasons"
               label={hasReasons ? 'Reasons: on' : 'Reasons: off'}
-              onPress={() => change($, { hasReasons: !hasReasons })}
+              onPress={() => change($, { hasReasons: !hasReasons }, to)}
             />
             <Button
               key="summaries"

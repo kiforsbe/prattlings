@@ -26,10 +26,10 @@ const world = (
   on('fs.read', (_, e) => {
     const path = String(e.path).replaceAll('\\', '/')
     if (path.includes('broken')) return { value: '{ "format": 9 }' } as never
-    if (path.endsWith('avatar-voices.json')) return { value: seen.files.voices ?? '{}' } as never
-    if (path.endsWith('avatar-usual.json')) {
-      if (!seen.files.usual) throw new Error('no such file')
-      return { value: seen.files.usual } as never
+    const kept = /avatar-(usual|voices|show|own-s1)\.json$/.exec(path)?.[1]
+    if (kept) {
+      if (!seen.files[kept]) throw new Error('no such file')
+      return { value: seen.files[kept] } as never
     }
     if (path.includes('new')) return { value: '{ "format": 1, "name": "Newcomer" }' } as never
     if (path.includes('robot')) return { value: '{ "format": 1, "name": "Robot", "voice": "bleep", "bleep": { "pitch": 172 }, "manner": "MANNER OF robot", "human": "am_puck", "mumble": "Beep-speak", "lines": { "voice": [{ "say": "Testing." }], "permission": [{ "say": "Beep, permission?" }, 7] } }' } as never
@@ -42,7 +42,7 @@ const world = (
     if (written.path.endsWith('avatar-now-s1.json')) seen.doing.push(JSON.parse(text).doing)
     else if (written.path.endsWith('settings.json')) seen.settings = text
     else {
-      const name = /avatar-(usual|voices|show)\.json$/.exec(written.path)?.[1]
+      const name = /avatar-(usual|voices|show|own-s1)\.json$/.exec(written.path)?.[1]
       if (name) seen.files[name] = text
     }
     return { value: undefined } as never
@@ -531,22 +531,51 @@ test('the panel changes everything the row does not show', async ($, on) => {
   expect([await value('aloud'), await value('presence')]).toEqual(['every', 'always'])
   expect((await labels('voice')).slice(0, 2)).toEqual(['Beep-speak', 'Human: Puck US'])
   await ui.select({ key: 'voice', value: 'am_puck' })
-  expect(seen.files.voices).toBe('{"robot":"am_puck"}')
+  expect(JSON.parse(seen.files['own-s1']!)).toEqual({ voices: { robot: 'am_puck' } })
   expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', text: 'Testing.', avatar: 'C:/mod/avatars/robot' })
-  await ui.select({ key: 'voice', value: '' })
-  expect(seen.files.voices).toBe('{}')
   await ui.select({ key: 'speed', value: '1.2' })
   expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', speed: 1.2 })
   await ui.select({ key: 'show', value: 'bubbles' })
-  expect(seen.files.show).toBe('"bubbles"')
-  await ui.select({ key: 'usual', value: 'owl' })
-  expect(seen.files.usual).toBe('"owl"')
-  expect([await value('avatar'), await value('usual')]).toEqual(['robot', 'owl'])
+  expect(JSON.parse(seen.files['own-s1']!)).toEqual({ voices: { robot: 'am_puck' }, show: 'bubbles' })
+  expect([seen.files.voices, seen.files.show, seen.files.usual]).toEqual([undefined, undefined, undefined])
   await ui.select({ key: 'avatar', value: 'none' })
   expect(await ui.find({ key: 'show' })).toBeUndefined()
   expect(await value('voice')).toBe('voice:af_heart')
   await ui.select({ key: 'mode', value: 'off' })
   for (const key of ['aloud', 'presence', 'try']) expect(await ui.find({ key })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a session has its own settings over the global ones, and can go back to them', async ($, on) => {
+  const seen = world(on, { avatar: 'robot', presence: 'always' })
+  await run($)
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' } as never)
+  const value = async (key: string) => (await ui.find({ key }))?.props.value
+  expect(await ui.find({ key: 'forget' })).toBeUndefined()
+  // Its own.
+  await ui.select({ key: 'presence', value: 'front' })
+  await ui.select({ key: 'avatar', value: 'owl' })
+  await ui.select({ key: 'voice', value: 'am_adam' })
+  // The global ones are as they were, and change without touching what the session chose.
+  await ui.press({ key: 'scope-all' })
+  expect([await value('presence'), await value('avatar'), await value('aloud')]).toEqual(['always', 'robot', 'off'])
+  await ui.select({ key: 'presence', value: 'background' })
+  await ui.select({ key: 'aloud', value: 'every' })
+  await ui.select({ key: 'voice', value: 'am_puck' })
+  expect(seen.files.voices).toBe('{"robot":"am_puck"}')
+  await ui.press({ key: 'scope-session' })
+  expect([await value('presence'), await value('avatar'), await value('voice')]).toEqual(['front', 'owl', 'am_adam'])
+  expect(await value('aloud')).toBe('every') // not chosen here, so it follows
+  // Back to global.
+  await ui.press({ key: 'forget' })
+  expect([await value('presence'), await value('avatar'), await value('voice')]).toEqual(['background', 'robot', 'am_puck'])
+  expect(seen.files['own-s1']).toBe('{}')
+  expect(await ui.find({ key: 'forget' })).toBeUndefined()
+  // A global avatar comes along at once in a session without its own.
+  await ui.press({ key: 'scope-all' })
+  await ui.select({ key: 'avatar', value: 'owl' })
+  expect(seen.files.usual).toBe('"owl"')
+  expect(seen.sent.at(-1)).toMatchObject({ text: 'Hello from owl.', avatar: 'C:/mod/avatars/owl' })
   await ui.unmount()
 })
 

@@ -151,16 +151,24 @@ class Pokes(unittest.TestCase):
 
 
 class Voices(unittest.TestCase):
-    def test_a_choice_belongs_to_one_avatar_and_can_be_undone(self):
+    def test_a_choice_belongs_to_one_avatar_and_one_session(self):
         with tempfile.TemporaryDirectory() as home:
             self.assertEqual(voices.chosen(home, "C:/x/owl", "bleep"), "bleep")
-            voices.choose(home, "C:/x/owl", "bf_emma")
-            voices.choose(home, "C:/x/robot", "bm_george")
-            self.assertEqual(voices.chosen(home, "C:/elsewhere/owl", "bleep"), "bf_emma")
-            self.assertEqual(voices.chosen(home, None, "am_adam"), "am_adam")
-            voices.choose(home, "C:/x/owl", None)
-            self.assertEqual(voices.chosen(home, "C:/x/owl", "bleep"), "bleep")
-            self.assertEqual(voices.chosen(home, "C:/x/robot", "bleep"), "bm_george")
+            (Path(home) / "avatar-voices.json").write_text('{"owl": "bf_emma", "robot": "bm_george"}')
+            self.assertEqual(voices.chosen(home, "C:/elsewhere/owl", "bleep", "s1"), "bf_emma")
+            self.assertEqual(voices.chosen(home, None, "am_adam", "s1"), "am_adam")
+            voices.choose(home, "C:/x/owl", "", "s1")
+            self.assertEqual(voices.chosen(home, "C:/x/owl", "bleep", "s1"), "bleep")
+            self.assertEqual(voices.chosen(home, "C:/x/robot", "bleep", "s1"), "bm_george")
+            self.assertEqual(voices.chosen(home, "C:/x/owl", "bleep", "s2"), "bf_emma")
+
+    def test_a_session_can_show_him_in_its_own_way(self):
+        with tempfile.TemporaryDirectory() as home:
+            voices.choose(home, "C:/x/owl", "bm_lewis", "s1")
+            voices.choose_show(home, "bubbles", "s1")
+            self.assertEqual(voices.own_choices(home, "s1"), {"voices": {"owl": "bm_lewis"}, "show": "bubbles"})
+            self.assertEqual((voices.is_heard(home, None, "s1"), voices.is_heard(home, None, "s2")), (False, True))
+            self.assertEqual(voices.own_choices(home, "../s1"), {})
 
     def test_words_can_be_read_only_unless_he_is_hidden(self):
         with tempfile.TemporaryDirectory() as home:

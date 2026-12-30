@@ -16,7 +16,7 @@ Claude's reply ─► hooks/register.tsx ─► Haiku (Smart only) ─► speake
 | `speaker/speaker.py` | Text to sound with Kokoro, and playback |
 | `speaker/bleep.py` | The bleep voice: rhythm, tune and sound |
 | `speaker/avatar.py` | The characters on the desktop, one program for all sessions: `Crowd` holds a `Head` for each |
-| `speaker/voices.py` | What was chosen in the avatar's menu: his voice (`avatar-voices.json`), and voice, bubbles or both (`avatar-show.json`) |
+| `speaker/voices.py` | What was chosen in the avatar's menu: his voice (`avatar-voices.json`), and voice, bubbles or both (`avatar-show.json`); for one session, `avatar-own-<session>.json` |
 | `speaker/stage.py` | Shared memory: what is being said right now |
 | `hooks/avatars.ts`, `avatars/` | Finds avatars; the avatars themselves |
 | `speaker/thing.py` | What a cat pushes off the edge: a small window that falls down the screen |
@@ -59,4 +59,4 @@ One process for all sessions, started by whichever session needs it and kept sin
   through a speech program of its own that leaves after 15 seconds of silence.
 - A head leaves when its session switches it off or ends, or when the session's process is gone.
 - `avatar-place.json` holds the place and options of the stack, and of each session's head when they are split; `avatar-hidden.json` says he was hidden,
-  `avatar-usual.json` which avatar new sessions get.
+  `avatar-usual.json` which avatar is the global one.
