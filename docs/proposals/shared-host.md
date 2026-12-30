@@ -314,7 +314,7 @@ sequenceDiagram
 
 ## An avatar for you
 
-**An idea, not built.** As in a classic role-playing game, two characters face each other: you on the left, and whoever
+**The skill that makes avatars is built, the rest is an idea.** As in a classic role-playing game, two characters face each other: you on the left, and whoever
 you talk to on the right. Your avatar is where your words come from, spoken or typed.
 
 ```
@@ -363,25 +363,26 @@ says to whom it goes, so that nothing lands in the wrong session.
 
 ### Making one from a picture
 
-A skill for Claude, `make-avatar`: you give it a picture and say "make this my avatar". It works for any avatar, not only
-for yours, and also from a description alone.
+**Built**: `skills/make-avatar`. You give Claude a picture and say "make this my avatar". It works for any avatar, not only for
+yours, and also from a description alone.
 
 ```mermaid
 flowchart LR
     picture["Your picture,<br/>or a description"] --> look["Claude looks at it, and<br/>asks about style and character"]
-    look --> first["One portrait<br/>in that style"]
-    first -->|"you like it?"| faces["Twelve faces, a blink and<br/>an open mouth, as edits of it"]
-    first -->|"not yet"| look
+    look --> first["One portrait, or one in<br/>each of a few styles"]
+    first --> shown["Preview: cut out,<br/>as large as on the desktop"]
+    shown -->|"you say yes"| faces["Twelve faces, a blink and<br/>an open mouth, as edits of it"]
+    shown -->|"not yet"| look
     faces --> sheet["Sheet, cut to size,<br/>solid edges"]
     sheet --> json["avatar.json: name, voice,<br/>lines, manner, nicknames"]
     json --> check["Checked, and shown<br/>on the desktop"]
 ```
 
-- **Most of it is there**: the four avatars came about in this way. `tools/art` has the prompts and cuts the sheets, and
-  the tests check the result. What is missing is the skill that leads through it, and tools that take any folder of
-  pictures in place of the fixed names they know now.
-- **You see one portrait first.** The other pictures take a while and cost image credits, so they come after your yes.
-- **It is a drawing, not a copy.** A photo becomes a character in the style of the others: pixel art or painted. The
+- **Nothing is set by hand.** The mouth is where the picture with the open mouth differs from the first one, and pictures that came
+  out shifted are moved back. The four avatars that come with the plugin needed their places measured.
+- **You see a preview first**, and nothing else is drawn before your yes, as the other pictures take a while and cost image credits.
+- **Eight styles** to choose from, or your own words for another: ink, pixel art, clay, comic, flat, anime, crayon and plush.
+- **It is a drawing, not a copy.** A photo becomes a character in the style you chose. The
   same hair, glasses and beard, recognizable and friendly.
 - **The picture leaves your computer.** The drawing is done by an online image model, so the skill asks before it sends a
   photo. For a photo of somebody else, ask them first.
@@ -391,7 +392,7 @@ flowchart LR
 
 ### Small steps
 
-1. The skill `make-avatar`, which is of use at once
+1. The skill `make-avatar`, which is of use at once: **built**
 2. Your avatar, with typing and speaking, facing the one you talk to
 3. Showing what you type in the app
 4. Choices as a list
@@ -476,6 +477,21 @@ its avatar comes as an event:
 
 The rules are the same for all: only your click opens the microphone, and the words go to that one session. The avatar's
 menu names the program he belongs to, so you know whom you talk to.
+
+### Several AIs at once
+
+You say whom you mean, and the host brings the words to the client that this avatar belongs to: "Hey Baron, …" to a Claude session,
+"Hey Sprocket, …" to another AI. This works for every client that can take a message:
+
+| When you speak, the AI is | How the words reach it |
+|---|---|
+| Claude, busy or idle | Its plugin gives them to the session. **Built** |
+| Another AI, waiting for your answer | It asked with `ask`, and gets your words as the answer. Not built |
+| Another AI, busy with something else | The host keeps them, and it gets them the next time it speaks or asks. Not built |
+| Another AI, idle | A skill cannot wake it. That takes a small relay for that AI, which stays connected and starts it again with your words, as the plugin does for Claude. Not built, and only possible where the AI can be continued from outside |
+
+An avatar who cannot be spoken to does not come when he is called, so words are never lost without a sign. Each AI should have
+an avatar of its own: with the same one twice, a click tells them apart, a name does not.
 
 ### Calling him by name
 
@@ -847,7 +863,7 @@ client. The browser may still ask for permission of its own, or refuse.
 | 3b | Muting programs, and allowing websites; until then every website is refused | You have a say in who speaks |
 | 4, **built** | Listening: measure both models, then `ears.py`, the click, `heard`, and the two settings | You can talk to Claude through his avatar |
 | 5, **built** | Calling an avatar by his name | You can talk to Claude without touching anything |
-| 6 | [An avatar for you](#an-avatar-for-you), in four small steps, the first being a skill that makes avatars from pictures | You and Claude face each other, as in a game |
+| 6 | [An avatar for you](#an-avatar-for-you), in four small steps. The first is built: a skill that makes avatars from pictures | You and Claude face each other, as in a game |
 
 The command line `speak` was dropped: one `curl` does the same.
 

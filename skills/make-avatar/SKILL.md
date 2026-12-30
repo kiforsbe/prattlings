@@ -1,0 +1,132 @@
+---
+name: make-avatar
+description: Make a new desktop avatar for spoken replies from a photo, a picture or a description - drawn, animated with twelve faces, given a voice and a character, and put in the menu. Use when the person wants an avatar of themselves, of their pet or of an invented character, or wants to change one that was made this way.
+---
+
+# Make an avatar
+
+You lead the person from a picture or an idea to a finished avatar on their desktop. The pictures are drawn by an online
+image model through the Codex CLI. Every picture takes about a minute and counts against their plan, thirteen in all, so
+**they see and approve one portrait before the other twelve are drawn**.
+
+The scripts are in `${CLAUDE_SKILL_DIR}/scripts`. Run them with `uv run`, which fetches what they need.
+Work in `~/.claude-speech/drawings/<id>`, where `<id>` is short, in lower case, and none of `robot`, `owl`, `cat`, `tabby`.
+
+## 1. Find out who it is
+
+Look at the picture if there is one. Then settle these, asking only what you cannot tell, all in one go:
+
+- **For whom?** An avatar for the person themself, or a character that speaks for Claude. The first needs no lines, voice or
+  manner, so skip step 4 except for the name.
+- **Style**: show them `${CLAUDE_SKILL_DIR}/styles.png`, one character in every style, and let them name one to three. Their own words work too,
+  as "like an old woodcut". The styles: `ink` (as the cats), `pixel` (as the robot and the owl), `clay`, `comic`, `flat`, `anime`, `crayon`, `plush`.
+- **Character** in a few words, and a name. Suggest two or three that fit.
+
+**Before a photo leaves the computer, ask.** Say plainly that it is sent to OpenAI's image model, and wait for a yes. A
+description in words is the alternative: write it from what the person tells you. If somebody else is in the photo, ask
+whether that person agrees. For a child, work from a description without the photo.
+
+The result is a friendly drawn character, not a realistic copy. Keep what makes them recognizable, such as hair, glasses, beard or
+a favourite hat. Do not exaggerate looks, and leave out scars, weight, age and the like unless they ask for them. Clothes are
+everyday ones. Do not make an avatar that mocks a real person, or passes for one in public life. For characters from films and games,
+offer something original in the same spirit.
+
+## 2. A preview, and their yes
+
+Write `character.json` in the work folder:
+
+```json
+{
+  "who": "an old, slightly scatterbrained wizard with a long white beard and a crooked purple hat",
+  "look": "A tall soft hat with golden stars, bushy white eyebrows, a round pink nose, lively eyes. One hand holds a short wand low beside the body.",
+  "fixed": "hat, nose, ears, moustache and beard",
+  "free": "both arms, hands and the wand",
+  "background": "green",
+  "gestures": { "asleep": "hands folded on the chest, the wand hangs down limply" }
+}
+```
+
+| Field | |
+|---|---|
+| `who`, `look` | Who it is, and all of the first picture. One or two typical details do more than many |
+| `fixed` | What must be the same in every picture. Always the hair, ears, and whatever is worn on the head |
+| `free` | What moves with a feeling: arms, hands, a tail |
+| `style` | The name of a style, or your own description of one. Without it, `ink` |
+| `background` | `magenta`; `green` when there is pink, red-violet or purple in the figure |
+| `photo` | Optional, the name of a picture beside this file. **It is sent to the image model** |
+| `gestures` | Optional, for a feeling that this body shows in its own way. The names are those of the faces below |
+
+Draw it once, or once in each style they are torn between, and make the preview:
+
+```
+uv run "${CLAUDE_SKILL_DIR}/scripts/draw.py" <folder> first --styles ink clay
+uv run "${CLAUDE_SKILL_DIR}/scripts/sheet.py" <folder> --portraits
+```
+
+Without `--styles` it is one picture in the style of `character.json`. Drawing takes a minute or two, so run it in the background. Then look at the
+pictures yourself: the mouth is closed, whole and has room below it, both eyes are clear, the edge is hard, the background is flat, and nothing
+is cut off but the bottom. Draw a faulty one again before you show it.
+
+Show the person `portraits.png`: each portrait cut out and as large as it will be on the desktop, on light and on dark. Ask which one, and what to change.
+**Go on only after a clear yes to one portrait.** Nothing else is drawn before that. If they want changes, edit `character.json`, draw again with
+`--again` (the old one is kept as `first-old.png`) and show the preview again, as often as they like. Then take the one they chose:
+
+```
+uv run "${CLAUDE_SKILL_DIR}/scripts/draw.py" <folder> pick clay
+```
+
+`pick` is only for portraits drawn with `--styles`.
+
+## 3. The faces
+
+```
+uv run "${CLAUDE_SKILL_DIR}/scripts/draw.py" <folder> faces
+uv run "${CLAUDE_SKILL_DIR}/scripts/sheet.py" <folder>
+```
+
+The first draws `open, blink, up, worried, happy, surprised, sorry, proud, curious, sheepish, determined, asleep`, three at a time,
+about five minutes in all: in the background. It skips those that exist, so run it again after a failure.
+The second finds the mouth, lines the pictures up and writes `sheet.png`, `preview.png` and the picture part of `avatar.json`.
+Pixel art is made coarse by itself with the style `pixel`; for your own words for pixel art, add `--pixels`.
+
+Look at `preview.png`, where each face stands with the mouth closed and open:
+
+| What you see | What to do |
+|---|---|
+| The head has another size, tilt or hat in one of them | `draw.py <folder> faces <name> --again` |
+| A piece of a wrong eye or cheek beside the open mouth, everywhere | `open` changed more than the mouth: draw `open` again |
+| The same, but in one face only | Draw that one again |
+| Holes, or a coloured rim | The figure has the background's colour: change `background`, and start again from `first` |
+| A feeling that is hard to read when small | Give it a clearer entry in `gestures`, and draw it again |
+
+Draw the same picture again twice at most, then show the person what you have. Show them the preview.
+
+## 4. The character
+
+Add to `avatar.json`; `sheet.py` keeps what you add, except `poses`. `${CLAUDE_SKILL_DIR}/../../avatars/README.md` explains every field, and
+`avatars/cat/avatar.json` beside it is a good one to learn from. Write all of it in English, as the voices speak nothing else well.
+
+- `name`, `about`, `nicknames`: two words or three syllables are heard best.
+- `voice`: `"bleep"` for mumbling, with `mumble` as its name and `bleep` for its sound, or a Kokoro voice. `human`: the Kokoro voice that suits.
+- `manner`: up to 400 letters. How the character talks, with two or three things it would say, not a list of adjectives.
+- `examples`: five, with a long answer, bad news and a question among them. Facts, numbers and questions stay as they were. These do more
+  for the character than anything else.
+- `lines`: every occasion, six to ten each. `start`, `aside` and `answer` are two or three words. Every `permission` line says that permission is needed.
+- `pokes`: four to six rounds of four lines, each round another temper, most ending with a `show`.
+- `leaves`: the way out that suits.
+
+Funny comes from a point of view: what does this character want, and what do they misunderstand? No line should fit another avatar
+as well. Teasing is fine, hurting is not.
+
+## 5. Install and show
+
+```
+uv run "${CLAUDE_SKILL_DIR}/scripts/install.py" <folder> --as <id>
+python "${CLAUDE_SKILL_DIR}/../../ai/speak-aloud/speak.py" --client "New avatar" --avatar <id> --mood happy "Hello! How do I look?"
+```
+
+Add `--person` for an avatar of the person themself. It says what is wrong, and what could be better. Fix the first, and the second too if it is
+little work. `--replace` overwrites one that is there: only when the person wants it changed.
+
+The avatar appears and speaks. Then tell the person that it stands in the avatar menu after their next message, that right-clicking it
+offers its voices, and where the drawings are, about 25 MB that they may delete. Ask whether anything should be different.

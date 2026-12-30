@@ -1,0 +1,120 @@
+# /// script
+# requires-python = ">=3.10"
+# ///
+"""Checks an avatar and puts it where the person's own avatars are, so that it stands in the menu.
+
+    uv run install.py <folder> --as <id>          checks, and copies only what an avatar needs
+    uv run install.py <folder> --check            only checks
+    ... --person                                  it stands for the person: it needs no lines or character
+    ... --replace                                 an avatar with that id may be overwritten
+"""
+import argparse
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+FEELINGS = ("happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined", "worried")
+SHOWS, BITS, WAYS = ("tumble", "spin", "knock"), ("hearts", "stars", "sparks", "feathers"), ("sink", "fly", "stroll", "bounce")
+OCCASIONS = ("start", "aside", "answer", "hello", "permission", "voice", "misheard", "lifted", "hanging", "goodnight", "woken")
+SILENT = ("start", "aside", "answer", "hello", "permission", "misheard")
+
+
+def problems(folder, is_person=False):
+    """What is wrong, and what could be better."""
+    wrong, better = [], []
+    try:
+        look = json.loads((folder / "avatar.json").read_text(encoding="utf-8"))
+        assert isinstance(look, dict)
+    except (OSError, ValueError, AssertionError) as error:
+        return [f"avatar.json is missing or not JSON: {error}"], []
+    name = look.get("name")
+    if not isinstance(name, str) or not 0 < len(name.strip()) <= 20:
+        wrong.append("name: needs 1 to 20 letters")
+    poses = look.get("poses") or {}
+    if look.get("format") != 1 or "idle" not in poses or not (folder / str(look.get("image"))).is_file():
+        wrong.append("no picture yet: run sheet.py first")
+    missing = [pose for pose in FEELINGS if pose not in poses]
+    if missing:
+        better.append(f"no face for {', '.join(missing)}: it looks as usual then")
+    if len(look.get("nicknames") or []) > 6:
+        wrong.append("nicknames: six at most")
+    voice = "[ab][fm]_[a-z]+"
+    if not re.fullmatch(f"bleep|{voice}", str(look.get("voice", "bleep"))):
+        wrong.append('voice: "bleep" or a Kokoro voice such as "bm_george"')
+    if "human" in look and not re.fullmatch(voice, str(look["human"])):
+        wrong.append('human: a Kokoro voice such as "bm_george"')
+    if len(str(look.get("manner") or "")) > 400:
+        wrong.append(f"manner: {len(look['manner'])} letters, 400 at most")
+    leaves = look.get("leaves") or {}
+    if leaves and (leaves.get("by") not in WAYS or leaves.get("face", "idle") not in poses):
+        wrong.append(f"leaves: by must be one of {', '.join(WAYS)}, and face a pose")
+
+    lines, pokes = look.get("lines") or {}, look.get("pokes") or []
+    said = []
+    for where, some in [*lines.items(), *((f"pokes {n + 1}", some) for n, some in enumerate(pokes))]:
+        if where not in OCCASIONS and not where.startswith("pokes"):
+            wrong.append(f"lines: there is no occasion {where}")
+        if where in OCCASIONS and len(some) < 6:
+            better.append(f"{where}: {len(some)} lines, six or more do not repeat so soon")
+        for line in some:
+            say = line.get("say")
+            said.append(say)
+            here = f'{where}, "{say}"'
+            if not isinstance(say, str) or not say.strip():
+                wrong.append(f"{where}: a line without words")
+            if line.get("mood", "idle") not in poses:
+                wrong.append(f"{here}: no face for {line['mood']}")
+            if line.get("show") not in (None, *SHOWS) or line.get("bits") not in (None, *BITS):
+                wrong.append(f"{here}: show is one of {', '.join(SHOWS)}, bits one of {', '.join(BITS)}")
+            if line.get("show") == "knock" and not look.get("things"):
+                wrong.append(f"{here}: knock needs things to push")
+            sound = line.get("sound")
+            if sound and where in SILENT:
+                wrong.append(f"{here}: no sounds there")
+            if sound and not any((place / f"{sound}.wav").is_file() for place in (folder, ROOT / "host" / "sounds")):
+                wrong.append(f"{here}: there is no sound {sound}")
+    wrong += [f'said twice: "{say}"' for say in sorted({say for say in said if say and said.count(say) > 1})]
+    if not is_person:
+        wrong += [f"{field} is missing" for field in ("manner", "human") if not look.get(field)]
+        absent = [when for when in OCCASIONS if when not in lines]
+        better += [f"no lines for {', '.join(absent)}"] if absent else []
+        better += ["no pokes: it only says Hey"] if not pokes else []
+        better += ["fewer than three examples: they shape the way it talks most"] if len(look.get("examples") or []) < 3 else []
+    return wrong, better
+
+
+def main():
+    options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    options.add_argument("folder", type=Path)
+    options.add_argument("--as", dest="id", help="lower case letters, digits and dashes: the name of its folder")
+    options.add_argument("--check", action="store_true")
+    options.add_argument("--person", action="store_true")
+    options.add_argument("--replace", action="store_true")
+    options.add_argument("--home", type=Path, default=Path.home() / ".claude-speech", help="the speech folder, if it is another one")
+    given = options.parse_args()
+    wrong, better = problems(given.folder, given.person)
+    print(*(f"could be better: {line}" for line in better), *(f"WRONG: {line}" for line in wrong), sep="\n")
+    if wrong:
+        sys.exit(1)
+    if given.check:
+        return print("fine")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,30}", given.id or ""):
+        sys.exit("--as needs lower case letters, digits and dashes")
+    if (ROOT / "avatars" / given.id).exists():
+        sys.exit(f"{given.id} comes with the plugin: take another id")
+    place = given.home / "avatars" / given.id
+    if place.exists() and not given.replace:
+        sys.exit(f"{place} is there already: take another id, or --replace")
+    look = json.loads((given.folder / "avatar.json").read_text(encoding="utf-8"))
+    place.mkdir(parents=True, exist_ok=True)
+    # The photo and the drawings stay where they are.
+    for file in (given.folder / look["image"], *([given.folder / look["things"]] if look.get("things") else []), *given.folder.glob("*.wav"), given.folder / "avatar.json"):
+        shutil.copyfile(file, place / file.name)
+    print(f"installed: {place}")
+
+
+if __name__ == "__main__":
+    main()

@@ -3,11 +3,13 @@
 Reads source/idea-<name>.png and writes ideas/<name>.png, 240 pixels high with hard edges, as an avatar needs them, and one
 picture of all of them together. Needs Pillow and numpy.
 """
+import sys
 from pathlib import Path
 
 from PIL import Image
 
-from painted import bounds, shrunk, without_background
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills" / "make-avatar" / "scripts"))
+from painted import bounds, shrunk, without_background  # noqa: E402
 
 HERE = Path(__file__).resolve().parent / "ideas"
 CELL = 240

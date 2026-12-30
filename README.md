@@ -138,6 +138,19 @@ nothing; "Hey" helps. Each also comes to nicknames:
 
 **Shift** and click teases him, as a click does while no model is chosen.
 
+## An avatar of your own
+
+Ask Claude: "Make an avatar of my dog", with a picture, or describe an invented character. Choose a style, or
+several to compare: ink, pixel art, clay, comic, flat, anime, crayon, plush, or your own idea. You see a preview first, as large as on
+the desktop. Once you say yes, Claude draws twelve faces, writes a character with lines of its own, and puts it in the avatar menu.
+
+![One wizard in eight styles](skills/make-avatar/styles.png)
+
+- It needs the [Codex CLI](https://github.com/openai/codex), signed in. The thirteen pictures take five to ten minutes and count against
+  your ChatGPT plan.
+- A photo is sent to OpenAI's image model to be drawn after. Claude asks before it does that. A description works too.
+- It stays on your computer, in `~/.claude-speech/avatars`.
+
 ## Avatars for your other programs
 
 Any program or script on your computer can use them as well, while a Claude session is open:

@@ -76,10 +76,13 @@ the settings of all sessions.
 [avatars/README.md](avatars/README.md) describes the format, and `tools/art/ideas` holds samples of
 characters that wait for their turn.
 
+The quickest way is the skill: ask Claude for an avatar, and it leads you through `skills/make-avatar`. To put the result in the
+project, copy it from `~/.claude-speech/avatars` to `avatars`. By hand:
+
 1. Draw one picture, then his expressions as edits of it. The prompts in `tools/art/source` show how.
-2. Turn them into a sheet with `tools/art/make-avatars.py` for pixel art, or
-   `tools/art/make-painted-avatars.py` for anything else. The pictures themselves, about 120 MB, are
-   not in Git, so these programs only run where the pictures are.
+2. Turn them into a sheet with `skills/make-avatar/scripts/sheet.py`, which finds the mouth by itself. The four avatars here
+   were made with `tools/art/make-avatars.py` and `make-painted-avatars.py`, where every place is set by hand. The pictures themselves, about 120 MB, are
+   not in Git, so those two only run where the pictures are.
 3. Write his `avatar.json`. The tests check that he has enough lines, shares none with the others, and
    uses only faces, sounds and shows that exist.
 4. The tests cannot tell whether he is any good. Try his `manner` and `examples` in a real session

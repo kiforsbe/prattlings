@@ -5,6 +5,8 @@ here and in `~/.claude-speech/avatars`, so a new one needs no code: copy `robot`
 send a message. A folder in `~/.claude-speech/avatars` with the same name takes the place of
 one from here, and survives updates.
 
+Or let Claude make one: say "make me an avatar" and give it a picture or a description.
+
 ```
 avatars/
   robot/

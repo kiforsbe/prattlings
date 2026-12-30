@@ -10,7 +10,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from painted import bounds, shrunk, without_background
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills" / "make-avatar" / "scripts"))
+from painted import bounds, shrunk, without_background  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 CELL, TURNS, THING = 240, 8, 120
