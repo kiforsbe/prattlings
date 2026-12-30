@@ -29,7 +29,7 @@ The row above the message box:
 | **Replies** | **Off**. **Basic**: no Haiku; short answers are read in full, long ones give their first sentence and closing question. **Smart**: Haiku picks what is worth saying and shortens it. |
 | **Thoughts** | For the lines between steps. **Off**. **All**: word for word. **Smart**: Haiku judges each one. |
 | **When** | **Always**. **Critical**: everything while this session is in view, otherwise only what Haiku finds critical. **Away**: only when it is not in view. **Front**: only when it is. |
-| **Avatar** | **None**: just the voice from the plugin's settings. Or a character, who brings his own voice. |
+| **Avatar** | A character, who brings his own voice. Or one of the entries named **Voice**: just that voice, without a character. |
 
 **Read all** reads the whole last answer; it turns into **Stop** while speaking.
 
@@ -41,7 +41,7 @@ An avatar belongs to one session, and **Make default** gives it to new ones. Whe
 have something to say, they take turns, each with its whole answer; the character on the desktop
 changes with them.
 
-Speaking speed and the voice without an avatar are in the plugin's settings.
+Speaking speed and the voice used until you pick one are in the plugin's settings.
 
 ## Avatars
 
@@ -50,7 +50,11 @@ fits them: a speech bubble for answers, a thought bubble for the lines between s
 Haiku also picks a feeling for every sentence: happy, surprised, sorry, proud, curious, sheepish,
 determined, worried or calm.
 
-- Drag him anywhere. Click him to stop him talking.
+- Hold Ctrl and drag him anywhere.
+- Click him to stop him talking. Click him when he is quiet and he feels it: he may be ticklish,
+  grumpy or flattered, and if you keep going something special happens.
+- Every session with an avatar has its own head. They stand in one stack, and whoever speaks comes
+  to the front. Right-click and untick **Stack the avatars** to give each a place of his own.
 - Right-click him to give him another voice, to choose voice, bubbles or both (or silent thoughts), move him to a corner, make him larger, mirror him, hang him upside down, keep
   him on top or not, let clicks go through him (hold Ctrl to reach him again), or hide him. Choosing
   an avatar in the menu brings him back.

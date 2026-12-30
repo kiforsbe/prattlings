@@ -50,6 +50,40 @@ const PRESENCE: { value: Presence; label: string }[] = [
   { value: 'front', label: 'Front' },
 ]
 
+/** An 'avatar' of this kind is a plain voice without a head. */
+const PLAIN = 'voice:'
+const PLAIN_VOICES = [
+  ['af_heart', 'Heart US'],
+  ['af_bella', 'Bella US'],
+  ['af_alloy', 'Alloy US'],
+  ['af_aoede', 'Aoede US'],
+  ['af_jessica', 'Jessica US'],
+  ['af_kore', 'Kore US'],
+  ['af_nicole', 'Nicole US'],
+  ['af_nova', 'Nova US'],
+  ['af_river', 'River US'],
+  ['af_sarah', 'Sarah US'],
+  ['af_sky', 'Sky US'],
+  ['am_adam', 'Adam US'],
+  ['am_echo', 'Echo US'],
+  ['am_eric', 'Eric US'],
+  ['am_fenrir', 'Fenrir US'],
+  ['am_liam', 'Liam US'],
+  ['am_michael', 'Michael US'],
+  ['am_onyx', 'Onyx US'],
+  ['am_puck', 'Puck US'],
+  ['am_santa', 'Santa US'],
+  ['bf_alice', 'Alice UK'],
+  ['bf_emma', 'Emma UK'],
+  ['bf_isabella', 'Isabella UK'],
+  ['bf_lily', 'Lily UK'],
+  ['bm_daniel', 'Daniel UK'],
+  ['bm_fable', 'Fable UK'],
+  ['bm_george', 'George UK'],
+  ['bm_lewis', 'Lewis UK'],
+  ['bleep', 'Bleep'],
+].map(([voice, name]) => ({ value: `${PLAIN}${voice}`, label: `Voice: ${name}` }))
+
 const controls = atom({ plugin: 'spoken-replies', key: 'controls' } as const, DEFAULTS)
 const isSpeaking = atom({ plugin: 'spoken-replies', key: 'isSpeaking' } as const, false)
 /** Claude Code's own showThinkingSummaries: without it, thinking arrives with no text. */
@@ -201,6 +235,13 @@ const wornAvatar = async ($: EngineInterface): Promise<Avatar | undefined> => {
   return (await read($, avatars)).find(({ id }) => id === avatar)
 }
 
+/** The avatar's voice. Without one, the plain voice picked in his menu, or the one from the settings. */
+const voiceOf = async ($: EngineInterface, avatar: Avatar | undefined): Promise<string> => {
+  if (avatar) return avatar.voice
+  const { avatar: picked } = { ...DEFAULTS, ...(await read($, controls)) }
+  return picked.startsWith(PLAIN) ? picked.slice(PLAIN.length) : plainVoice
+}
+
 /** Finds the avatars that come with the plugin, and the person's own in the speech folder. */
 const findAvatars = async ($: EngineInterface) => {
   const { CLAUDE_PLUGIN_ROOT: root } = await $.process.hookEnv()
@@ -222,19 +263,27 @@ const findAvatars = async ($: EngineInterface) => {
 
 type Doing = 'idle' | 'hello' | 'working' | 'curious' | 'worried' | 'gone'
 
-/** Tells the talking head what Claude is doing. Never throws: he is only decoration. */
-const act = async ($: EngineInterface, doing: Doing, worn?: Avatar) => {
+/** Tells this session's head what Claude is doing. Never throws: he is only decoration. */
+const act = async ($: EngineInterface, doing: Doing, worn?: Avatar, session?: string) => {
   try {
     const avatar = worn ?? (await wornAvatar($))
     if (!avatar) return
-    const state = { doing, at: (await $.clock.now()) / 1000, folder: avatar.folder }
-    await $.fs.write(`${await speechFolder($)}/avatar-state.json`, JSON.stringify(state))
+    const { CLAUDE_PID: pid } = await $.process.hookEnv()
+    const state = {
+      doing,
+      at: (await $.clock.now()) / 1000,
+      folder: avatar.folder,
+      pid: Number(pid) || undefined,
+      label: (await $.session.cwd()).split(/[\\/]/).at(-1),
+    }
+    const id = session ?? (await $.session.id())
+    await $.fs.write(`${await speechFolder($)}/avatar-now-${id}.json`, JSON.stringify(state))
   } catch (error) {
     note($, `avatar: ${error}`)
   }
 }
 
-/** Starts the talking head. When he is there already, the new one leaves at once. */
+/** Starts the talking heads. When they are there already, the new program leaves at once. */
 const summon = async ($: EngineInterface) => {
   try {
     if (!(await wornAvatar($))) return
@@ -254,9 +303,9 @@ const say = async ($: EngineInterface, text: string, spokenRound = round, mood?:
   await send($, {
     cmd: 'say',
     text,
-    voice: avatar?.voice ?? plainVoice,
+    voice: await voiceOf($, avatar),
     speed,
-    ...(avatar && { mood, kind, avatar: avatar.folder, bleep: avatar.bleep }),
+    ...(avatar && { mood, kind, session: await $.session.id(), avatar: avatar.folder, bleep: avatar.bleep }),
   })
 }
 
@@ -417,7 +466,10 @@ const pickAvatar = async ($: EngineInterface, picked: string) => {
   const before = await wornAvatar($)
   await hush($)
   await change($, { avatar: picked })
-  if (!(await wornAvatar($))) return act($, 'gone', before)
+  if (!(await wornAvatar($))) {
+    await act($, 'gone', before)
+    return say($, 'This is how I sound now.')
+  }
   await $.fs.write(`${await speechFolder($)}/avatar-hidden.json`, 'false').catch(() => {})
   await act($, 'hello')
   await summon($)
@@ -447,6 +499,12 @@ export const register: Register = (on, options) => {
     return started
   })
 
+  on('session.end', async ($, e, next) => {
+    // A reload of the plugin is no end: he would only leave and come straight back.
+    if (e.reason !== 'unload') await act($, 'gone', undefined, e.sessionId)
+    return next(e)
+  })
+
   on('prompt.submit', async ($, e, next) => {
     if (!e.isMeta) {
       lastMessage = e.text
@@ -455,7 +513,7 @@ export const register: Register = (on, options) => {
       // Load the voice while Claude is thinking, so that it is ready for the answer.
       if (!(await read($, controls)).isMuted) {
         const avatar = await wornAvatar($)
-        void send($, { cmd: 'warm', voice: avatar?.voice ?? plainVoice, avatar: avatar?.folder })
+        void send($, { cmd: 'warm', voice: await voiceOf($, avatar), avatar: avatar?.folder })
       }
       void act($, 'working').then(() => summon($))
     }
@@ -606,8 +664,8 @@ export const register: Register = (on, options) => {
             <Select
               key="avatar"
               label={LABELS.avatar}
-              options={[{ value: 'none', label: 'None' }, ...known.map(({ id, name }) => ({ value: id, label: name }))]}
-              value={known.some(({ id }) => id === avatar) ? avatar : 'none'}
+              options={[...known.map(({ id, name }) => ({ value: id, label: name })), ...PLAIN_VOICES]}
+              value={known.some(({ id }) => id === avatar) || avatar.startsWith(PLAIN) ? avatar : `${PLAIN}${plainVoice}`}
               onSelect={picked => pickAvatar($, picked)}
             />
             {avatar !== usual && <Button key="default" label="Make default" onPress={() => makeDefault($)} />}

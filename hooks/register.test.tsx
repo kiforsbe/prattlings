@@ -13,6 +13,7 @@ const world = (
   const clock = mock.clock(on)
   mock.store(on, { controls: { isMuted, aloud, presence, hasHaiku, hasReasons, avatar }, avatars: ownAvatars })
   on('session.id', () => ({ value: 's1' }))
+  on('session.cwd', () => ({ value: 'C:/repos/demo' }))
   mock.env(on, { USERPROFILE: 'C:/Users/me' })
   on('tool.call', () => ({ result: {} }))
   on('settings.read', () => ({ value: {} }) as never)
@@ -30,7 +31,7 @@ const world = (
   on('fs.write', (_, e) => {
     const written = e as unknown as { path: string; content?: unknown; data?: unknown; text?: unknown }
     const text = String(written.content ?? written.data ?? written.text)
-    if (written.path.endsWith('avatar-state.json')) seen.doing.push(JSON.parse(text).doing)
+    if (written.path.endsWith('avatar-now-s1.json')) seen.doing.push(JSON.parse(text).doing)
     else if (written.path.endsWith('settings.json')) seen.settings = text
     return { value: undefined } as never
   })
@@ -176,8 +177,10 @@ test('the menus mute, and an avatar brings its own voice', async ($, on) => {
     expect(await ui.find({ key: 'read' })).toBeUndefined()
     expect(await ui.find({ key: 'aloud' })).toBeUndefined()
     await ui.select({ key: 'mode', value: 'haiku' })
-    await ui.select({ key: 'avatar', value: 'none' })
+    await ui.select({ key: 'avatar', value: 'voice:bm_george' })
     expect(seen.doing.at(-1)).toBe('gone')
+    expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', voice: 'bm_george' })
+    expect(seen.sent.at(-1)?.avatar).toBeUndefined()
     await ui.unmount()
   }
 })
@@ -460,7 +463,7 @@ test('a session keeps its own avatar, whatever new sessions start with', async (
   expect(seen.sent.at(-1)?.voice).toBe('bf_emma')
   const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
   const options = (await ui.find({ key: 'avatar' }))?.props.options as { label: string }[]
-  expect(options.map(({ label }) => label)).toEqual(['None', 'Robot', 'Owl'])
+  expect(options.map(({ label }) => label)).toEqual(expect.arrayContaining(['Robot', 'Owl', 'Voice: Heart US', 'Voice: Bleep']))
   await ui.press({ key: 'default' })
   expect(await ui.find({ key: 'default' })).toBeUndefined()
   await ui.unmount()

@@ -15,10 +15,10 @@ class Stage:
     def __init__(self, name="SpokenRepliesStage"):
         self.memory = mmap.mmap(-1, SIZE, tagname=name)
 
-    def show(self, text, letters, mouth, delay=0.0, mood=None, avatar=None, kind=None):
+    def show(self, text, letters, mouth, delay=0.0, mood=None, avatar=None, kind=None, session=None):
         """A sentence begins: its letters and mouth movements, in seconds from now + delay."""
         self._write({
-            "text": text[:2000], "mood": mood, "avatar": avatar, "kind": kind, "at": time.time() + delay,
+            "text": text[:2000], "mood": mood, "avatar": avatar, "kind": kind, "session": session, "at": time.time() + delay,
             "letters": [round(at, 3) for at in letters[:2000]],
             "mouth": [[round(a, 3), round(b, 3)] for a, b in mouth[:2000]],
         })

@@ -2,7 +2,7 @@
 
 In:  {"cmd": "say", "text": "...", "voice": "af_heart", "speed": 1.0}   {"cmd": "stop"}
      {"cmd": "warm", "voice": "af_heart", "avatar": "folder"}   {"cmd": "log", "text": "..."}
-     "say" may also hold "mood", "avatar" (its folder) and "kind" ("thought"), for the talking head, and "bleep", numbers for its own bleep voice.
+     "say" may also hold "mood", "avatar" (its folder), "kind" ("thought") and "session", for the talking head, and "bleep", numbers for its own bleep voice.
 Out: {"ev": "ready" | "speaking" | "idle" | "clicked"}   {"ev": "error", "message": "..."}
 
 Exits when stdin closes, or after IDLE_EXIT seconds with nothing to say.
@@ -118,7 +118,7 @@ class Speaker:
         """Loads the model ahead of time, when this voice needs it."""
         with self.lock:
             self.pending += 1
-        self.texts.put((self.generation, None, voice, 1.0, ((None, None, None), {})))
+        self.texts.put((self.generation, None, voice, 1.0, ({}, {})))
 
     def say(self, message):
         given = message.get("bleep") if isinstance(message.get("bleep"), dict) else {}
@@ -127,7 +127,7 @@ class Speaker:
             for name, (low, high) in BLEEP_LIMITS.items() if isinstance(given.get(name), (int, float))
         }
         voice = voices.chosen(HOME, message.get("avatar"), message.get("voice") or "af_heart")
-        manner = (message.get("mood"), message.get("avatar"), message.get("kind")), own
+        manner = {name: message.get(name) for name in ("mood", "avatar", "kind", "session")}, own
         for text in sentences(str(message.get("text", ""))):
             with self.lock:
                 self.pending += 1
@@ -146,7 +146,7 @@ class Speaker:
     def generate(self):
         kokoro = None
         while True:
-            generation, text, voice, speed, (mood, own) = self.texts.get()
+            generation, text, voice, speed, (manner, own) = self.texts.get()
             sound = None
             try:
                 if voice != BLEEP and kokoro is None:
@@ -156,7 +156,7 @@ class Speaker:
                 if text is None:
                     emit("ready")
                 elif generation == self.generation:
-                    if mood[1] and not voices.is_heard(HOME, mood[2]):  # in the bubble only: the same time, but silence
+                    if manner["avatar"] and not voices.is_heard(HOME, manner["kind"]):  # in the bubble only: the same time, but silence
                         samples, rate, letters, mouth = bleep.create(text, speed)
                         sound = np.zeros(len(samples) + int(READ_SECONDS * rate), np.float32), rate, letters, mouth
                     elif voice == BLEEP:
@@ -170,7 +170,7 @@ class Speaker:
             if sound is None:
                 self.finished()
             else:
-                self.sounds.put((generation, text, mood, *sound))
+                self.sounds.put((generation, text, manner, *sound))
 
     def play(self):
         import sounddevice as sd
@@ -192,7 +192,7 @@ class Speaker:
 
         while True:
             try:
-                generation, text, mood, samples, rate, letters, mouth = self.sounds.get(timeout=0.1)
+                generation, text, manner, samples, rate, letters, mouth = self.sounds.get(timeout=0.1)
             except queue.Empty:
                 if self.pending == 0:
                     close(abort=False, keep_turn=time.monotonic() - self.last_active < TURN_SECONDS)
@@ -206,7 +206,7 @@ class Speaker:
                         clicks = self.stage.clicks
                         emit("speaking")
                     if current():
-                        self.stage.show(text, letters, mouth, stream.latency, *mood)
+                        self.stage.show(text, letters, mouth, stream.latency, **manner)
                     size = int(rate * BLOCK_SECONDS)
                     for start in range(0, len(samples), size):
                         if self.stage.clicks != clicks:  # the avatar was clicked: enough

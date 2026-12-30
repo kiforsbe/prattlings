@@ -1,12 +1,13 @@
-"""A talking head on the desktop, shared by all sessions.
+"""The talking heads on the desktop: one for each session that has an avatar.
 
-    python avatar.py <speech folder>            shows him, until he is switched off
+    python avatar.py <speech folder>            shows them, until none is left
     python avatar.py <speech folder> --start    starts that as a program of its own, and returns
 
-What Claude is doing, and which avatar that session uses: avatar-state.json in the speech folder,
-from the plugin. What is being said, and by which avatar: shared memory (stage.py). So the head
-changes with the session that is talking. He leaves by himself when he is switched off
-("doing": "gone"), hidden, or when no Claude program is running any more.
+What Claude is doing in a session, and which avatar it uses: avatar-now-<session>.json in the
+speech folder, from the plugin. What is being said, and in which session: shared memory
+(stage.py). The heads stand in one stack, with whoever speaks in front, or each in a place of his
+own. A head leaves when his session switches him off ("doing": "gone") or ends. A click stops the
+talking; when nobody talks it is a poke, and he answers with the next of his "pokes".
 """
 import ctypes
 import json
@@ -29,7 +30,18 @@ CLEAR = "#ff00ff"  # this colour is see-through, and clicks go through it
 PAPER, CLOUD, INK, EDGE = "#f8ecd0", "#e6f0f6", "#2a1712", "#2a1712"
 COLUMNS, LINES, LINGER = 34, 4, 2.5
 SLEEPY_AFTER, WORK_ENDS = 600, 1800
+STEP, SHOWN = 46, 5  # how far each head in a stack looks out behind the one before him, and how many do
+USUAL = {"x": None, "y": None, "size": None, "on_top": True, "through": False, "mirrored": False, "hanging": False}
 FORMAT = 1
+FORGETS, SQUIRMS, SHOW_LASTS = 9, 0.7, 2.6  # seconds: pokes are forgiven, he squirms, a special reaction goes on
+POKES = [[{"say": "Hey!", "mood": "surprised"}, {"say": "Hee hee!", "mood": "happy"}, {"say": "Whoa!", "mood": "surprised", "show": "tumble"}]]
+# What flies off him in a special reaction: small pictures, their colours, and whether they rise or fall.
+BITS = {
+    "hearts": ((".#.#.", "#####", "#####", ".###.", "..#.."), ("#e0526a", "#f08a9a"), -1),
+    "stars": (("..#..", ".###.", "#####", ".###.", "..#.."), ("#f6c945", "#fbe59a"), -1),
+    "sparks": (("..#..", "..#..", "##.##", "..#..", "..#.."), ("#ffe14a", "#ffffff", "#7fe3ff"), 1),
+    "feathers": (("....##", "..####", ".####.", "####..", ".##...", "#....."), ("#fff4dc", "#f0a35c", "#ffd9a0"), 1),
+}
 
 
 def read_json(path):
@@ -60,7 +72,29 @@ def load_avatar(folder):
         rows = pose.get("rows") if isinstance(pose, dict) else None
         if not rows or not all(isinstance(row, int) and row >= 0 for row in rows):
             raise ValueError(f'pose "{name}" needs rows, like [0]')
-    return {**look, "image": str(image)}
+    pokes = look.get("pokes") or POKES
+    if not isinstance(pokes, list) or not all(
+        isinstance(lines, list) and lines and all(isinstance(line, dict) and isinstance(line.get("say"), str) for line in lines)
+        for lines in pokes
+    ):
+        raise ValueError('pokes must be a list of rounds, like [[{"say": "Hey!", "mood": "surprised"}]]')
+    return {**look, "image": str(image), "pokes": pokes}
+
+
+def next_poke(poked, now, pokes, pick=random.choice):
+    """(round, line, when) for a poke after the one before; None while a special reaction goes on.
+
+    A round is one temper, ticklish or grumpy say, picked by chance but never the same twice in a row.
+    """
+    if poked:
+        temper, line, at = poked
+        lines = pokes[temper]
+        if lines[line].get("show") and now - at < SHOW_LASTS:
+            return None
+        if line + 1 < len(lines) and now - at < FORGETS:
+            return temper, line + 1, now
+    others = [index for index in range(len(pokes)) if len(pokes) == 1 or not poked or index != poked[0]]
+    return pick(others), 0, now
 
 
 def motion(kind, age):
@@ -123,6 +157,16 @@ class ProcessEntry(ctypes.Structure):
     ]
 
 
+def process_lives(pid):
+    process = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(pid))
+    if not process:
+        return False
+    code = wintypes.DWORD()
+    ctypes.windll.kernel32.GetExitCodeProcess(wintypes.HANDLE(process), ctypes.byref(code))
+    ctypes.windll.kernel32.CloseHandle(wintypes.HANDLE(process))
+    return code.value == 259
+
+
 def claude_runs():
     kernel32 = ctypes.windll.kernel32
     kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
@@ -139,34 +183,243 @@ def claude_runs():
         kernel32.CloseHandle(snapshot)
 
 
-class Avatar:
+def checked_spot(found, usual):
+    """A place with its options, from what a file holds."""
+    spot = {**usual, **{k: v for k, v in (found if isinstance(found, dict) else {}).items() if k in USUAL}}
+    for name in ("x", "y"):
+        spot[name] = spot[name] if isinstance(spot[name], int) else None
+    spot["size"] = spot["size"] if spot["size"] in (1, 2) else usual["size"]
+    return spot
+
+
+class Crowd:
+    """All heads together: who is there, who is in front, and where they stand."""
+
     def __init__(self, home):
-        self.home = Path(home)
-        self.stage, self.seen = Stage(), 0
+        self.home, self.stage, self.seen = Path(home), Stage(), 0
         self.root = tk.Tk()
         self.root.withdraw()
-        self.root.overrideredirect(True)
+        self.heads, self.order = {}, []  # by session; the order begins with the one in front
+        self.checked, self.missed, self.hidden, self.lonely = {}, 0, True, time.time()
+        self.talker, self.shows = None, voices.show(self.home)
+        self.saying = self.speaker = None  # what anybody says, and a speech program for what heads say themselves
+        found = read_json(self.home / "avatar-place.json") or {}
+        usual = {**USUAL, "size": max(1, round(self.root.winfo_fpixels("1i") / 144))}
+        self.stacked = found.get("stacked") is not False
+        self.stack = checked_spot(found.get("stack") or found, usual)  # before there were stacks it was all one place
+        own = found.get("own")
+        self.own = {key: checked_spot(spot, usual) for key, spot in own.items()} if isinstance(own, dict) else {}
+
+    # --- places
+
+    def spot(self, head):
+        if self.stacked:
+            return self.stack
+        if head.session not in self.own:  # a new one stands beside the others
+            row = sum(other.session in self.own for other in self.heads.values())
+            side = self.side(self.stack, head)
+            wide = head.look["cell"][0] * self.stack["size"] if head.look else 240
+            spot = {**self.stack}
+            if spot["x"] is not None:
+                spot["x"] += side * row * (wide - 10)
+            self.own[head.session] = spot
+        return self.own[head.session]
+
+    def side(self, spot, head):
+        """-1 when a row of heads should grow to the left, because he stands on the right half."""
+        if spot["x"] is None:
+            return -1
+        x0, _, x1, _ = head.work_area(spot)
+        return -1 if spot["x"] + head.look["cell"][0] * spot["size"] / 2 > (x0 + x1) / 2 else 1
+
+    def together(self, head):
+        """The heads that share his place."""
+        return [h for h in self.heads.values() if h.look] if self.stacked else [head]
+
+    def arrange(self, heads=None):
+        """Puts them where they belong, those in front last so that they cover the others."""
+        for session in reversed(self.order):
+            head = self.heads.get(session)
+            if head and head.look and (heads is None or head in heads):
+                head.settle()
+                if not self.hidden:
+                    head.appear()
+
+    def to_front(self, head):
+        if self.order[0] != head.session:
+            self.order.remove(head.session)
+            self.order.insert(0, head.session)
+            if self.stacked:
+                self.arrange()
+            else:
+                head.window.lift()
+
+    def restack(self, stacked):
+        if not stacked:
+            front = self.heads[self.order[0]]
+            if front.look:
+                front.settle()  # so that the stack has a real place to spread out from
+            for session in self.order:
+                self.own.pop(session, None)
+        self.stacked = stacked
+        for head in self.heads.values():
+            head.cells = {}
+            if head.look:
+                self.spot(head)
+        self.arrange()
+        self.keep()
+
+    def keep(self):
+        own = dict(list(self.own.items())[-100:])
+        (self.home / "avatar-place.json").write_text(json.dumps({"stacked": self.stacked, "stack": self.stack, "own": own}))
+
+    # --- life
+
+    def due(self, what, every):
+        now = time.time()
+        if now - self.checked.get(what, 0) < every:
+            return False
+        self.checked[what] = now
+        return True
+
+    def tick(self):
+        try:
+            if not self.live(time.time()):
+                self.root.destroy()
+                return
+        except Exception as error:  # a bad file must not freeze them on the screen
+            log(self.home, f"avatar: {type(error).__name__}: {error}")
+        self.root.after(33, self.tick)
+
+    def live(self, now):
+        if self.due("states", 0.2):
+            if read_json(self.home / "avatar-hidden.json") is True:
+                return False
+            self.gather(now)
+        if self.due("claude", 10):
+            self.missed = 0 if claude_runs() else self.missed + 1
+            if self.missed >= 3:
+                return False
+        if self.heads:
+            self.lonely = now
+        elif now - self.lonely > 5:
+            return False
+        if self.due("screen", 1):
+            hidden = full_screen_program()
+            if hidden != self.hidden:
+                self.hidden = hidden
+                if hidden:
+                    for head in self.heads.values():
+                        head.window.withdraw()
+                else:
+                    self.arrange()
+        news = self.stage.read(self.seen)
+        if news:
+            self.seen, content = news
+            self.saying = content
+            if content:
+                self.talker = self.who_says(content)
+            if self.talker:
+                self.talker.hear(content, now)
+                if content:
+                    self.to_front(self.talker)
+        for head in list(self.heads.values()):
+            head.live(now)
+        return True
+
+    def gather(self, now):
+        found = {}
+        for path in self.home.glob("avatar-now-*.json"):
+            state = read_json(path)
+            if not isinstance(state, dict):
+                continue  # half written: the next look gets it
+            gone = state.get("doing") == "gone" or not state.get("folder")
+            if not gone and state.get("pid") and self.due(path.name, 10):
+                gone = not process_lives(state["pid"])
+            if gone:
+                path.unlink(missing_ok=True)
+            else:
+                found[path.stem.removeprefix("avatar-now-")] = state
+        for session in [s for s in self.heads if s not in found]:
+            self.heads.pop(session).window.destroy()
+            self.order.remove(session)
+            if self.talker and self.talker.session == session:
+                self.talker = None
+            self.arrange()
+        for session, state in found.items():
+            if session not in self.heads:
+                self.heads[session] = Head(self, session)
+                self.order.append(session)
+            head = self.heads[session]
+            head.state = state
+            if head.folder != state["folder"] and state["folder"] not in head.refused:
+                try:
+                    head.wear(state["folder"])
+                    self.arrange()
+                except (ValueError, TypeError, tk.TclError) as error:
+                    head.refused.add(state["folder"])
+                    log(self.home, f"avatar {Path(state['folder']).name}: {error}")
+
+    def who_says(self, content):
+        head = self.heads.get(content.get("session"))
+        if not head:
+            head = next((h for h in self.heads.values() if h.folder == content.get("avatar")), None)
+        return head if head and head.look else None
+
+    def is_talking(self, now):
+        """Whether Claude is being heard; what a poked head says does not count."""
+        said = self.saying
+        return bool(said and said.get("kind") != "poke" and now < said["at"] + (said["letters"] or [0])[-1] + 0.3)
+
+    def speak(self, line):
+        """Says a line of a head's own, in place of the one before. The program leaves after a while of silence."""
+        data = b'{"cmd": "stop"}\n' + json.dumps(line).encode() + b"\n"
+        for _ in range(2):
+            if not self.speaker or self.speaker.poll() is not None:
+                self.speaker = subprocess.Popen(
+                    [sys.executable, str(Path(__file__).with_name("speaker.py")), str(self.home), "15"], stdin=subprocess.PIPE,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW,
+                )
+            try:
+                self.speaker.stdin.write(data)
+                self.speaker.stdin.flush()
+                return
+            except OSError:  # it was just leaving
+                self.speaker = None
+
+    def hide(self):
+        (self.home / "avatar-hidden.json").write_text("true")
+
+    def run(self):
+        self.tick()
+        self.root.mainloop()
+
+
+class Head:
+    def __init__(self, crowd, session):
+        self.crowd, self.session, self.home, self.stage = crowd, session, crowd.home, crowd.stage
+        self.window = self.root = tk.Toplevel(crowd.root)
+        self.window.withdraw()
+        self.window.overrideredirect(True)
         backdrop = os.environ.get("SPOKEN_REPLIES_BACKDROP")  # only for taking test pictures
         if not backdrop:
-            self.root.attributes("-transparentcolor", CLEAR)
-        self.canvas = tk.Canvas(self.root, bg=backdrop or CLEAR, highlightthickness=0, bd=0)
+            self.window.attributes("-transparentcolor", CLEAR)
+        self.canvas = tk.Canvas(self.window, bg=backdrop or CLEAR, highlightthickness=0, bd=0)
         self.canvas.pack(fill="both", expand=True)
-        place = read_json(self.home / "avatar-place.json") or {}
-        self.size = place.get("size") if place.get("size") in (1, 2) else max(1, round(self.root.winfo_fpixels("1i") / 144))
-        self.place = place.get("x"), place.get("y")
-        self.on_top, self.through, self.mirrored, self.hanging = (
-            place.get(name, usual) is True for name, usual in (("on_top", True), ("through", False), ("mirrored", False), ("hanging", False))
-        )
-        self.reachable = True
-        self.folder = self.look = self.speech = self.content = self.state = None
-        self.drawn, self.checked, self.missed, self.hidden = None, {}, 0, True
-        self.pose, self.pose_since, self.blink_at = None, 0, time.time() + 2
-        self.grabbed, self.speaker, self.refused = None, None, set()
-        self.shows, self.lingers = voices.show(self.home), 0
+        self.reachable, self.refused, self.cells = True, set(), {}
+        self.folder = self.look = self.speech = self.content = self.state = self.drawn = self.grabbed = None
+        self.pose, self.pose_since, self.blink_at, self.lingers = None, 0, time.time() + random.uniform(1, 4), 0
+        self.poked = None  # (round, line, when)
+        self.breath_from = random.uniform(0, 3)  # so that a stack does not breathe in step
         self.canvas.bind("<Button-1>", self.grab)
         self.canvas.bind("<B1-Motion>", self.drag)
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.canvas.bind("<Button-3>", self.menu)
+
+    spot = property(lambda self: self.crowd.spot(self))
+    size, on_top, through, mirrored, hanging = (
+        property(lambda self, name=name: self.spot[name]) for name in ("size", "on_top", "through", "mirrored", "hanging")
+    )
 
     # --- pictures and place
 
@@ -179,14 +432,11 @@ class Avatar:
         for name, pose in look["poses"].items():
             if max([*pose["rows"], *pose.get("blink", [])]) >= rows:
                 raise ValueError(f'pose "{name}" uses a row the picture does not have')
-        self.folder, self.look, self.sheet, self.cells, self.drawn = folder, look, sheet, {}, None
-        self.settle()
-        if not self.hidden:
-            self.appear()
+        self.folder, self.look, self.sheet, self.cells, self.drawn, self.poked = folder, look, sheet, {}, None, None
 
-    def cell(self, row, column, part):
+    def cell(self, row, column, part, hanging, mirrored):
         """The part of a cell that breathes, or the still part below it."""
-        key = row, column, part
+        key = row, column, part, hanging, mirrored
         if key not in self.cells:
             width, height = self.look["cell"]
             still = min(height - 1, max(0, int(self.look.get("still", 0))))
@@ -196,7 +446,7 @@ class Avatar:
                 self.root.tk.call(
                     image, "copy", self.sheet, "-from", column * width, row * height + top, (column + 1) * width,
                     row * height + bottom, "-to", 0, 0, "-zoom", self.size,
-                    "-subsample", -1 if self.mirrored else 1, -1 if self.hanging else 1,
+                    "-subsample", -1 if mirrored else 1, -1 if hanging else 1,
                 )
             self.cells[key] = image
         return self.cells[key]
@@ -204,13 +454,19 @@ class Avatar:
     def settle(self):
         """Puts the window where he stands, with room for the bubble above him, or below at the top."""
         wide, high = (n * self.size for n in self.look["cell"])
-        left, top = self.root.winfo_vrootx(), self.root.winfo_vrooty()
         user32 = ctypes.windll.user32
         left, top, across, down = (user32.GetSystemMetrics(n) for n in (76, 77, 78, 79))
-        x, y = self.place
+        spot = self.spot
+        x, y = spot["x"], spot["y"]
         if x is None or y is None:  # the lower right corner of the main screen, above the task bar
             x, y = self.root.winfo_screenwidth() - wide - 40, self.root.winfo_screenheight() - high - 60
-        self.place = min(max(x, left), left + across - wide), min(max(y, top), top + down - high)
+        spot["x"], spot["y"] = min(max(x, left), left + across - wide), min(max(y, top), top + down - high)
+        # Those behind the first in a stack look out from behind him, towards the middle of the screen.
+        rank = min(self.crowd.order.index(self.session), SHOWN) if self.crowd.stacked else 0
+        self.place = (
+            spot["x"] + self.crowd.side(spot, self) * rank * STEP * self.size,
+            spot["y"] + (1 if self.hanging else -1) * rank * 6 * self.size,
+        )
         self.font = ("Consolas", -14 * self.size, "bold")
         self.line = 18 * self.size
         self.letter = math.ceil(self.root.tk.call("font", "measure", self.font, "m" * 40) / 40)
@@ -228,37 +484,65 @@ class Avatar:
         self.root.geometry("{}x{}{:+d}{:+d}".format(*window, self.place[0] - self.x, self.place[1] - self.y))
         self.drawn = None
 
-    def keep_place(self):
-        (self.home / "avatar-place.json").write_text(json.dumps({
-            "x": self.place[0], "y": self.place[1], "size": self.size, "on_top": self.on_top, "through": self.through,
-            "mirrored": self.mirrored, "hanging": self.hanging,
-        }))
-
     def grab(self, event):
-        self.grabbed = event.x_root, event.y_root, *self.place, False
+        self.grabbed = event.x_root, event.y_root, self.spot["x"], self.spot["y"], False
+        self.may_move = bool(event.state & 0x4)  # Ctrl, so that a poke never shifts him
 
     def drag(self, event):
-        if self.grabbed:
+        if self.grabbed and self.may_move:
             x, y, from_x, from_y, moved = self.grabbed
             if moved or abs(event.x_root - x) + abs(event.y_root - y) > 5:
                 self.grabbed = x, y, from_x, from_y, True
-                self.place = from_x + event.x_root - x, from_y + event.y_root - y
-                self.root.geometry("{:+d}{:+d}".format(self.place[0] - self.x, self.place[1] - self.y))
+                across, down = from_x + event.x_root - x - self.spot["x"], from_y + event.y_root - y - self.spot["y"]
+                self.spot["x"] += across
+                self.spot["y"] += down
+                for head in self.crowd.together(self):
+                    head.place = head.place[0] + across, head.place[1] + down
+                    head.window.geometry("{:+d}{:+d}".format(head.place[0] - head.x, head.place[1] - head.y))
 
     def release(self, _):
         if self.grabbed and self.grabbed[4]:
-            self.settle()
-            self.keep_place()
-        elif self.grabbed:
+            self.crowd.arrange(self.crowd.together(self))
+            self.crowd.keep()
+        elif self.grabbed and self.crowd.is_talking(time.time()):
             self.stage.click()
+        elif self.grabbed:
+            self.poke(time.time())
         self.grabbed = None
+
+    def poke(self, now):
+        """He feels it at once; the words follow as soon as the speech program is there."""
+        poked = next_poke(self.poked, now, self.look["pokes"])
+        if not poked:
+            return
+        self.poked = poked
+        line = self.look["pokes"][poked[0]][poked[1]]
+        mood = line.get("mood", "surprised")
+        self.content, self.speech = None, (mood, now, now + 1)
+        self.crowd.to_front(self)
+        self.crowd.speak({**self.line_of_his(line["say"][:200], mood), "kind": "poke"})
+
+    def line_of_his(self, text, mood):
+        return {
+            "cmd": "say", "text": text, "voice": self.look.get("voice", voices.BLEEP), "mood": mood,
+            "avatar": self.folder, "session": self.session, "bleep": self.look.get("bleep"),
+        }
 
     def menu(self, event):
         menu, corners = tk.Menu(self.root, tearoff=0), tk.Menu(self.root, tearoff=0)
+        label = str((self.state or {}).get("label") or "")[:40]
+        menu.add_command(label=" · ".join(filter(None, (self.look["name"], label))), state="disabled")
+        menu.add_separator()
         menu.add_command(label="Stop talking", command=self.stage.click)
+        self.stacked = tk.BooleanVar(self.root, self.crowd.stacked)
+        menu.add_checkbutton(
+            label="Stack the avatars", variable=self.stacked, command=lambda: self.crowd.restack(not self.crowd.stacked),
+        )
         menu.add_separator()
         for name, right, low in (("Top left", 0, 0), ("Top right", 1, 0), ("Bottom left", 0, 1), ("Bottom right", 1, 1)):
             corners.add_command(label=name, command=lambda right=right, low=low: self.go_to(right, low))
+        corners.add_separator()
+        corners.add_command(label="Or hold Ctrl and drag", state="disabled")
         menu.add_cascade(label="Move to", menu=corners)
         menu.add_command(label="Smaller" if self.size == 2 else "Larger", command=lambda: self.change("size", 3 - self.size))
         menu.add_cascade(label="Voice", menu=self.voice_menu())
@@ -273,14 +557,14 @@ class Avatar:
         self.ticks = {}
         for label, name in (
             ("Mirror", "mirrored"), ("Hang upside down", "hanging"), ("Always on top", "on_top"),
-            ("Click through (hold Ctrl to reach him)", "through"),
+            ("Click through (Ctrl reaches him)", "through"),
         ):
             self.ticks[name] = tk.BooleanVar(self.root, getattr(self, name))
             menu.add_checkbutton(
                 label=label, variable=self.ticks[name], command=lambda name=name: self.change(name, not getattr(self, name)),
             )
         menu.add_separator()
-        menu.add_command(label="Hide", command=self.hide)
+        menu.add_command(label="Hide", command=self.crowd.hide)
         menu.tk_popup(event.x_root, event.y_root)
 
     def voice_menu(self):
@@ -304,131 +588,76 @@ class Avatar:
 
     def keep_show(self):
         (self.home / "avatar-show.json").write_text(json.dumps(self.show.get()))
-        self.shows = self.show.get()
+        self.crowd.shows = self.show.get()
 
     def speak_as(self, voice):
         """Remembers the voice for this avatar, and lets him try it."""
         voices.choose(self.home, self.folder, voice)
         self.stage.click()
-        line = {
-            "cmd": "say", "text": "This is how I sound now.", "voice": self.look.get("voice", voices.BLEEP), "mood": "happy",
-            "avatar": self.folder, "bleep": self.look.get("bleep"),
-        }
-        # A speech program for this one line; it leaves by itself two seconds later.
-        self.trial = subprocess.Popen(
-            [sys.executable, str(Path(__file__).with_name("speaker.py")), str(self.home), "2"], stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW,
-        )
-        self.trial.stdin.write(json.dumps(line).encode() + b"\n")
-        self.trial.stdin.flush()
+        self.crowd.speak(self.line_of_his("This is how I sound now.", "happy"))
 
     def change(self, name, value):
-        setattr(self, name, value)
-        self.cells = {}
+        self.spot[name] = value
+        for head in self.crowd.together(self):
+            head.cells = {}
         if name == "hanging":  # from the upper edge of the screen, or back on his feet
             self.go_to(None, 0 if value else 1)
         else:
-            self.settle()
-            self.keep_place()
-        self.dress()
+            self.crowd.arrange(self.crowd.together(self))
+            self.crowd.keep()
 
     def go_to(self, right, low):
         """A corner of the screen he is on, above the task bar; `right` None keeps him where he is across."""
-        x0, y0, x1, y1 = self.work_area()
+        x0, y0, x1, y1 = self.work_area(self.spot)
         wide, high = (n * self.size for n in self.look["cell"])
-        x = self.place[0] if right is None else x1 - wide - 20 if right else x0 + 20
-        self.place = x, y1 - high if low else y0 + (0 if self.hanging else 20)
-        self.settle()
-        self.keep_place()
+        if right is not None:
+            self.spot["x"] = x1 - wide - 20 if right else x0 + 20
+        self.spot["y"] = y1 - high if low else y0 + (0 if self.hanging else 20)
+        self.crowd.arrange(self.crowd.together(self))
+        self.crowd.keep()
 
-    def work_area(self):
+    def work_area(self, spot):
         class Monitor(ctypes.Structure):
             _fields_ = [("size", wintypes.DWORD), ("all", wintypes.RECT), ("work", wintypes.RECT), ("flags", wintypes.DWORD)]
 
         user32 = ctypes.windll.user32
         user32.MonitorFromPoint.argtypes, user32.MonitorFromPoint.restype = [wintypes.POINT, wintypes.DWORD], wintypes.HANDLE
-        middle = wintypes.POINT(*(int(at + n * self.size / 2) for at, n in zip(self.place, self.look["cell"])))
+        middle = wintypes.POINT(*(int(at + n * spot["size"] / 2) for at, n in zip((spot["x"], spot["y"]), self.look["cell"])))
         monitor = Monitor(size=ctypes.sizeof(Monitor))
         user32.GetMonitorInfoW(wintypes.HANDLE(user32.MonitorFromPoint(middle, 2)), ctypes.byref(monitor))
         return monitor.work.left, monitor.work.top, monitor.work.right, monitor.work.bottom
 
-    def hide(self):
-        (self.home / "avatar-hidden.json").write_text("true")
-        self.root.destroy()
-
     # --- life
 
-    def due(self, what, every):
-        now = time.time()
-        if now - self.checked.get(what, 0) < every:
-            return False
-        self.checked[what] = now
-        return True
+    def hear(self, content, now):
+        """A sentence of his begins, or (None) the talking stops."""
+        finished = self.speech and now >= self.speech[2] - 0.3
+        if content or not finished:
+            self.content = content
+        else:
+            self.lingers = now + 1.5  # time to read the last words
+        if content:
+            self.lingers = 0
+            end = content["at"] + (content["letters"] or [0])[-1]
+            mood = content.get("mood") or ("working" if content.get("kind") == "thought" else None)
+            same = self.speech and self.speech[0] == mood and now < self.speech[2] + LINGER
+            self.speech = mood, self.speech[1] if same else content["at"], end
+        elif self.speech and not finished:
+            self.speech = *self.speech[:2], now  # cut off
 
-    def tick(self):
-        try:
-            if not self.live():
-                self.root.destroy()
-                return
-        except tk.TclError:
-            return
-        except Exception as error:  # a bad file must not freeze him on the screen
-            log(self.home, f"avatar: {type(error).__name__}: {error}")
-        self.root.after(33, self.tick)
-
-    def live(self):
-        now = time.time()
-        if self.due("state", 0.2):
-            self.state = read_json(self.home / "avatar-state.json") or self.state or {}
-            if self.state.get("doing") == "gone" or read_json(self.home / "avatar-hidden.json"):
-                return False
-        if self.due("claude", 10):
-            self.missed = 0 if claude_runs() else self.missed + 1
-            if self.missed >= 3:
-                return False
-        if self.due("screen", 1):
-            hidden = full_screen_program()
-            if hidden != self.hidden:
-                self.hidden = hidden
-                self.root.withdraw() if hidden or not self.look else self.appear()
-        if self.through and not self.hidden:
-            if self.reachable != bool(ctypes.windll.user32.GetAsyncKeyState(0x11) & 0x8000):
-                self.dress()
-        news = self.stage.read(self.seen)
-        if news:
-            self.seen, content = news
-            finished = self.speech and now >= self.speech[2] - 0.3
-            if content or not finished:
-                self.content = content
-            else:
-                self.lingers = now + 1.5  # time to read the last words
-            if content:
-                self.lingers = 0
-                end = self.content["at"] + (self.content["letters"] or [0])[-1]
-                is_thought = self.content.get("kind") == "thought"
-                mood = self.content.get("mood") or ("working" if is_thought else None)
-                self.speaker = self.content.get("avatar")
-                same = self.speech and self.speech[0] == mood and now < self.speech[2] + LINGER
-                self.speech = mood, self.speech[1] if same else self.content["at"], end
-            elif self.speech and not finished:
-                self.speech = *self.speech[:2], now  # cut off
+    def live(self, now):
         if self.lingers and now > self.lingers:
             self.content, self.lingers = None, 0
-        speaking = self.content or (self.speech and now < self.speech[2] + LINGER)
-        folder = (self.speaker if speaking else None) or self.state.get("folder")
-        if folder and folder != self.folder and folder not in self.refused:
-            try:
-                self.wear(folder)
-            except (ValueError, TypeError, tk.TclError) as error:
-                self.refused.add(folder)
-                log(self.home, f"avatar {Path(folder).name}: {error}")
-        if self.look and not self.hidden:
-            self.draw(now)
-        return True
+        if not self.look or self.crowd.hidden:
+            return
+        if self.through and self.reachable != bool(ctypes.windll.user32.GetAsyncKeyState(0x11) & 0x8000):
+            self.dress()
+        self.draw(now)
 
     def appear(self):
         self.root.deiconify()
         self.dress()
+        self.root.lift()
 
     def dress(self):
         """On top or not; never takes the keyboard; not in the task bar or Alt+Tab; clicks may go through him."""
@@ -455,23 +684,52 @@ class Avatar:
             into = now - self.content["at"]
             talking = self.columns > 1 and any(a <= into < b for a, b in self.content["mouth"])
             said = sum(at <= into for at in self.content["letters"])
-        breath = 1 if name != "asleep" and now % 3.4 < 1.5 or name == "asleep" and now % 5 < 2.4 else 0
+        breath = 1 if name != "asleep" and (now + self.breath_from) % 3.4 < 1.5 or name == "asleep" and (now + self.breath_from) % 5 < 2.4 else 0
         across, down = motion(pose.get("move"), age)
-        text = bubble_lines(self.content["text"], said) if self.content and said and self.shows != "voice" else None
-        frame = row, int(talking), breath, across, down, repr(text)
+        temper, line, at = self.poked or (0, 0, 0)
+        since_poke, poke = now - at, self.look["pokes"][temper][line]
+        if since_poke < SQUIRMS:
+            across += (0, 3, 1, -2, -3, -1)[int(since_poke / 0.05) % 6]
+        show = poke.get("show") if since_poke < SHOW_LASTS else None
+        hanging = self.hanging != (show == "tumble" and since_poke > 0.3)
+        mirrored = self.mirrored != (show == "spin" and int(since_poke / 0.13) % 2 == 1)
+        bits = poke.get("bits") if show and poke.get("bits") in BITS else None
+        text = bubble_lines(self.content["text"], said) if self.content and said and self.crowd.shows != "voice" else None
+        frame = row, int(talking), breath, across, down, hanging, mirrored, bits and int(since_poke * 20), repr(text)
         if frame == self.drawn:
             return
         self.drawn = frame
         self.canvas.delete("all")
         still = int(self.look.get("still", 0)) * self.size
-        way = -1 if self.hanging else 1  # upside down, up is down
+        way = -1 if hanging else 1  # upside down, up is down
         x, y = self.x + across * self.size, self.y + way * down * self.size
         high = self.look["cell"][1] * self.size
-        lower, upper = (y, y + still) if self.hanging else (y + high - still, y)
-        self.canvas.create_image(x, lower, image=self.cell(row, int(talking), "lower"), anchor="nw")
-        self.canvas.create_image(x, upper + way * breath * 2 * self.size, image=self.cell(row, int(talking), "upper"), anchor="nw")
+        lower, upper = (y, y + still) if hanging else (y + high - still, y)
+        self.canvas.create_image(x, lower, image=self.cell(row, int(talking), "lower", hanging, mirrored), anchor="nw")
+        self.canvas.create_image(x, upper + way * breath * 2 * self.size, image=self.cell(row, int(talking), "upper", hanging, mirrored), anchor="nw")
+        if bits:
+            self.fly(bits, since_poke)
         if text:
             self.bubble(*text, self.content.get("kind") == "thought")
+
+    def fly(self, bits, age):
+        """Hearts, feathers and the like come off him and rise, or fall."""
+        picture, colours, way = BITS[bits]
+        wide, high = self.look["cell"]
+        dot = 3 * self.size
+        for n in range(9):
+            t = age - n * 0.17
+            if not 0 < t < 1.2:
+                continue
+            across = wide * (0.5 + (0.12 + 0.3 * t) * math.cos(n * 2.4)) + 5 * math.sin(6 * t + n)
+            down = high * (0.4 + way * 0.32 * t) + 14 * math.sin(n * 1.7)
+            left, top = self.x + round(across) * self.size, self.y + round(down) * self.size
+            for edge, colour in ((2 * self.size, EDGE), (0, colours[n % len(colours)])):  # the dark edge lies below
+                for row, signs in enumerate(picture):
+                    for column, sign in enumerate(signs):
+                        if sign == "#":
+                            x, y = left + column * dot, top + row * dot
+                            self.canvas.create_rectangle(x - edge, y - edge, x + dot + edge, y + dot + edge, fill=colour, width=0)
 
     def bubble(self, said, rows, columns, is_thought):
         """A bubble that fits its text, with a tail for words and small puffs for thoughts."""
@@ -508,10 +766,6 @@ class Avatar:
         for i, line in enumerate(said):
             self.canvas.create_text(left + 12 * s, top + 9 * s + i * self.line, text=line, anchor="nw", fill=INK, font=self.font)
 
-    def run(self):
-        self.tick()
-        self.root.mainloop()
-
 
 def log(home, text):
     with open(Path(home) / "speech.log", "a", encoding="utf8") as file:
@@ -538,7 +792,7 @@ def main():
         return  # he is there already
     ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
     try:
-        Avatar(home).run()
+        Crowd(home).run()
     except Exception as error:
         log(home, f"avatar: {type(error).__name__}: {error}")
         raise

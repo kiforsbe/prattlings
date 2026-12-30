@@ -94,6 +94,30 @@ class Avatars(unittest.TestCase):
         self.assertLessEqual(columns, avatar.COLUMNS)
 
 
+class Pokes(unittest.TestCase):
+    ROUNDS = [[{"say": "a"}, {"say": "b", "show": "spin"}], [{"say": "c"}]]
+
+    def test_a_round_goes_on_until_its_special_end_and_then_changes(self):
+        first = avatar.next_poke(None, 100, self.ROUNDS, min)
+        self.assertEqual(first, (0, 0, 100))
+        last = avatar.next_poke(first, 101, self.ROUNDS, min)
+        self.assertEqual(last, (0, 1, 101))
+        self.assertIsNone(avatar.next_poke(last, 102, self.ROUNDS, min))
+        self.assertEqual(avatar.next_poke(last, 104, self.ROUNDS, min), (1, 0, 104))
+
+    def test_he_forgives_after_a_while(self):
+        self.assertEqual(avatar.next_poke((0, 0, 100), 120, self.ROUNDS, min), (1, 0, 120))
+        self.assertEqual(avatar.next_poke((0, 0, 100), 120, self.ROUNDS[:1], min), (0, 0, 120))
+
+    def test_the_avatars_use_only_faces_and_shows_that_exist(self):
+        for name in ("robot", "owl"):
+            look = avatar.load_avatar(Avatars.FOLDER / name)
+            for line in (line for lines in look["pokes"] for line in lines):
+                self.assertIn(line["mood"], look["poses"])
+                self.assertIn(line.get("show"), (None, "tumble", "spin"))
+                self.assertIn(line.get("bits"), (None, *avatar.BITS))
+
+
 class Voices(unittest.TestCase):
     def test_a_choice_belongs_to_one_avatar_and_can_be_undone(self):
         with tempfile.TemporaryDirectory() as home:

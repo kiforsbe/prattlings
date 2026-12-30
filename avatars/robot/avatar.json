@@ -9,6 +9,26 @@
   "cell": [240, 240],
   "still": 33,
   "head": [93, 2],
+  "pokes": [
+    [
+      { "say": "Hee hee! That tickles!", "mood": "happy" },
+      { "say": "Ha ha! Not the lamp!", "mood": "happy" },
+      { "say": "Stop, stop! My bolts are laughing!", "mood": "surprised" },
+      { "say": "Hoo hoo! I give up!", "mood": "happy", "show": "tumble", "bits": "stars" }
+    ],
+    [
+      { "say": "Did you just press me?", "mood": "curious" },
+      { "say": "I am not a button.", "mood": "determined" },
+      { "say": "I'm telling Claude about this.", "mood": "determined" },
+      { "say": "Oh no. Something came loose.", "mood": "worried", "show": "spin", "bits": "sparks" }
+    ],
+    [
+      { "say": "Oh, hello there!", "mood": "hello" },
+      { "say": "I like you too.", "mood": "sheepish" },
+      { "say": "You are my favourite human.", "mood": "happy" },
+      { "say": "Beep beep! Best day ever!", "mood": "proud", "show": "spin", "bits": "hearts" }
+    ]
+  ],
   "poses": {
     "idle": { "rows": [0], "blink": [1] },
     "hello": { "rows": [2], "blink": [3], "move": "nod" },

@@ -15,7 +15,7 @@ Claude's reply ─► hooks/register.tsx ─► Haiku (Smart only) ─► speake
 | `hooks/settings.ts` | Changes one line of Claude's settings (hidden feature) |
 | `speaker/speaker.py` | Text to sound with Kokoro, and playback |
 | `speaker/bleep.py` | The bleep voice: rhythm, tune and sound |
-| `speaker/avatar.py` | The character on the desktop, a program of its own |
+| `speaker/avatar.py` | The characters on the desktop, one program for all sessions: `Crowd` holds a `Head` for each |
 | `speaker/voices.py` | What was chosen in the avatar's menu: his voice (`avatar-voices.json`), and voice, bubbles or both (`avatar-show.json`) |
 | `speaker/stage.py` | Shared memory: what is being said right now |
 | `hooks/avatars.ts`, `avatars/` | Finds avatars; the avatars themselves |
@@ -50,7 +50,10 @@ One process for all sessions, started by whichever session needs it and kept sin
 - Speech programs put each sentence in shared memory with its letters, mouth movements, feeling and
   the avatar's folder. The real voices' mouth movements are read off their sound; the bleeps know
   theirs.
-- The plugin writes what Claude is doing to `avatar-state.json`: working, waiting for an answer,
+- The plugin writes what Claude is doing to `avatar-now-<session>.json`: working, waiting for an answer,
   idle. No text goes there.
-- A click raises a counter in the shared memory, which stops the program that is speaking.
-- `avatar-place.json` holds his place and options; `avatar-hidden.json` says he was hidden.
+- A click raises a counter in the shared memory, which stops the program that is speaking. When
+  nobody speaks it is a poke: the head answers with the next of the `pokes` in its `avatar.json`,
+  through a speech program of its own that leaves after 15 seconds of silence.
+- A head leaves when its session switches it off or ends, or when the session's process is gone.
+- `avatar-place.json` holds the place and options of the stack, and of each session's head when they are split; `avatar-hidden.json` says he was hidden.

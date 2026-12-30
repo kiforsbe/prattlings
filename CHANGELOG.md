@@ -8,6 +8,10 @@ Notable changes to Spoken replies are recorded here.
 
 - The voice of an avatar can be changed from its right-click menu.
 - An avatar can be heard, read, or both, or think in silent bubbles.
+- Every session has its own head. They stand in a stack with the speaker in front, or each in his own place.
+- Avatars react to being clicked, in different tempers and with a special reaction at the end.
+- Plain voices can be picked in the Avatar menu, for each session.
+- Avatars are dragged with Ctrl held down, so that a click never shifts them.
 
 ### Fixed
 

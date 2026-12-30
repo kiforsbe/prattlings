@@ -9,6 +9,26 @@
   "cell": [240, 240],
   "still": 33,
   "head": [104, 50],
+  "pokes": [
+    [
+      { "say": "Hoo hoo! That tickles!", "mood": "happy" },
+      { "say": "Not under the wing!", "mood": "surprised" },
+      { "say": "Hoo hoo hoo! I can't breathe!", "mood": "happy" },
+      { "say": "Hooooo! There I go!", "mood": "happy", "show": "tumble", "bits": "feathers" }
+    ],
+    [
+      { "say": "Hoo did that?", "mood": "surprised" },
+      { "say": "Mind the feathers, please.", "mood": "worried" },
+      { "say": "I have claws, you know.", "mood": "determined" },
+      { "say": "Now look what you did!", "mood": "worried", "show": "spin", "bits": "feathers" }
+    ],
+    [
+      { "say": "Were you looking for me?", "mood": "curious" },
+      { "say": "A little to the left. Yes, there.", "mood": "happy" },
+      { "say": "You are rather good at this.", "mood": "sheepish" },
+      { "say": "Wise owls love a good scratch!", "mood": "proud", "show": "spin", "bits": "hearts" }
+    ]
+  ],
   "poses": {
     "idle": { "rows": [0], "blink": [1] },
     "hello": { "rows": [2], "blink": [3], "move": "nod" },

@@ -25,6 +25,7 @@ avatars/
 | `still` | Rows at the bottom that stay put while the rest breathes. |
 | `head` | `[x, y]` in the cell where the speech bubble points. |
 | `poses` | See below. |
+| `pokes` | Optional, what he does when clicked. See below. |
 | `about`, `credit` | For people who read the file. |
 
 ## The sheet
@@ -50,6 +51,22 @@ back to it.
 | `curious` | Claude needs an answer |
 | `worried` | A reply ended in an error |
 | `happy`, `surprised`, `sorry`, `proud`, `curious`, `sheepish`, `determined`, `worried` | Haiku picks one for each sentence, with Replies or Thoughts on Smart |
+
+## Pokes
+
+```json
+"pokes": [
+  [
+    { "say": "Hee hee! That tickles!", "mood": "happy" },
+    { "say": "Hoo hoo! I give up!", "mood": "happy", "show": "tumble", "bits": "stars" }
+  ]
+]
+```
+
+A list of rounds, each one temper: ticklish, grumpy, flattered. One is picked by chance, and each
+click brings its next line. After nine quiet seconds, or at the end, another round begins. `mood`
+is a pose. `show` is a special reaction, `tumble` (upside down) or `spin`, and `bits` is what flies
+off him meanwhile: `hearts`, `stars`, `sparks` or `feathers`.
 
 How the two characters here were drawn: `tools/art/make-avatars.py` and the prompts beside its
 pictures in `tools/art/source`.
