@@ -336,7 +336,7 @@ They always look at each other, without a setting for it:
 - **You are always the other way round than he is.** Mirror him in his menu, or drag him to the other side of the screen, and
   you turn as well and change to the side across from him. When you turn to another avatar, the same is worked out for that one.
 - **As drawn means looking to the right.** An avatar that looks straight ahead does not seem to face anybody, mirrored or not. So
-  `make-avatar` can draw a character turned a little to the right, with `"facing": "right"`.
+  `make-avatar` can draw a character at a slight angle, the way Baron Soot sits: turned to the right, with the whole face still visible, with `"facing": "right"`.
 - An avatar that was drawn looking to the left says so with `"facing": "left"` in his `avatar.json`, and the rule is applied to
   where he looks, not to whether he is mirrored.
 

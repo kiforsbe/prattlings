@@ -43,8 +43,10 @@ STYLES = {
 COLOURS = {"magenta": "#FF00FF", "green": "#00FF00"}
 FACING = {
     "front": "Seen from the front, head and upper body, looking at the viewer.",
-    "right": "Head and upper body turned about 35 degrees towards the RIGHT edge of the picture, in three-quarter view; the nose points and "
-             "both eyes look to the right, at somebody who stands there. Both eyes and the whole mouth stay clearly visible.",
+    "right": "Sitting at a slight angle: shoulders and body turned about 30 degrees towards the RIGHT edge of the picture, the head turned "
+             "only about 15 to 20 degrees that way and tilted a little, relaxed. NOT a profile: both eyes, both cheeks and the whole mouth are "
+             "clearly visible. The eyes look slightly to the right, past the viewer, as in a talk with somebody who sits there while the "
+             "viewer is part of it too.",
 }
 AVOID = {"magenta": "magenta, purple or strong pink", "green": "green"}
 ONCE = "Use the built-in image_gen tool exactly once{}. Do not run shell commands or edit files."
