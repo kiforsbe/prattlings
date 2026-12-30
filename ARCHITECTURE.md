@@ -75,7 +75,7 @@ The folders follow that: `host/` knows nothing of Claude, and what only the plug
 | `host/screen.py` | The line to `avatar.py`, which the host starts and ends |
 | `host/avatar.py`, `head.py`, `figure.py` | The characters on the desktop |
 | `host/you.py` | The avatar of the person: across from the one spoken to, with the person's words |
-| `host/table.py`, `host/props/` | The table that the two sit at, and the megaphone. `tools/art/make-props.py` makes their pictures |
+| `host/table.py`, `host/props/` | The table that the two sit at. `tools/art/make-props.py` makes the pictures |
 | `host/window.py` | Keeps all of these on top of other windows, but behind the task bar |
 | `host/thing.py` | What a cat pushes off the edge: a small window that falls down the screen |
 | `host/listening.py` | Being spoken to: to whom, who is silent meanwhile, and where the words go |

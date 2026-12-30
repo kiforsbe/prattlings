@@ -16,7 +16,7 @@ CELL = 240
 COLOURS = 60
 INK = (24, 10, 12)
 EDITS = (
-    "open", "blink", "up", "worried", "happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined", "asleep",
+    "open", "blink", "up", "worried", "happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined", "asleep", "megaphone",
 )
 
 # block: generated pixels for one real one. The boxes are parts of a picture, from 0 to 420 both ways.
@@ -157,9 +157,16 @@ def make(name, look):
         *(pose(edit, edit) for edit in EDITS[4:11]),  # 6 happy ... 12 determined
         pose("worried", "asleep"),  # 13 worried
         pose("asleep", "asleep", cells["asleep"]),  # 14 asleep
+        np.hstack([cells["megaphone"]] * 2),  # 15 with a megaphone, which hides his mouth
     ])
     out = HERE.parent.parent / "avatars" / name / "sheet.png"
-    Image.fromarray(sheet).quantize(255, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(out, optimize=True)
+    # The colours of the figure only; the last number of the palette is the see-through one.
+    clear = sheet[..., 3] == 0
+    palette = Image.fromarray(sheet[~clear][None, :, :3]).quantize(255, method=Image.Quantize.MEDIANCUT, kmeans=2)
+    flat = Image.fromarray(sheet[..., :3]).quantize(palette=palette, dither=Image.Dither.NONE)
+    result = Image.fromarray(np.where(clear, 255, np.array(flat)).astype(np.uint8))
+    result.putpalette((flat.getpalette() + [0] * 768)[:765] + [0, 0, 0])
+    result.save(out, optimize=True, transparency=255)
     check = np.array(Image.open(out).convert("RGBA"))
     assert set(np.unique(check[..., 3])) <= {0, 255}, "soft edges"
     print(name, sheet.shape[1::-1], "colours:", len(np.unique(sheet[sheet[..., 3] > 0], axis=0)), out.stat().st_size, "bytes")

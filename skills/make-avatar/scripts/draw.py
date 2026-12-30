@@ -15,6 +15,7 @@ character.json says who it is:
     "fixed"       what never changes, as "hair, glasses, ears and beard"
     "free"        what may move with a feeling, as "both arms and hands"
     "style"       one of the styles below, or your own words for how it is painted; "ink" when there is none
+    "hand"        what it holds a megaphone with, when that is no hand: "paw", "wing"
     "background"  "magenta", or "green" when there is pink or purple in the figure
     "facing"      "front", or "right": turned a little that way, for one who talks to somebody beside him
     "photo"       a picture beside character.json to draw after. It is sent to the image model!
@@ -71,7 +72,12 @@ FEELINGS = {
     "determined": ("DETERMINED: eyebrows slant steeply down over bright eyes, mouth firmly closed", "ready to start, clenched"),
     "asleep": ("ASLEEP: both eyes closed in relaxed downward curves, a tiny smile", "relaxed, at rest"),
 }
-FACES = [*CHANGES, *FEELINGS]
+MEGAPHONE = (
+    "SHOUTING through a megaphone: one {hand} holds a red megaphone with a cream-white band by its grip, firmly and naturally. Its small end "
+    "is right at the open mouth and hides it, the wide horn points to the RIGHT and a little up. Eyebrows raised, eyes wide open and "
+    "visible, full of zeal"
+)
+FACES = [*CHANGES, *FEELINGS, "megaphone"]
 
 
 def first_prompt(who):
@@ -99,6 +105,10 @@ Image 1: a finished drawn character, {who["who"]}. """
     if face in CHANGES:
         return start + f"""Return exactly the same picture: same size, same position, {same}, with ONE change: {CHANGES[face]}.
 Head shape and tilt, {who["fixed"]}, clothes, body and {who["free"]} stay exactly where and as they are. No text. Everything else does not change at all."""
+    if face == "megaphone":
+        return start + f"""Draw the same character in the same picture, now {MEGAPHONE.format(hand=who.get("hand", "hand"))}.
+Must stay exactly the same: picture size, the position, size, tilt and outline of the HEAD with {who["fixed"]}, the clothes, {same}, the flat straight cut at the bottom. Free to change: eyes, eyebrows, and {who["free"]}.
+The whole megaphone is inside the picture, with clear background around it. No text, no letters, no sound waves, no shadow, nothing else outside the outline of the character."""
     feeling, gesture = FEELINGS[face]
     gesture = who.get("gestures", {}).get(face) or f"{who['free']}: {gesture}"
     return start + f"""Draw the same character in the same picture with a new emotion and new BODY LANGUAGE, strong and easy to read at small size: {feeling}. Body language: {gesture}.

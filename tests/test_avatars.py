@@ -54,7 +54,7 @@ class Avatars(unittest.TestCase):
             look = figure.load_avatar(self.FOLDER / name)
             self.assertLessEqual({
                 "idle", "hello", "working", "happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined",
-                "worried", "asleep",
+                "worried", "asleep", "megaphone",
             }, set(look["poses"]))
 
     def test_a_broken_avatar_says_what_is_wrong(self):
@@ -149,10 +149,6 @@ class Sleep(unittest.TestCase):
     def test_there_is_a_picture_of_every_table(self):
         for name, widths in figure.TABLES.items():
             self.assertEqual((Path(figure.__file__).parent / "props" / f"{name}.png").is_file(), widths is not None, name)
-
-    def test_a_megaphone_comes_up_and_goes_down(self):
-        heights = [round(figure.megaphone_height(now, 10, 20), 1) for now in (9, 10.15, 15, 20.15, 21)]
-        self.assertEqual(heights, [0, 0.5, 1, 0.5, 0])
 
     def test_he_dozes_before_he_hides(self):
         poses = {"idle": {}, "asleep": {}}

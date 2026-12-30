@@ -25,7 +25,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from painted import bounds, shrunk, without_background
 
-FACES = ("open", "blink", "up", "worried", "happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined", "asleep")
+FACES = ("open", "blink", "up", "worried", "happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined", "asleep", "megaphone")
 MOVES = {"happy": "cheer", "surprised": "hop", "sorry": "droop", "proud": "nod", "worried": "shake", "hello": "hop"}
 MOVED, NOTICED = 24, 40  # pixels a picture may be shifted at most; how much a colour changes when something is drawn anew
 
@@ -139,7 +139,8 @@ def make(folder, size, is_pixels):
 
     cut = {name: without_background(picture) for name, picture in pictures.items()}
     shape = cut["first"][1].shape
-    left, top, right, bottom = bounds(np.max([alpha for _, alpha in cut.values()], 0))
+    # The megaphone reaches out further, but nobody is to be smaller for that.
+    left, top, right, bottom = bounds(np.max([alpha for name, (_, alpha) in cut.items() if name != "megaphone"], 0))
     side = max(bottom - top, right - left) * size / (size - 8)
     middle = (left + right) / 2
 
@@ -159,6 +160,7 @@ def make(folder, size, is_pixels):
         low = bounds(figure[1])[3]  # he stands on the lower edge, also when he crouches
         # Surprised, his mouth is open already: then it closes in between.
         pair = (mixed(figure, cut["first"], area), figure) if name == "surprised" else (figure, speaks)
+        pair = (figure, figure) if name == "megaphone" else pair  # it hides his mouth
         rows.append(np.hstack([cell(one, low) for one in pair]))
     sheet = np.vstack(rows)
     save(sheet, folder / "sheet.png", 47 if is_pixels else 255)
@@ -174,11 +176,9 @@ def make(folder, size, is_pixels):
     figure = sheet[:size, :size, 3] > 0
     peak = np.nonzero(figure.any(1))[0][0]
     points = [int(np.median(np.nonzero(figure[peak:peak + size // 12].any(0))[0])), int(peak) + size // 16]
-    rows_of, columns_of = np.nonzero(np.abs(sheet[:size, :size, :3].astype(int) - sheet[:size, size:, :3]).max(2) > NOTICED)
-    lips = [int(np.median(columns_of)), int(np.median(rows_of))]
     path = folder / "avatar.json"
     known = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    path.write_text(json.dumps({**known, "format": 1, "image": "sheet.png", "cell": [size, size], "still": 0, "head": points, "mouth": lips, "poses": poses}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    path.write_text(json.dumps({**known, "format": 1, "image": "sheet.png", "cell": [size, size], "still": 0, "head": points, "poses": poses}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(*said, f"sheet.png: {len(names)} faces, {(folder / 'sheet.png').stat().st_size // 1000} kB", "missing: " + (", ".join(n for n in FACES if n not in cut) or "none"), sep="\n")
 
 

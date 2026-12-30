@@ -41,7 +41,7 @@ AVATARS = {
 # The rows of the sheet, as (face and body, the part that blinks or not); avatar.json counts them from 0.
 ROWS = (
     "asleep+base", "asleep+blink", "base", "blink", "asleep+up", "asleep+up",
-    "happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined", "asleep+worried", "asleep",
+    "happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined", "asleep+worried", "asleep", "megaphone",
 )
 
 
@@ -64,7 +64,7 @@ def make(name, look):
         picture = Image.open(HERE / "source" / f"{name}{'' if part == 'base' else '-' + part}.png")
         size = picture.size if not pictures else size
         pictures[part] = without_background(picture if picture.size == size else picture.resize(size, Image.Resampling.LANCZOS))
-    everything = np.max([alpha for _, alpha in pictures.values()], 0)
+    everything = np.max([alpha for part, (_, alpha) in pictures.items() if part != "megaphone"], 0)
     left, top, right, bottom = bounds(everything)
     scale = min((CELL - 8) / (bottom - top), CELL / (right - left))
     side = CELL / scale
@@ -80,6 +80,8 @@ def make(name, look):
         mouth = soft(shape, look["mouths"].get(face, look["mouth"]))
         if face == "surprised":  # he says "oh": it is open already, so closed is what changes
             closed, opened = mixed(figure, pictures["worried"], mouth), figure
+        elif face == "megaphone":  # which hides his mouth
+            closed = opened = figure
         else:
             closed, opened = figure, mixed(figure, pictures["open"], mouth)
         # Every one of them stands on the lower edge, also when he crouches.

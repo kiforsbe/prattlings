@@ -117,7 +117,7 @@ def add_style(folder, place, style, may_replace):
         sys.exit("no picture yet: run sheet.py first")
     if lost:
         print(f"could be better: no face for {', '.join(lost)} in this style")
-    own = {name: drawn[name] for name in ("cell", "still", "head", "mouth", "poses") if name in drawn}
+    own = {name: drawn[name] for name in ("cell", "still", "head", "poses") if name in drawn}
     shutil.copyfile(folder / drawn["image"], place / f"style-{style}.png")
     write(place, {**look, "styles": {**styles, style: {"image": f"style-{style}.png", **own}}})
     print(f"added: {style}, to {place}")

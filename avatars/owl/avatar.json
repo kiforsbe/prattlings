@@ -12,7 +12,6 @@
   "cell": [240, 240],
   "still": 33,
   "head": [104, 50],
-  "mouth": [124, 156],
   "leaves": { "by": "fly", "face": "happy" },
   "manner": "A scholarly old owl, a retired librarian at heart. Long, polished, slightly old-fashioned sentences: 'I am pleased to report', 'one gathers', 'rather', 'I dare say'. Dry understatement, a raised eyebrow at human haste. Treats code as manuscripts, bugs as misprints, data as a catalogue, and prefers the night. An occasional 'hoo'.",
   "examples": [
@@ -180,6 +179,7 @@
     "sheepish": { "rows": [11], "move": "shake" },
     "determined": { "rows": [12], "move": "nod" },
     "worried": { "rows": [13], "move": "shake" },
-    "asleep": { "rows": [14] }
+    "asleep": { "rows": [14] },
+    "megaphone": { "rows": [15] }
   }
 }

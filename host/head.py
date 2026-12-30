@@ -10,10 +10,9 @@ from pathlib import Path
 
 import voices
 from figure import (
-    COLUMNS, FORGETS, LEAVES, LINES, LINGER, SHOW_LASTS, SQUIRMS, bubble_lines, load_avatar, looks_left, megaphone_height, motion, next_poke,
+    COLUMNS, FORGETS, LEAVES, LINES, LINGER, SHOW_LASTS, SQUIRMS, bubble_lines, load_avatar, motion, next_poke,
     pose_for, should_hide, sound_file, way_out,
 )
-from table import PROPS
 from thing import TURNS, Thing
 from window import come_forward
 
@@ -424,7 +423,7 @@ class Head:
         """He begins to speak, or goes on. Now and then he takes the megaphone, if the person sits far away."""
         you = self.crowd.you
         if since > self.loud[1] + LINGER:
-            self.shouts = bool(you and you.look and you.sits == "apart" and self.look.get("mouth") and random.random() < MEGAPHONE)
+            self.shouts = bool(you and you.look and you.sits == "apart" and "megaphone" in self.look["poses"] and random.random() < MEGAPHONE)
             self.loud = since, until
         self.loud = self.loud[0], until
 
@@ -498,6 +497,8 @@ class Head:
             name, since = "asleep", self.dismissed
         if self.ear:
             name, since = "curious" if "curious" in poses and not self.is_you else "idle", 0
+        if self.shouts and self.loud[0] <= now < self.loud[1] + 0.5:
+            name, since = "megaphone", self.loud[0]
         moves = 0 < self.gone < 1
         if moves and not (self.speech and now < self.speech[2]):  # on his way
             face = self.look["leaves"].get("face", "asleep") if self.goes else "hello"
@@ -541,8 +542,7 @@ class Head:
                 sign = "asleep", int(now * 8)
             elif name == "working" and not self.content and self.shows != "voice":
                 sign = (self.state or {}).get("doing"), int(now * 2.5)
-        lifted = megaphone_height(now, *self.loud) if self.shouts and not show and not moves and not self.hanging else 0
-        frame = lifted, sign, row, int(talking), breath, across, down, hanging, mirrored, bits and int(since_poke * 20), repr(text)
+        frame = sign, row, int(talking), breath, across, down, hanging, mirrored, bits and int(since_poke * 20), repr(text)
         if frame == self.drawn:
             return
         self.drawn = frame
@@ -554,8 +554,6 @@ class Head:
         lower, upper = (y, y + still) if hanging else (y + high - still, y)
         self.canvas.create_image(x, lower, image=self.cell(row, int(talking), "lower", hanging, mirrored), anchor="nw")
         self.canvas.create_image(x, upper + way * breath * 2 * self.size, image=self.cell(row, int(talking), "upper", hanging, mirrored), anchor="nw")
-        if lifted:
-            self.megaphone(x, y, lifted, mirrored)
         if bits:
             self.fly(bits, since_poke)
         if text:
@@ -566,22 +564,6 @@ class Head:
             self.snore(now)
         elif sign:
             self.busy(sign[0] == "background", sign[1])
-
-    def megaphone(self, x, y, lifted, mirrored):
-        """Before his mouth, and out over his side to the one he calls."""
-        to_left = looks_left(self.look, mirrored)
-        if ("megaphone", to_left) not in self.cells:
-            picture = tk.PhotoImage(master=self.root, file=str(PROPS / "megaphone.png"))
-            turned = tk.PhotoImage(master=self.root, width=picture.width() * self.size, height=picture.height() * self.size)
-            self.root.tk.call(turned, "copy", picture, "-zoom", self.size, "-subsample", -1 if to_left else 1, 1)
-            self.cells["megaphone", to_left] = turned
-        wide, high = self.look["cell"]
-        across, down = self.look["mouth"]
-        across = wide - across if mirrored else across
-        self.canvas.create_image(
-            x + (across + (8 if to_left else -8)) * self.size, y + round(down + 14 + (1 - lifted) * (high - down)) * self.size,
-            image=self.cells["megaphone", to_left], anchor="e" if to_left else "w",
-        )
 
     def fly(self, bits, age):
         """Hearts, feathers and the like come off him and rise, or fall."""
