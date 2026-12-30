@@ -122,7 +122,7 @@ your computer.
 
 Then click an avatar and speak. Everybody falls silent, and he shows what he hears. A pause of a second and a half
 finishes, another click does so at once, and a right-click forgets it. Your words land in the message box of his session,
-or wait until you open it. With **When heard** on **Send** they go to Claude after three seconds, unless you click him.
+or wait until you open it. With **When heard** on **Send** they go to Claude after a second, unless you click him.
 
 **Shift** and click teases him, as a click does while no model is chosen.
 

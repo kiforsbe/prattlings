@@ -355,7 +355,7 @@ want to talk to.
 
 ### If you do not want to press Enter
 
-Set **When heard** to **Send**. Then step 5 falls away: he repeats what he heard in his bubble for three seconds, and
+Set **When heard** to **Send**. Then step 5 falls away: he repeats what he heard in his bubble for a second, and
 sends it. A click in that time stops it, and the words go to the message box instead, so that a misheard sentence need
 not reach Claude. That way you never leave what you are doing: click, speak, and hear the answer.
 

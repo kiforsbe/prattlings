@@ -81,7 +81,7 @@ const WHEN_HEARD: { value: WhenHeard; label: string }[] = [
   { value: 'send', label: 'Send' },
 ]
 /** Seconds to stop what was heard from being sent. */
-const THINK_AGAIN = 3
+const THINK_AGAIN = 1
 const SPEEDS = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5]
 
 /** The settings panel. */
@@ -433,7 +433,8 @@ const takeIn = async ($: EngineInterface, words: string, isToSend: boolean) => {
   if (isToSend) {
     await heed($, words)
     // As when it is typed: while Claude works, it is heard at the next step.
-    await $.prompt.submit({ text: words, ...(told.doing === 'working' && { wait: false }) })
+    // asUser: they are the person's own words, so Claude reads them without a note that a plugin sent them.
+    await $.prompt.submit({ text: words, asUser: true, ...(told.doing === 'working' && { wait: false }) })
     return
   }
   const isWaiting = kept.length > 0
@@ -1122,7 +1123,7 @@ export const register: Register = (on, options) => {
                   await act($, 'idle')
                 }}
               />
-              {about(`Fill in: your words go into the message box. Send: they go to Claude after ${THINK_AGAIN} seconds, unless you click him.`, 'whenHeard')}
+              {about('Fill in: your words go into the message box. Send: they go to Claude after a second, unless you click him.', 'whenHeard')}
             </Box>
           )}
         </Box>

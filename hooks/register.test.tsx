@@ -11,7 +11,7 @@ const world = (
   on: On,
   { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, avatar = 'none', ownAvatars = {} as Record<string, string>, isOpen = true as boolean | undefined, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
 ) => {
-  const seen = { clock: undefined as unknown as ReturnType<typeof mock.clock>, box: '' as string | undefined, submitted: [] as string[], tell: (_: object) => {}, opened: undefined as undefined | { voice?: string; quiet: boolean; confirm?: number; listens?: boolean }, models: [] as string[], room: 0, files: {} as Record<string, string>, isOpen: false, added: [] as string[], doing: [] as string[], settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
+  const seen = { clock: undefined as unknown as ReturnType<typeof mock.clock>, box: '' as string | undefined, submitted: [] as string[], asUser: undefined as boolean | undefined, tell: (_: object) => {}, opened: undefined as undefined | { voice?: string; quiet: boolean; confirm?: number; listens?: boolean }, models: [] as string[], room: 0, files: {} as Record<string, string>, isOpen: false, added: [] as string[], doing: [] as string[], settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
   const clock = (seen.clock = mock.clock(on))
   mock.store(on, { controls: { isMuted, aloud, presence, hasHaiku, hasReasons, avatar }, avatars: ownAvatars })
   on('session.id', () => ({ value: 's1' }))
@@ -57,6 +57,7 @@ const world = (
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('prompt.submit', (_, e) => {
     seen.submitted.push(e.text)
+    if (e.origin?.kind === 'plugin') seen.asUser = e.origin.asUser
     return { text: e.text }
   })
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: 'C:/mod' } }))
@@ -784,10 +785,10 @@ test('with Send the words go to Claude, unless the person stopped them', async (
   await settle($)
   const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' } as never)
   await ui.select({ key: 'when-heard', value: 'send' })
-  expect(seen.opened?.confirm).toBe(3)
+  expect(seen.opened?.confirm).toBe(1)
   seen.tell({ ev: 'heard', text: 'Run the tests.', isSure: true })
   await settle($)
-  expect(seen.submitted.at(-1)).toBe('Run the tests.')
+  expect([seen.submitted.at(-1), seen.asUser]).toEqual(['Run the tests.', true])
   expect(seen.doing.at(-1)).toBe('working')
   seen.tell({ ev: 'heard', text: 'Delete it all.', isSure: false })
   await settle($)
