@@ -351,6 +351,21 @@ They always look at each other, without a setting for it:
 | **Claude waits for you** | He looks up and taps his foot |
 | **Claude works** | He leans back |
 
+### Where your words appear
+
+You start as today: click the avatar you want to talk to, or call his name. What changes is only who shows it:
+
+| | With an avatar of your own | Without |
+|---|---|---|
+| You click Baron Soot | He turns to you and listens, and yours comes to face him | He listens |
+| The moving line, and your words while you speak | In **your** bubble | In his bubble |
+| The half second to think again, before it is sent | In your bubble. A click on either of you stops it | In his |
+| He understood nothing | He says so, as it is he who did not hear | The same |
+| His answer | In his bubble | In his bubble |
+
+So the words of each are always beside the one who says them. Having an avatar of your own is a setting, off at first: **You** in the
+panel, with your avatar or none. Switched off, everything is as it is now.
+
 ### Whom he talks to
 
 There is one of you, however many sessions there are. He turns to the one he talks to:
