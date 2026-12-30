@@ -112,11 +112,27 @@ class Pokes(unittest.TestCase):
     def test_the_avatars_use_only_faces_and_shows_that_exist(self):
         for name in ("robot", "owl"):
             look = avatar.load_avatar(Avatars.FOLDER / name)
-            for line in (line for lines in look["pokes"] for line in lines):
+            for line in (line for lines in (*look["pokes"], *look["lines"].values()) for line in lines):
                 self.assertIn(line["mood"], look["poses"])
                 self.assertIn(line.get("show"), (None, "tumble", "spin"))
                 self.assertIn(line.get("bits"), (None, *avatar.BITS))
-                self.assertIsNotNone(avatar.sound_file(Avatars.FOLDER / name, line["sound"]))
+                if "sound" in line:
+                    self.assertIsNotNone(avatar.sound_file(Avatars.FOLDER / name, line["sound"]))
+
+    def test_the_avatars_share_no_lines_and_have_enough(self):
+        said = []
+        for name in ("robot", "owl"):
+            look = avatar.load_avatar(Avatars.FOLDER / name)
+            self.assertGreaterEqual(min(map(len, look["lines"].values())), 6)
+            said += [line["say"] for lines in (*look["pokes"], *look["lines"].values()) for line in lines]
+        self.assertEqual(len(said), len(set(said)))
+
+    def test_a_line_does_not_come_straight_back(self):
+        head = avatar.Head.__new__(avatar.Head)
+        head.recent = {}
+        picks = [head.pick("woken", range(6)) for _ in range(60)]
+        self.assertTrue(all(len(set(picks[i:i + 5])) == 5 for i in range(56)))
+        self.assertEqual([head.pick("one", range(1)) for _ in range(3)], [0, 0, 0])
 
     def test_a_sound_is_only_ever_a_name(self):
         for name in (None, 3, "", "../sounds/pop", "nothing"):

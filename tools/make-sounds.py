@@ -101,7 +101,27 @@ def flutter(count=9):
     return mix(*((i * 0.055, noise(0.06, 700 + 90 * (i % 3), 1, 0.018) * (1 - i / (count + 3))) for i in range(count)))
 
 
+def beeps(pitches=(880, 1175, 1480, 1109, 1760)):
+    t = clock(0.07)
+    return mix(*((i * 0.085, tone(p * (1 + 0.15 * t / 0.07), "triangle") * np.minimum(np.minimum(t, 0.07 - t) / 0.006, 1)) for i, p in enumerate(pitches)))
+
+
+def whirr():
+    t = clock(0.7)
+    speed = 90 + 260 * np.sin(np.pi * t / 0.7) ** 0.8
+    return (filtered(tone(speed, "saw"), band_pass(1100, 1.5)) + 0.25 * tone(4 * speed)) * np.minimum(np.minimum(t, 0.7 - t) / 0.06, 1)
+
+
+def screech():
+    t = clock(0.38)
+    cry = tone(1500 + 900 * np.sin(np.pi * t / 0.38) + 60 * np.sin(2 * np.pi * 45 * t))
+    return (cry + 0.5 * filtered(chance.normal(size=len(t)), band_pass(2600, 2))) * np.sin(np.pi * t / 0.38) ** 0.6
+
+
 SOUNDS = {
+    "beeps": beeps,
+    "whirr": whirr,
+    "screech": screech,
     "giggle": lambda: laugh((420, 470, 440, 400, 370), HEE),
     "laugh": lambda: laugh((250, 275, 262, 245, 230, 215, 200), HA, 0.13),
     "hoots": lambda: laugh((330, 370, 350, 390, 320), HOO, 0.14),

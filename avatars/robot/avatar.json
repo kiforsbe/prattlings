@@ -9,24 +9,105 @@
   "cell": [240, 240],
   "still": 33,
   "head": [93, 2],
+  "manner": "A small, eager helper robot. Clipped, bouncy sentences like status reports, often without a verb: 'Bug: fixed. Tests: all green!' Pure delight when things work: 'Beep! It works!' Sees the world as a machine: cold is bad for the joints, speed is good for the gears, a pick is a calculation.",
+  "lines": {
+    "hello": [
+      { "say": "Beep! Robot, reporting for duty.", "mood": "happy" },
+      { "say": "Lamp on. Gears turning. Hello!", "mood": "hello" },
+      { "say": "Oh good, you picked me!", "mood": "proud" },
+      { "say": "All my bolts are tight. Let's go!", "mood": "happy" },
+      { "say": "Hello, human. I brought my own lamp.", "mood": "hello" },
+      { "say": "Ready. Steady. Beep.", "mood": "determined" },
+      { "say": "Freshly oiled and at your service.", "mood": "proud" },
+      { "say": "What are we building today?", "mood": "curious" },
+      { "say": "Power is up, and so am I!", "mood": "happy" },
+      { "say": "I practised this hello. Hello!", "mood": "sheepish" }
+    ],
+    "permission": [
+      { "say": "Beep. I need your permission to go on.", "mood": "curious" },
+      { "say": "My gears have stopped. May I have your permission?", "mood": "curious" },
+      { "say": "Permission needed! Please press yes or no.", "mood": "curious" },
+      { "say": "I'm not allowed to do this one alone. Is it okay?", "mood": "curious" },
+      { "say": "Holding still until you give me permission.", "mood": "curious" },
+      { "say": "There is a question on the screen. I need your permission.", "mood": "curious" },
+      { "say": "One button, and it is yours to press. May I?", "mood": "curious" },
+      { "say": "Waiting for permission. My lamp is blinking.", "mood": "curious" }
+    ],
+    "voice": [
+      { "say": "Testing, testing. Do I sound like this now?", "mood": "curious" },
+      { "say": "New voice installed. Beep!", "mood": "happy" },
+      { "say": "Oh! Is that me?", "mood": "surprised" },
+      { "say": "This one fits my speaker nicely.", "mood": "proud" },
+      { "say": "One, two, three. Is this thing on?", "mood": "curious" },
+      { "say": "I like it. My bolts are humming.", "mood": "happy" }
+    ],
+    "lifted": [
+      { "say": "Whee! I'm flying!", "mood": "happy", "sound": "whirr" },
+      { "say": "Where are we going?", "mood": "curious", "sound": "beeps" },
+      { "say": "Careful! I'm full of small parts.", "mood": "worried", "sound": "boing" },
+      { "say": "My feet! They left the desk!", "mood": "surprised", "sound": "whirr" },
+      { "say": "Higher! Higher!", "mood": "happy", "sound": "beeps" },
+      { "say": "I was not built for heights.", "mood": "worried", "sound": "boing" },
+      { "say": "Is this what an elevator feels like?", "mood": "curious", "sound": "whirr" },
+      { "say": "Hold tight. I am heavier than I look.", "mood": "determined", "sound": "beeps" },
+      { "say": "Moving day! I packed nothing.", "mood": "happy", "sound": "boing" },
+      { "say": "Please don't drop me. I dent.", "mood": "sheepish", "sound": "whirr" }
+    ],
+    "hanging": [
+      { "say": "All my bolts are in my head now.", "mood": "surprised", "sound": "clatter" },
+      { "say": "Up is down. Recalculating.", "mood": "curious", "sound": "whirr" },
+      { "say": "Something just rolled into my lamp.", "mood": "worried", "sound": "boing" },
+      { "say": "The whole screen is upside down. Beep!", "mood": "happy", "sound": "clatter" },
+      { "say": "My oil is going the wrong way.", "mood": "sheepish", "sound": "whirr" },
+      { "say": "Magnets, don't fail me now.", "mood": "determined", "sound": "boing" }
+    ],
+    "woken": [
+      { "say": "Bzzt! I was only charging.", "mood": "sheepish", "sound": "whirr" },
+      { "say": "Starting up. Good morning!", "mood": "hello", "sound": "beeps" },
+      { "say": "What? Who? Beep!", "mood": "surprised", "sound": "whirr" },
+      { "say": "I dreamed I was a toaster.", "mood": "worried", "sound": "beeps" },
+      { "say": "I was not asleep. I was in standby.", "mood": "sheepish", "sound": "whirr" },
+      { "say": "How long was I off?", "mood": "curious", "sound": "beeps" },
+      { "say": "Awake! All systems awake!", "mood": "determined", "sound": "whirr" },
+      { "say": "I counted electric sheep. There were nine.", "mood": "happy", "sound": "beeps" }
+    ]
+  },
   "pokes": [
     [
-      { "say": "Hee hee! That tickles!", "mood": "happy", "sound": "giggle" },
-      { "say": "Ha ha! Not the lamp!", "mood": "happy", "sound": "squeak" },
-      { "say": "Stop, stop! My bolts are laughing!", "mood": "surprised", "sound": "laugh" },
+      { "say": "Hee hee! That tickles!", "mood": "happy", "sound": "beeps" },
+      { "say": "Ha ha! Not the lamp!", "mood": "happy", "sound": "boing" },
+      { "say": "Stop, stop! My bolts are laughing!", "mood": "surprised", "sound": "giggle" },
       { "say": "Hoo hoo! I give up!", "mood": "happy", "sound": "tumble", "show": "tumble", "bits": "stars" }
     ],
     [
       { "say": "Did you just press me?", "mood": "curious", "sound": "pop" },
       { "say": "I am not a button.", "mood": "determined", "sound": "honk" },
-      { "say": "I'm telling Claude about this.", "mood": "determined", "sound": "hmph" },
+      { "say": "I'm telling Claude about this.", "mood": "determined", "sound": "whirr" },
       { "say": "Oh no. Something came loose.", "mood": "worried", "sound": "clatter", "show": "spin", "bits": "sparks" }
     ],
     [
-      { "say": "Oh, hello there!", "mood": "hello", "sound": "boing" },
-      { "say": "I like you too.", "mood": "sheepish", "sound": "squeak" },
+      { "say": "Oh, hello there!", "mood": "hello", "sound": "beeps" },
+      { "say": "I like you too.", "mood": "sheepish", "sound": "whirr" },
       { "say": "You are my favourite human.", "mood": "happy", "sound": "giggle" },
       { "say": "Beep beep! Best day ever!", "mood": "proud", "sound": "sparkle", "show": "spin", "bits": "hearts" }
+    ],
+    [
+      { "say": "Is this a test?", "mood": "curious", "sound": "beeps" },
+      { "say": "Sensor works. You can stop now.", "mood": "determined", "sound": "pop" },
+      { "say": "Counting pokes. That was three.", "mood": "worried", "sound": "beeps" },
+      { "say": "Too many pokes! Overflow!", "mood": "surprised", "sound": "clatter", "show": "tumble", "bits": "sparks" }
+    ],
+    [
+      { "say": "Eek! Cold finger!", "mood": "surprised", "sound": "squeak" },
+      { "say": "Do the other shoulder.", "mood": "happy", "sound": "whirr" },
+      { "say": "Ahh, that was a stiff gear.", "mood": "sheepish", "sound": "boing" },
+      { "say": "Good as new! Watch this!", "mood": "happy", "sound": "whirl", "show": "spin", "bits": "stars" }
+    ],
+    [
+      { "say": "You found my secret button.", "mood": "proud", "sound": "pop" },
+      { "say": "It does nothing. I think.", "mood": "curious", "sound": "beeps" },
+      { "say": "Please don't press it again.", "mood": "worried", "sound": "honk" },
+      { "say": "You pressed it again!", "mood": "surprised", "sound": "tumble", "show": "tumble", "bits": "stars" }
     ]
   ],
   "poses": {

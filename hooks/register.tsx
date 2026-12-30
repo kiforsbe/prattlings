@@ -1,9 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
-import type { Aloud, Avatar, Controls, Presence } from '../types'
+import type { Aloud, Avatar, Controls, Line, Presence } from '../types'
 import { parseAvatar } from './avatars'
-import { ACTING, ask, askAloud, AWAY, feeling, MODEL, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
+import { ACTING, ask, askAloud, AWAY, feeling, inManner, MODEL, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
 import { isSelected } from './layout'
 import { withSummaries } from './settings'
 import { clean, splitFirst, withoutSummary } from './text'
@@ -320,6 +320,21 @@ const sayWaiting = async ($: EngineInterface, text: string) => {
   if ((await occasion($)) !== 'silent') await say($, text, mine, 'curious')
 }
 
+let usedLines: string[] = []
+
+/** One of the avatar's own lines for an occasion, and not one that was said lately. */
+const lineFor = async ($: EngineInterface, when: 'hello' | 'permission'): Promise<Line | undefined> => {
+  const lines = (await wornAvatar($))?.lines?.[when] ?? []
+  const unused = lines.filter(({ say }) => !usedLines.includes(say))
+  const choices = unused.length ? unused : lines
+  const line = choices[Math.floor(await $.clock.now()) % choices.length]
+  if (line) usedLines = [...usedLines, line.say].slice(-5)
+  return line
+}
+
+const sayPermission = async ($: EngineInterface) =>
+  sayWaiting($, (await lineFor($, 'permission'))?.say ?? 'I need your permission to continue.')
+
 const hush = ($: EngineInterface) => {
   round += 1
   summary.abort()
@@ -341,7 +356,8 @@ const speakReply = async ($: EngineInterface, reply: string) => {
   const startedAt = await $.clock.now()
   let held = ''
   let spoken = 0
-  const acting = (await wornAvatar($)) ? ACTING : ''
+  const avatar = await wornAvatar($)
+  const acting = avatar ? inManner(avatar.manner) + ACTING : ''
   const speak = (sentence: string) => {
     const { mood, words } = feeling(sentence)
     return say($, clean(words), mine, mood)
@@ -400,7 +416,8 @@ const ponder = async ($: EngineInterface) => {
     const mine = round
     const when = await occasion($)
     if (when === 'silent') return
-    const acting = (await wornAvatar($)) ? ACTING : ''
+    const avatar = await wornAvatar($)
+    const acting = avatar ? inManner(avatar.manner) + ACTING : ''
     const material = fresh
     fresh = ''
     thought = new AbortController()
@@ -478,6 +495,8 @@ const pickAvatar = async ($: EngineInterface, picked: string) => {
   await $.fs.write(`${await speechFolder($)}/avatar-hidden.json`, 'false').catch(() => {})
   await act($, 'hello')
   await summon($)
+  const hello = await lineFor($, 'hello')
+  if (hello) await say($, hello.say, round, hello.mood)
 }
 
 export const register: Register = (on, options) => {
@@ -615,7 +634,7 @@ export const register: Register = (on, options) => {
   on('session.state', ($, e, next) => {
     if (e.waitingFor === 'permission prompt' && !isAsking) {
       aside($, act($, 'curious'))
-      aside($, sayWaiting($, 'I need your permission to continue.'))
+      aside($, sayPermission($))
     }
     return next(e)
   })

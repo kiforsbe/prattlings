@@ -1,13 +1,21 @@
-import type { Avatar } from '../types'
+import type { Avatar, Line } from '../types'
 
 /** The mumbling voice; every other name is one of Kokoro's. */
 export const BLEEP = 'bleep'
 
+const parseLines = (lines: unknown): Line[] =>
+  (Array.isArray(lines) ? lines : []).flatMap(line =>
+    typeof line?.say === 'string' && line.say.trim()
+      ? [{ say: line.say.slice(0, 200), ...(typeof line.mood === 'string' && { mood: line.mood }) }]
+      : [],
+  )
+
 /** Avatars are folders with an avatar.json; see avatars/README.md. The talking head checks the rest. */
 export const parseAvatar = (id: string, folder: string, json: string): Avatar | undefined => {
   try {
-    const { format, name, voice, bleep } = JSON.parse(json) as Record<string, unknown>
+    const { format, name, voice, bleep, manner, lines } = JSON.parse(json) as Record<string, unknown>
     if (format !== 1 || typeof name !== 'string' || !name.trim()) return undefined
+    const own = lines as Record<string, unknown> | undefined
     const isVoice = typeof voice === 'string' && /^(bleep|[ab][fm]_[a-z]+)$/.test(voice)
     const isNumbers = bleep !== null && typeof bleep === 'object' && Object.values(bleep).every(n => typeof n === 'number')
     return {
@@ -15,6 +23,8 @@ export const parseAvatar = (id: string, folder: string, json: string): Avatar | 
       name: name.trim().slice(0, 20),
       folder,
       voice: isVoice ? voice : BLEEP,
+      ...(typeof manner === 'string' && manner.trim() && { manner: manner.replace(/\s+/g, ' ').trim().slice(0, 400) }),
+      lines: { hello: parseLines(own?.hello), permission: parseLines(own?.permission) },
       ...(isNumbers && { bleep: bleep as Record<string, number> }),
     }
   } catch {

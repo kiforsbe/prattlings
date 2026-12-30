@@ -10,6 +10,7 @@ Notable changes to Spoken replies are recorded here.
 - An avatar can be heard, read, or both, or think in silent bubbles.
 - Every session has its own head. They stand in a stack with the speaker in front, or each in his own place.
 - Avatars react to being clicked, in different tempers, with funny sounds and a special reaction at the end.
+- Each avatar has a character: his own lines for many occasions, his own noises, and his own way of wording Haiku's summaries.
 - Plain voices can be picked in the Avatar menu, for each session.
 - Avatars are dragged with Ctrl held down, so that a click never shifts them.
 

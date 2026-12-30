@@ -9,24 +9,105 @@
   "cell": [240, 240],
   "still": 33,
   "head": [104, 50],
+  "manner": "A scholarly old owl with dry wit. Calm, courteous and a little old-fashioned: well-turned sentences, gentle understatement. Now and then a quiet hoo, or a word about books, night or feathers.",
+  "lines": {
+    "hello": [
+      { "say": "Good evening. Shall we begin?", "mood": "hello" },
+      { "say": "Ah. You require some wisdom.", "mood": "proud" },
+      { "say": "Let me just straighten my waistcoat. There.", "mood": "sheepish" },
+      { "say": "Now then, what are we reading tonight?", "mood": "curious" },
+      { "say": "How kind of you to ask for me.", "mood": "happy" },
+      { "say": "Hoo. At your service.", "mood": "hello" },
+      { "say": "I have brought my pencil. One never knows.", "mood": "proud" },
+      { "say": "Forgive me, I was in the middle of a chapter.", "mood": "sheepish" },
+      { "say": "Spectacles on. Let us see what we have.", "mood": "determined" },
+      { "say": "A fine night for a little work.", "mood": "happy" }
+    ],
+    "permission": [
+      { "say": "Pardon me. I shall need your permission for this.", "mood": "curious" },
+      { "say": "I would rather ask first. Do I have your permission?", "mood": "curious" },
+      { "say": "Hoo. This one awaits your permission.", "mood": "curious" },
+      { "say": "A small formality. May I have your permission?", "mood": "curious" },
+      { "say": "I have put down my pencil until you give permission.", "mood": "curious" },
+      { "say": "This is your decision, not mine. Do you permit it?", "mood": "curious" },
+      { "say": "If you would be so good, I need your permission here.", "mood": "curious" },
+      { "say": "There is a question on the screen that wants your permission.", "mood": "curious" }
+    ],
+    "voice": [
+      { "say": "So this is my voice. How distinguished.", "mood": "proud" },
+      { "say": "Ahem. Yes, this will do nicely.", "mood": "happy" },
+      { "say": "Is that how I sound to others?", "mood": "curious" },
+      { "say": "Good heavens. Is that me?", "mood": "surprised" },
+      { "say": "One could read whole books aloud with this.", "mood": "proud" },
+      { "say": "I shall need a moment to get used to it.", "mood": "sheepish" }
+    ],
+    "lifted": [
+      { "say": "I do have wings, you know.", "mood": "sheepish", "sound": "flutter" },
+      { "say": "A change of branch. How refreshing.", "mood": "happy", "sound": "hoots" },
+      { "say": "Mind the bookshelf!", "mood": "surprised", "sound": "screech" },
+      { "say": "Do support the feet, please.", "mood": "worried", "sound": "flutter" },
+      { "say": "Carried, like a gentleman.", "mood": "proud", "sound": "hoots" },
+      { "say": "Have we somewhere to be?", "mood": "curious", "sound": "screech" },
+      { "say": "My tea! Oh, never mind.", "mood": "sheepish", "sound": "flutter" },
+      { "say": "Gently. This is a hand knitted waistcoat.", "mood": "determined", "sound": "hoots" },
+      { "say": "A quieter corner, perhaps?", "mood": "happy", "sound": "screech" },
+      { "say": "I usually flap for this part.", "mood": "worried", "sound": "flutter" }
+    ],
+    "hanging": [
+      { "say": "I am an owl, not a bat. But very well.", "mood": "sheepish", "sound": "flutter" },
+      { "say": "One reads so differently from up here.", "mood": "curious", "sound": "hoots" },
+      { "say": "My spectacles are slipping.", "mood": "worried", "sound": "flutter" },
+      { "say": "My cousin the bat will be impressed.", "mood": "proud", "sound": "hoots" },
+      { "say": "How the blood rushes to the wisdom.", "mood": "happy", "sound": "flutter" },
+      { "say": "Dignity is a matter of attitude.", "mood": "determined", "sound": "hoots" }
+    ],
+    "woken": [
+      { "say": "Hoo? I was merely resting my eyes.", "mood": "sheepish", "sound": "hoots" },
+      { "say": "It is the middle of the day. For an owl.", "mood": "worried", "sound": "hmph" },
+      { "say": "Who? What? Which page?", "mood": "surprised", "sound": "hoots" },
+      { "say": "I was thinking. With my eyes shut.", "mood": "sheepish", "sound": "hmph" },
+      { "say": "Is it night already?", "mood": "curious", "sound": "hoots" },
+      { "say": "Ah. I dreamed of a very large library.", "mood": "happy", "sound": "hmph" },
+      { "say": "Yes, yes. I am awake.", "mood": "determined", "sound": "hoots" },
+      { "say": "You have made me lose my place.", "mood": "worried", "sound": "hmph" }
+    ]
+  },
   "pokes": [
     [
       { "say": "Hoo hoo! That tickles!", "mood": "happy", "sound": "hoots" },
-      { "say": "Not under the wing!", "mood": "surprised", "sound": "squeak" },
+      { "say": "Not under the wing!", "mood": "surprised", "sound": "flutter" },
       { "say": "Hoo hoo hoo! I can't breathe!", "mood": "happy", "sound": "hoots" },
       { "say": "Hooooo! There I go!", "mood": "happy", "sound": "tumble", "show": "tumble", "bits": "feathers" }
     ],
     [
-      { "say": "Hoo did that?", "mood": "surprised", "sound": "boing" },
+      { "say": "Hoo did that?", "mood": "surprised", "sound": "screech" },
       { "say": "Mind the feathers, please.", "mood": "worried", "sound": "flutter" },
       { "say": "I have claws, you know.", "mood": "determined", "sound": "hmph" },
       { "say": "Now look what you did!", "mood": "worried", "sound": "feathers", "show": "spin", "bits": "feathers" }
     ],
     [
-      { "say": "Were you looking for me?", "mood": "curious", "sound": "pop" },
+      { "say": "Were you looking for me?", "mood": "curious", "sound": "hoots" },
       { "say": "A little to the left. Yes, there.", "mood": "happy", "sound": "hoots" },
       { "say": "You are rather good at this.", "mood": "sheepish", "sound": "squeak" },
       { "say": "Wise owls love a good scratch!", "mood": "proud", "sound": "sparkle", "show": "spin", "bits": "hearts" }
+    ],
+    [
+      { "say": "I am trying to read.", "mood": "determined", "sound": "hmph" },
+      { "say": "Is it urgent?", "mood": "curious", "sound": "hoots" },
+      { "say": "That is the same line three times now.", "mood": "worried", "sound": "hmph" },
+      { "say": "My bookmark! It fell out!", "mood": "surprised", "sound": "feathers", "show": "tumble", "bits": "feathers" }
+    ],
+    [
+      { "say": "You may ask me anything.", "mood": "proud", "sound": "hoots" },
+      { "say": "That was not a question.", "mood": "curious", "sound": "flutter" },
+      { "say": "Nor was that, strictly speaking.", "mood": "sheepish", "sound": "hoots" },
+      { "say": "Very well. The answer is hoo!", "mood": "proud", "sound": "whirl", "show": "spin", "bits": "stars" }
+    ],
+    [
+      { "say": "Oh! Is it dancing night?", "mood": "happy", "sound": "hoots" },
+      { "say": "I only know the one step.", "mood": "sheepish", "sound": "flutter" },
+      { "say": "And one, and two.", "mood": "determined", "sound": "hoots" },
+      { "say": "And round we go!", "mood": "happy", "sound": "whirl", "show": "spin", "bits": "stars" }
     ]
   ],
   "poses": {

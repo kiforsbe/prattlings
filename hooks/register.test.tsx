@@ -24,8 +24,8 @@ const world = (
   on('fs.read', (_, e) => {
     const path = String(e.path).replaceAll('\\', '/')
     if (path.includes('broken')) return { value: '{ "format": 9 }' } as never
-    if (path.includes('robot')) return { value: '{ "format": 1, "name": "Robot", "voice": "bleep", "bleep": { "pitch": 172 } }' } as never
-    if (path.includes('owl')) return { value: '{ "format": 1, "name": "Owl", "voice": "bf_emma" }' } as never
+    if (path.includes('robot')) return { value: '{ "format": 1, "name": "Robot", "voice": "bleep", "bleep": { "pitch": 172 }, "manner": "MANNER OF robot", "lines": { "permission": [{ "say": "Beep, permission?" }, 7] } }' } as never
+    if (path.includes('owl')) return { value: '{ "format": 1, "name": "Owl", "voice": "bf_emma", "lines": { "hello": [{ "say": "Hello from owl.", "mood": "proud" }] } }' } as never
     return { value: seen.settings } as never
   })
   on('fs.write', (_, e) => {
@@ -466,6 +466,17 @@ test('a session keeps its own avatar, whatever new sessions start with', async (
   expect(options.map(({ label }) => label)).toEqual(expect.arrayContaining(['Robot', 'Owl', 'Voice: Heart US', 'Voice: Bleep']))
   await ui.press({ key: 'default' })
   expect(await ui.find({ key: 'default' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('an avatar speaks in his own manner, and says hello in his own words', async ($, on) => {
+  const seen = world(on, { avatar: 'robot' })
+  await run($)
+  expect(seen.systems[0]).toContain('MANNER OF robot')
+  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  await ui.select({ key: 'avatar', value: 'owl' })
+  await settle($)
+  expect(seen.sent.at(-1)).toMatchObject({ text: 'Hello from owl.', mood: 'proud' })
   await ui.unmount()
 })
 

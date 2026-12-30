@@ -81,13 +81,18 @@ def load_avatar(folder):
         for lines in pokes
     ):
         raise ValueError('pokes must be a list of rounds, like [[{"say": "Hey!", "mood": "surprised"}]]')
-    return {**look, "image": str(image), "pokes": pokes}
+    lines = look.get("lines") if isinstance(look.get("lines"), dict) else {}
+    lines = {
+        when: [line for line in some if isinstance(line, dict) and isinstance(line.get("say"), str)]
+        for when, some in lines.items() if isinstance(some, list)
+    }
+    return {**look, "image": str(image), "pokes": pokes, "lines": lines}
 
 
 def next_poke(poked, now, pokes, pick=random.choice):
     """(round, line, when) for a poke after the one before; None while a special reaction goes on.
 
-    A round is one temper, ticklish or grumpy say, picked by chance but never the same twice in a row.
+    A round is one temper, ticklish or grumpy say, never the same twice in a row.
     """
     if poked:
         temper, line, at = poked
@@ -437,6 +442,7 @@ class Head:
         self.folder = self.look = self.speech = self.content = self.state = self.drawn = self.grabbed = None
         self.pose, self.pose_since, self.blink_at, self.lingers = None, 0, time.time() + random.uniform(1, 4), 0
         self.poked = self.later = None  # (round, line, when), and the words still to come
+        self.recent, self.lifted_at = {}, 0
         self.breath_from = random.uniform(0, 3)  # so that a stack does not breathe in step
         self.canvas.bind("<Button-1>", self.grab)
         self.canvas.bind("<B1-Motion>", self.drag)
@@ -459,7 +465,7 @@ class Head:
         for name, pose in look["poses"].items():
             if max([*pose["rows"], *pose.get("blink", [])]) >= rows:
                 raise ValueError(f'pose "{name}" uses a row the picture does not have')
-        self.folder, self.look, self.sheet, self.cells, self.drawn, self.poked = folder, look, sheet, {}, None, None
+        self.folder, self.look, self.sheet, self.cells, self.drawn, self.poked, self.recent = folder, look, sheet, {}, None, None, {}
 
     def cell(self, row, column, part, hanging, mirrored):
         """The part of a cell that breathes, or the still part below it."""
@@ -519,6 +525,9 @@ class Head:
         if self.grabbed and self.may_move:
             x, y, from_x, from_y, moved = self.grabbed
             if moved or abs(event.x_root - x) + abs(event.y_root - y) > 5:
+                now = time.time()
+                if not moved and now - self.lifted_at > FORGETS and self.remark("lifted", now):
+                    self.lifted_at = now
                 self.grabbed = x, y, from_x, from_y, True
                 across, down = from_x + event.x_root - x - self.spot["x"], from_y + event.y_root - y - self.spot["y"]
                 self.spot["x"] += across
@@ -539,11 +548,30 @@ class Head:
 
     def poke(self, now):
         """He feels it at once, with a sound; then come the words."""
-        poked = next_poke(self.poked, now, self.look["pokes"])
-        if not poked:
+        if self.pose and self.pose[0] == "asleep" and self.remark("woken", now):
             return
-        self.poked = poked
-        line = self.look["pokes"][poked[0]][poked[1]]
+        poked = next_poke(self.poked, now, self.look["pokes"], lambda rounds: self.pick("poke", rounds))
+        if poked:
+            self.poked = poked
+            self.utter(self.look["pokes"][poked[0]][poked[1]], now)
+
+    def remark(self, when, now, usual=None):
+        """One of his own lines for this occasion, unless Claude is talking. Returns whether he had one."""
+        lines = self.look["lines"].get(when) or usual
+        if not lines or self.crowd.is_talking(now):
+            return False
+        self.utter(lines[self.pick(when, range(len(lines)))], now)
+        return True
+
+    def pick(self, what, choices):
+        """One by chance, but none of those that came up lately."""
+        choices, recent = list(choices), self.recent.setdefault(what, [])
+        chosen = random.choice([choice for choice in choices if choice not in recent] or choices)
+        recent.append(chosen)
+        del recent[:-max(1, len(choices) * 2 // 3)]
+        return chosen
+
+    def utter(self, line, now):
         mood = line.get("mood", "surprised")
         self.content, self.speech = None, (mood, now, now + 1)
         self.crowd.to_front(self)
@@ -627,7 +655,8 @@ class Head:
         """Remembers the voice for this avatar, and lets him try it."""
         voices.choose(self.home, self.folder, voice)
         self.stage.click()
-        self.crowd.speak(self.line_of_his("This is how I sound now.", "happy"))
+        self.crowd.saying = None
+        self.remark("voice", time.time(), [{"say": "This is how I sound now.", "mood": "happy"}])
 
     def change(self, name, value):
         self.spot[name] = value
@@ -635,6 +664,8 @@ class Head:
             head.cells = {}
         if name == "hanging":  # from the upper edge of the screen, or back on his feet
             self.go_to(None, 0 if value else 1)
+            if value:
+                self.remark("hanging", time.time())
         else:
             self.crowd.arrange(self.crowd.together(self))
             self.crowd.keep()

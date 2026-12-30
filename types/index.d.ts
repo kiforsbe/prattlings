@@ -7,12 +7,18 @@ export type Aloud = 'off' | 'every' | 'haiku'
  */
 export type Presence = 'always' | 'critical' | 'background' | 'front'
 
+export type Line = { say: string; mood?: string }
+
 export type Avatar = {
   id: string
   name: string
   folder: string
   voice: string
   bleep?: Record<string, number>
+  /** His character, in a sentence or two, for Haiku. */
+  manner?: string
+  /** What he says when he is chosen, and when Claude needs permission. */
+  lines?: Partial<Record<'hello' | 'permission', readonly Line[]>>
 }
 
 export type Controls = {

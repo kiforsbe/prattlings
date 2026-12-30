@@ -36,6 +36,11 @@ loaded the plugin.
 - `thinkingFeatures` in the plugin's settings shows unfinished features that need Claude's thinking
   as text. The desktop app did not send it as of 2026-12-30.
 
+## Ideas for later
+
+- Let Haiku write what an avatar says when he is poked or moved, from his `manner`, instead of only
+  the lines in his `avatar.json`. It would cost a call for each, so it needs a switch.
+
 ## Releasing
 
 Update `version` in `.claude-plugin/plugin.json` and move the Unreleased entries in the changelog.
