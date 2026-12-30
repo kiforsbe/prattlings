@@ -478,10 +478,25 @@ const change = async ($: EngineInterface, part: Partial<Controls>) => {
   await remember($, next)
 }
 
-/** New sessions start with this session's avatar. */
+/** An entry of the Avatar menu that is no avatar: new sessions start with this session's one. */
+const FOR_NEW = 'for-new-sessions'
+
+/** The avatar for new sessions is in a file, because his own right-click menu can set it too. */
+const usualFile = async ($: EngineInterface) => `${await speechFolder($)}/avatar-usual.json`
+
+const readUsual = async ($: EngineInterface): Promise<string | undefined> => {
+  try {
+    const id: unknown = JSON.parse(String(await $.fs.read(await usualFile($))))
+    return typeof id === 'string' && id ? id : undefined
+  } catch {
+    return undefined
+  }
+}
+
 const makeDefault = async ($: EngineInterface) => {
   const next = { ...DEFAULTS, ...(await read($, controls)) }
   await update($, usualAvatar, () => next.avatar)
+  await $.fs.write(await usualFile($), JSON.stringify(next.avatar))
   await remember($, next)
 }
 
@@ -511,7 +526,7 @@ export const register: Register = (on, options) => {
     const saved = (await $.store.get(SAVED)) as (Partial<Controls> & { isThinkingAloud?: boolean }) | undefined
     // Before 'aloud' there was an on and off switch.
     if (saved && !saved.aloud && saved.isThinkingAloud) saved.aloud = 'every'
-    const usual = saved?.avatar ?? DEFAULTS.avatar
+    const usual = (await readUsual($)) ?? saved?.avatar ?? DEFAULTS.avatar
     const own = ((await $.store.get(OWN)) ?? {}) as Record<string, string>
     await update($, usualAvatar, () => usual)
     const avatar = own[await $.session.id()] ?? usual
@@ -537,6 +552,8 @@ export const register: Register = (on, options) => {
       aside($, hush($))
       // A reload does not start the plugin again when only avatars are new, so look for them here too.
       await findAvatars($).catch(error => note($, `avatars: ${error}`))
+      const usual = await readUsual($)
+      if (usual) await update($, usualAvatar, () => usual)
       // Load the voice while Claude is thinking, so that it is ready for the answer.
       if (!(await read($, controls)).isMuted) {
         const avatar = await wornAvatar($)
@@ -691,11 +708,10 @@ export const register: Register = (on, options) => {
             <Select
               key="avatar"
               label={LABELS.avatar}
-              options={[...known.map(({ id, name }) => ({ value: id, label: name })), ...PLAIN_VOICES]}
+              options={[...known.map(({ id, name }) => ({ value: id, label: name })), ...PLAIN_VOICES, ...(avatar === usual ? [] : [{ value: FOR_NEW, label: 'Use for new sessions' }])]}
               value={known.some(({ id }) => id === avatar) || avatar.startsWith(PLAIN) ? avatar : `${PLAIN}${plainVoice}`}
-              onSelect={picked => pickAvatar($, picked)}
+              onSelect={picked => (picked === FOR_NEW ? makeDefault($) : pickAvatar($, picked))}
             />
-            {avatar !== usual && <Button key="default" label="Make default" onPress={() => makeDefault($)} />}
             {hasThinkingFeatures && !isMuted && hasHaiku && (
               <Button
                 key="reasons"

@@ -17,6 +17,10 @@ Notable changes to Spoken replies are recorded here.
 - Plain voices can be picked in the Avatar menu, for each session.
 - Avatars are dragged with Ctrl held down, so that a click never shifts them.
 
+### Changed
+
+- "Make default" is no longer a button: it is **Use for new sessions**, in the Avatar menu and in the avatar's own menu.
+
 ### Fixed
 
 - Starting an avatar no longer opens a command window.

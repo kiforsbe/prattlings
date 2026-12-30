@@ -660,6 +660,12 @@ class Head:
                 label=label, variable=self.ticks[name], command=lambda name=name: self.change(name, not getattr(self, name)),
             )
         menu.add_separator()
+        usual = self.home / "avatar-usual.json"
+        self.is_usual = tk.BooleanVar(self.root, read_json(usual) == Path(self.folder).name)
+        menu.add_checkbutton(
+            label="Use for new sessions", variable=self.is_usual,
+            command=lambda: usual.write_text(json.dumps(Path(self.folder).name if self.is_usual.get() else "none")),
+        )
         menu.add_command(label="Hide", command=self.crowd.hide)
         menu.tk_popup(event.x_root, event.y_root)
 

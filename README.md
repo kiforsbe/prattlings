@@ -37,7 +37,8 @@ A session is *in view* when it is the one selected in the app, and the Claude wi
 or at least half uncovered. Direct replies to your last message, questions, permission requests
 and failures are critical. Lines spoken as written are not judged, so they are only spoken in view.
 
-An avatar belongs to one session, and **Make default** gives it to new ones. When several sessions
+An avatar belongs to one session, and **Use for new sessions**, at the end of the Avatar menu
+and in his right-click menu, gives it to new ones. When several sessions
 have something to say, they take turns, each with its whole answer; the character on the desktop
 changes with them.
 

@@ -9,7 +9,7 @@ const world = (
   on: On,
   { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, avatar = 'none', ownAvatars = {} as Record<string, string>, isOpen = true as boolean | undefined, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
 ) => {
-  const seen = { added: [] as string[], warmed: [] as string[], doing: [] as string[], started: 0, settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
+  const seen = { usual: '', added: [] as string[], warmed: [] as string[], doing: [] as string[], started: 0, settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
   const clock = mock.clock(on)
   mock.store(on, { controls: { isMuted, aloud, presence, hasHaiku, hasReasons, avatar }, avatars: ownAvatars })
   on('session.id', () => ({ value: 's1' }))
@@ -24,6 +24,10 @@ const world = (
   on('fs.read', (_, e) => {
     const path = String(e.path).replaceAll('\\', '/')
     if (path.includes('broken')) return { value: '{ "format": 9 }' } as never
+    if (path.endsWith('avatar-usual.json')) {
+      if (!seen.usual) throw new Error('no such file')
+      return { value: seen.usual } as never
+    }
     if (path.includes('new')) return { value: '{ "format": 1, "name": "Newcomer" }' } as never
     if (path.includes('robot')) return { value: '{ "format": 1, "name": "Robot", "voice": "bleep", "bleep": { "pitch": 172 }, "manner": "MANNER OF robot", "lines": { "permission": [{ "say": "Beep, permission?" }, 7] } }' } as never
     if (path.includes('owl')) return { value: '{ "format": 1, "name": "Owl", "voice": "bf_emma", "lines": { "hello": [{ "say": "Hello from owl.", "mood": "proud" }] } }' } as never
@@ -34,6 +38,7 @@ const world = (
     const text = String(written.content ?? written.data ?? written.text)
     if (written.path.endsWith('avatar-now-s1.json')) seen.doing.push(JSON.parse(text).doing)
     else if (written.path.endsWith('settings.json')) seen.settings = text
+    else if (written.path.endsWith('avatar-usual.json')) seen.usual = text
     return { value: undefined } as never
   })
   on('ui.toast', () => ({ value: undefined }))
@@ -465,8 +470,12 @@ test('a session keeps its own avatar, whatever new sessions start with', async (
   const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
   const options = (await ui.find({ key: 'avatar' }))?.props.options as { label: string }[]
   expect(options.map(({ label }) => label)).toEqual(expect.arrayContaining(['Robot', 'Owl', 'Voice: Heart US', 'Voice: Bleep']))
-  await ui.press({ key: 'default' })
-  expect(await ui.find({ key: 'default' })).toBeUndefined()
+  expect(options.at(-1)?.label).toBe('Use for new sessions')
+  await ui.select({ key: 'avatar', value: 'for-new-sessions' })
+  expect(seen.usual).toBe('"owl"')
+  const after = (await ui.find({ key: 'avatar' }))?.props
+  expect(after?.value).toBe('owl')
+  expect((after?.options as { label: string }[]).map(({ label }) => label)).not.toContain('Use for new sessions')
   await ui.unmount()
 })
 
@@ -479,6 +488,13 @@ test('an avatar speaks in his own manner, and says hello in his own words', asyn
   await settle($)
   expect(seen.sent.at(-1)).toMatchObject({ text: 'Hello from owl.', mood: 'proud' })
   await ui.unmount()
+})
+
+test('an avatar chosen for new sessions in his own menu is used', async ($, on) => {
+  const seen = world(on, { avatar: 'robot' })
+  seen.usual = '"owl"'
+  await run($)
+  expect(seen.sent.at(-1)?.voice).toBe('bf_emma')
 })
 
 test('an avatar added later is in the menu after the next message', async ($, on) => {

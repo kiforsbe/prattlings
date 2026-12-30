@@ -58,4 +58,5 @@ One process for all sessions, started by whichever session needs it and kept sin
   nobody speaks it is a poke: the head answers with the next of the `pokes` in its `avatar.json`,
   through a speech program of its own that leaves after 15 seconds of silence.
 - A head leaves when its session switches it off or ends, or when the session's process is gone.
-- `avatar-place.json` holds the place and options of the stack, and of each session's head when they are split; `avatar-hidden.json` says he was hidden.
+- `avatar-place.json` holds the place and options of the stack, and of each session's head when they are split; `avatar-hidden.json` says he was hidden,
+  `avatar-usual.json` which avatar new sessions get.
