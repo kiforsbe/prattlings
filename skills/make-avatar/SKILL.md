@@ -1,13 +1,13 @@
 ---
 name: make-avatar
-description: Make a new desktop avatar for spoken replies from a photo, a picture or a description - drawn, animated with twelve faces, given a voice and a character, and put in the menu. Use when the person wants an avatar of themselves, of their pet or of an invented character, or wants to change one that was made this way.
+description: Make a new desktop avatar for spoken replies from a photo, a picture or a description - drawn, animated with thirteen faces, given a voice and a character, and put in the menu. Use when the person wants an avatar of themselves, of their pet or of an invented character, or wants to change one that was made this way.
 ---
 
 # Make an avatar
 
 You lead the person from a picture or an idea to a finished avatar on their desktop. The pictures are drawn by an online
-image model through the Codex CLI. Every picture takes about a minute and counts against their plan, thirteen in all, so
-**they see and approve one portrait before the other twelve are drawn**.
+image model through the Codex CLI. Every picture takes about a minute and counts against their plan, fourteen in all, so
+**they see and approve one portrait before the other thirteen are drawn**.
 
 The scripts are in `${CLAUDE_SKILL_DIR}/scripts`. Run them with `uv run`, which fetches what they need.
 Work in `~/.claude-speech/drawings/<id>`, where `<id>` is short, in lower case, and none of `robot`, `owl`, `cat`, `tabby`.
@@ -55,6 +55,7 @@ Write `character.json` in the work folder:
 | `facing` | `front`, or `right`: turned a little that way, to talk to somebody beside them. Best for an avatar of the person, who stands on the left. It can be mirrored, so there is no `left` |
 | `background` | `magenta`; `green` when there is pink, red-violet or purple in the figure |
 | `photo` | Optional, the name of a picture beside this file. **It is sent to the image model** |
+| `hand` | Optional: what it holds a megaphone with, when that is no hand, such as `paw` or `wing` |
 | `gestures` | Optional, for a feeling that this body shows in its own way. The names are those of the faces below |
 
 Draw it once, or once in each style they are torn between, and make the preview:
@@ -85,7 +86,7 @@ uv run "${CLAUDE_SKILL_DIR}/scripts/draw.py" <folder> faces
 uv run "${CLAUDE_SKILL_DIR}/scripts/sheet.py" <folder>
 ```
 
-The first draws `open, blink, up, worried, happy, surprised, sorry, proud, curious, sheepish, determined, asleep`, three at a time,
+The first draws `open, blink, up, worried, happy, surprised, sorry, proud, curious, sheepish, determined, asleep, megaphone`, three at a time,
 about five minutes in all: in the background. It skips those that exist, so run it again after a failure.
 The second finds the mouth, lines the pictures up and writes `sheet.png`, `preview.png` and the picture part of `avatar.json`.
 Pixel art is made coarse by itself with the style `pixel`; for your own words for pixel art, add `--pixels`.

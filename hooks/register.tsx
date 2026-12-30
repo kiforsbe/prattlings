@@ -622,7 +622,7 @@ const HOSTED = ['avatar', 'speed', 'hideAfter'] as const
 const hosted = (found: Record<string, never>): Partial<Layers['all']> => ({
   ...(typeof found.avatar === 'string' && { avatar: found.avatar }),
   ...(typeof found.you === 'string' && { you: found.you }),
-  ...(TABLES.some(({ value }) => value === found.table) && { table: found.table as Table }),
+  ...(TABLES.some(({ value }) => value === found.table) && { table: String(found.table) as Table }),
   ...(isShow(found.show) && { show: found.show }),
   ...(Object.keys(record(found.voices)).length > 0 && { voices: record(found.voices) }),
   ...(Object.keys(record(found.styles)).length > 0 && { styles: record(found.styles) }),

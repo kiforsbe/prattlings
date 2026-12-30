@@ -25,7 +25,10 @@ Only when a model that listens is chosen in the settings panel, the host downloa
 | [sentencepiece](https://github.com/google/sentencepiece) 0.2.3, for the same | Apache-2.0 |
 | [Silero VAD](https://github.com/snakers4/silero-vad) 6.2.1 | MIT |
 
-The avatars' pictures were generated with an image model from the prompts in `tools/art`. Their noises
+The skill `make-avatar` uses the [Codex CLI](https://github.com/openai/codex) (Apache-2.0), which you install yourself, and lets uv fetch
+[Pillow](https://github.com/python-pillow/Pillow) (MIT-CMU) and numpy.
+
+The pictures of the avatars and tables were generated with OpenAI's image model from the descriptions in `tools/art`. The noises
 are computed by `tools/make-sounds.py`.
 
 phonemizer and eSpeak NG are GPL. Anyone who distributes this plugin bundled with the installed

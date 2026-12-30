@@ -98,14 +98,25 @@ An avatar is a folder with a JSON file and a picture. [Make your own](avatars/RE
 Needs Windows, a Claude Code version with hooks modules (built on 2.1.358) and
 [uv](https://docs.astral.sh/uv/).
 
-1. Clone this repository and run `scripts/setup.ps1`. It installs a Python environment and the
-   Kokoro model in `~/.claude-speech`, about 230 MB. The folder is separate because Windows does
-   not load the speech libraries from a very long path.
-2. In `~/.claude/settings.json`, point Claude Code at the clone:
+1. Clone this repository and run its setup. It installs a Python environment and the Kokoro model in `~/.claude-speech`,
+   about 230 MB. The folder is separate because Windows does not load the speech libraries from a very long path.
 
-   ```json
-   { "env": { "CLAUDE_CODE_PLUGIN_DIRS": "C:/path/to/spokenreplies" } }
+   ```powershell
+   git clone https://github.com/kiforsbe/spokenreplies
    ```
+
+   ```powershell
+   ./spokenreplies/scripts/setup.ps1
+   ```
+
+2. Install the plugin. In a Code session, type:
+
+   ```
+   /plugin install spoken-replies --marketplace kiforsbe/spokenreplies
+   ```
+
+   Or run it from the clone, to change it: in `~/.claude/settings.json`, set
+   `{ "env": { "CLAUDE_CODE_PLUGIN_DIRS": "C:/path/to/spokenreplies" } }`.
 
 3. Start a new Code session. Sessions already open need a full restart of the app.
 
@@ -121,8 +132,8 @@ your computer.
 | Download, and memory while in use | 160 MB, 350 MB | 660 MB, 1.5 GB |
 
 Then click an avatar and speak. Everybody falls silent, and he shows what he hears. A pause of a second and a half
-finishes, another click does so at once, and a right-click forgets it, as does "ignore that" or "never mind" at the end. Your words land in the message box of his session,
-or wait until you open it. With **When heard** on **Send** they go to Claude after half a second, unless you click him.
+finishes, and another click does so at once. A right-click throws away what you said, and so does "ignore that" or "never
+mind" at the end. Your words land in the message box of his session, or wait until you open it. With **When heard** on **Send** they go to Claude after half a second, unless you click him.
 
 Switch on **Comes when called**, and you need no click: "Hey Baron Soot, run the tests again." The name also chooses the
 session. For this the microphone is open all the time, and Windows shows it. A tiny model on your computer looks for the
@@ -142,14 +153,16 @@ nothing; "Hey" helps. Each also comes to nicknames:
 
 Ask Claude: "Make an avatar of my dog", with a picture, or describe an invented character. Choose a style, or
 several to compare: ink, pixel art, clay, comic, flat, anime, crayon, plush, or your own idea. You see a preview first, as large as on
-the desktop. Once you say yes, Claude draws twelve faces, writes a character with lines of its own, and puts it in the avatar menu.
+the desktop. Once you say yes, Claude draws thirteen faces, writes a character with lines of its own, and puts it in the avatar menu.
 
 ![One wizard in eight styles](skills/make-avatar/styles.png)
 
 - An avatar **of you** does not speak for Claude. He comes up across from the one you talk to, when that one starts to speak or
   when you speak to it, and shows what you say in his bubble. He turns so that the two look at each other, and leaves 15 seconds after
-  the last word. **Sits** says where: across the screen, where one of you may pull up a megaphone, closer at a conference or dinner table, or side by side at a podcast desk. Choose him and his style under **You** in the settings panel, or right-click him. Drag him with Ctrl.
-- It needs the [Codex CLI](https://github.com/openai/codex), signed in. The thirteen pictures take five to ten minutes and count against
+  the last word. **Sits** says where: across the screen, where one of you may pull up a megaphone, closer at a conference or
+  dinner table, or side by side at a podcast desk. Choose him and his style under **You** in the settings panel, or right-click
+  him. Drag him with Ctrl.
+- It needs the [Codex CLI](https://github.com/openai/codex), signed in. The fourteen pictures take five to ten minutes and count against
   your ChatGPT plan.
 - A photo is sent to OpenAI's image model to be drawn after. Claude asks before it does that. A description works too.
 - It stays on your computer, in `~/.claude-speech/avatars`.

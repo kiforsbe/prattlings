@@ -4,6 +4,8 @@ Notable changes to Spoken replies are recorded here.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-30
+
 ### Added
 
 - Talking to Claude: click an avatar and speak, and your words land in the message box of his session, or go to Claude at once. It is off until you choose a model in the settings panel: Moonshine for English, or Parakeet for 25 languages. Both run on your computer.
