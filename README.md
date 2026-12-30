@@ -51,7 +51,7 @@ Haiku also picks a feeling for every sentence: happy, surprised, sorry, proud, c
 determined, worried or calm.
 
 - Drag him anywhere. Click him to stop him talking.
-- Right-click him to move him to a corner, make him larger, mirror him, hang him upside down, keep
+- Right-click him to give him another voice, to choose voice, bubbles or both (or silent thoughts), move him to a corner, make him larger, mirror him, hang him upside down, keep
   him on top or not, let clicks go through him (hold Ctrl to reach him again), or hide him. Choosing
   an avatar in the menu brings him back.
 - He keeps out of the way of full-screen games and films, and leaves when Claude is closed.

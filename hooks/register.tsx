@@ -236,8 +236,8 @@ const act = async ($: EngineInterface, doing: Doing, worn?: Avatar) => {
 
 /** Starts the talking head. When he is there already, the new one leaves at once. */
 const summon = async ($: EngineInterface) => {
-  if (!(await wornAvatar($))) return
   try {
+    if (!(await wornAvatar($))) return
     const { CLAUDE_PLUGIN_ROOT: root } = await $.process.hookEnv()
     const folder = await speechFolder($)
     const python = `${folder}/venv/Scripts/python.exe`
@@ -454,7 +454,8 @@ export const register: Register = (on, options) => {
       void hush($)
       // Load the voice while Claude is thinking, so that it is ready for the answer.
       if (!(await read($, controls)).isMuted) {
-        void send($, { cmd: 'warm', voice: (await wornAvatar($))?.voice ?? plainVoice })
+        const avatar = await wornAvatar($)
+        void send($, { cmd: 'warm', voice: avatar?.voice ?? plainVoice, avatar: avatar?.folder })
       }
       void act($, 'working').then(() => summon($))
     }

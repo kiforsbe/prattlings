@@ -1,7 +1,7 @@
 """Speaks text with Kokoro, or mumbles it (voice "bleep"). Controlled by JSON lines on stdin; reports JSON lines on stdout.
 
 In:  {"cmd": "say", "text": "...", "voice": "af_heart", "speed": 1.0}   {"cmd": "stop"}
-     {"cmd": "warm", "voice": "af_heart"}   {"cmd": "log", "text": "..."}
+     {"cmd": "warm", "voice": "af_heart", "avatar": "folder"}   {"cmd": "log", "text": "..."}
      "say" may also hold "mood", "avatar" (its folder) and "kind" ("thought"), for the talking head, and "bleep", numbers for its own bleep voice.
 Out: {"ev": "ready" | "speaking" | "idle" | "clicked"}   {"ev": "error", "message": "..."}
 
@@ -17,14 +17,18 @@ import threading
 import time
 from pathlib import Path
 
+import numpy as np
+
 import bleep
+import voices
 from stage import Stage
 
 HOME = Path(sys.argv[1])
-BLEEP = "bleep"
+BLEEP = voices.BLEEP
 BLEEP_LIMITS = {"letter": (0.01, 0.1), "grunt": (0.03, 0.3), "pitch": (50, 600), "mouth": (0.4, 2.5)}
 IDLE_EXIT = float(sys.argv[2]) if len(sys.argv) > 2 else 300.0
 BLOCK_SECONDS = 0.04
+READ_SECONDS = 0.9  # words that are only read stay this much longer
 TURN_SECONDS = 1.2  # a session keeps its turn this long, as Haiku's next sentence may be on its way
 SENTENCE = re.compile(r"(?<=[.!?…])[\"')\]]*\s+(?=[\"'(\[]?[A-Z0-9])|\n+")
 
@@ -64,8 +68,6 @@ def sentences(text):
 
 def movements(samples, rate, text):
     """When the letters are said and the mouth is open, read off the sound of a real voice."""
-    import numpy as np
-
     size = int(rate * 0.05)
     count = max(1, len(samples) // size)
     loud = np.sqrt((samples[:count * size].reshape(count, -1) ** 2).mean(1)) if len(samples) >= size else np.zeros(1)
@@ -124,12 +126,13 @@ class Speaker:
             name: min(high, max(low, float(given[name])))
             for name, (low, high) in BLEEP_LIMITS.items() if isinstance(given.get(name), (int, float))
         }
+        voice = voices.chosen(HOME, message.get("avatar"), message.get("voice") or "af_heart")
         manner = (message.get("mood"), message.get("avatar"), message.get("kind")), own
         for text in sentences(str(message.get("text", ""))):
             with self.lock:
                 self.pending += 1
                 generation = self.generation
-            self.texts.put((generation, text, message.get("voice") or "af_heart", float(message.get("speed") or 1.0), manner))
+            self.texts.put((generation, text, voice, float(message.get("speed") or 1.0), manner))
 
     def stop(self):
         with self.lock:
@@ -153,7 +156,10 @@ class Speaker:
                 if text is None:
                     emit("ready")
                 elif generation == self.generation:
-                    if voice == BLEEP:
+                    if mood[1] and not voices.is_heard(HOME, mood[2]):  # in the bubble only: the same time, but silence
+                        samples, rate, letters, mouth = bleep.create(text, speed)
+                        sound = np.zeros(len(samples) + int(READ_SECONDS * rate), np.float32), rate, letters, mouth
+                    elif voice == BLEEP:
                         sound = bleep.create(text, speed, **own)
                     else:
                         lang = "en-gb" if voice.startswith("b") else "en-us"
@@ -245,7 +251,7 @@ def main():
                 elif message.get("cmd") == "stop":
                     speaker.stop()
                 elif message.get("cmd") == "warm":
-                    speaker.warm(message.get("voice") or "af_heart")
+                    speaker.warm(voices.chosen(HOME, message.get("avatar"), message.get("voice") or "af_heart"))
                 elif message.get("cmd") == "log":
                     log(message.get("text", ""))
             except Exception as error:

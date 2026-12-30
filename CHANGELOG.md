@@ -4,6 +4,15 @@ Notable changes to Spoken replies are recorded here.
 
 ## [Unreleased]
 
+### Added
+
+- The voice of an avatar can be changed from its right-click menu.
+- An avatar can be heard, read, or both, or think in silent bubbles.
+
+### Fixed
+
+- Starting an avatar no longer opens a command window.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

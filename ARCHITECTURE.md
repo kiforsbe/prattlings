@@ -16,6 +16,7 @@ Claude's reply ─► hooks/register.tsx ─► Haiku (Smart only) ─► speake
 | `speaker/speaker.py` | Text to sound with Kokoro, and playback |
 | `speaker/bleep.py` | The bleep voice: rhythm, tune and sound |
 | `speaker/avatar.py` | The character on the desktop, a program of its own |
+| `speaker/voices.py` | What was chosen in the avatar's menu: his voice (`avatar-voices.json`), and voice, bubbles or both (`avatar-show.json`) |
 | `speaker/stage.py` | Shared memory: what is being said right now |
 | `hooks/avatars.ts`, `avatars/` | Finds avatars; the avatars themselves |
 | `tools/art/` | Turns generated pictures into the avatars' sheets |

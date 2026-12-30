@@ -22,6 +22,7 @@ import tkinter as tk
 from ctypes import wintypes
 from pathlib import Path
 
+import voices
 from stage import Stage
 
 CLEAR = "#ff00ff"  # this colour is see-through, and clicks go through it
@@ -161,6 +162,7 @@ class Avatar:
         self.drawn, self.checked, self.missed, self.hidden = None, {}, 0, True
         self.pose, self.pose_since, self.blink_at = None, 0, time.time() + 2
         self.grabbed, self.speaker, self.refused = None, None, set()
+        self.shows, self.lingers = voices.show(self.home), 0
         self.canvas.bind("<Button-1>", self.grab)
         self.canvas.bind("<B1-Motion>", self.drag)
         self.canvas.bind("<ButtonRelease-1>", self.release)
@@ -259,6 +261,15 @@ class Avatar:
             corners.add_command(label=name, command=lambda right=right, low=low: self.go_to(right, low))
         menu.add_cascade(label="Move to", menu=corners)
         menu.add_command(label="Smaller" if self.size == 2 else "Larger", command=lambda: self.change("size", 3 - self.size))
+        menu.add_cascade(label="Voice", menu=self.voice_menu())
+        shows = tk.Menu(self.root, tearoff=0)
+        self.show = tk.StringVar(self.root, voices.show(self.home))
+        for label, value in (
+            ("Voice and bubbles", "both"), ("Voice only", "voice"), ("Bubbles only", "bubbles"),
+            ("Voice for answers, silent thoughts", "silent thoughts"),
+        ):
+            shows.add_radiobutton(label=label, variable=self.show, value=value, command=self.keep_show)
+        menu.add_cascade(label="Show", menu=shows)
         self.ticks = {}
         for label, name in (
             ("Mirror", "mirrored"), ("Hang upside down", "hanging"), ("Always on top", "on_top"),
@@ -271,6 +282,45 @@ class Avatar:
         menu.add_separator()
         menu.add_command(label="Hide", command=self.hide)
         menu.tk_popup(event.x_root, event.y_root)
+
+    def voice_menu(self):
+        own = self.look.get("voice", voices.BLEEP)
+        named = lambda voice: "Bleep" if voice == voices.BLEEP else voice.partition("_")[2].capitalize()
+        self.voice = tk.StringVar(self.root, voices.chosen(self.home, self.folder, ""))
+        menu = tk.Menu(self.root, tearoff=0)
+
+        def add(place, label, voice):
+            place.add_radiobutton(label=label, variable=self.voice, value=voice, command=lambda: self.speak_as(voice))
+
+        add(menu, f"His own ({named(own)})", "")
+        if own != voices.BLEEP:
+            add(menu, "Bleep", voices.BLEEP)
+        for kind, names in voices.english_voices(self.home).items():
+            group = tk.Menu(menu, tearoff=0)
+            for name in names:
+                add(group, named(name), name)
+            menu.add_cascade(label=kind, menu=group)
+        return menu
+
+    def keep_show(self):
+        (self.home / "avatar-show.json").write_text(json.dumps(self.show.get()))
+        self.shows = self.show.get()
+
+    def speak_as(self, voice):
+        """Remembers the voice for this avatar, and lets him try it."""
+        voices.choose(self.home, self.folder, voice)
+        self.stage.click()
+        line = {
+            "cmd": "say", "text": "This is how I sound now.", "voice": self.look.get("voice", voices.BLEEP), "mood": "happy",
+            "avatar": self.folder, "bleep": self.look.get("bleep"),
+        }
+        # A speech program for this one line; it leaves by itself two seconds later.
+        self.trial = subprocess.Popen(
+            [sys.executable, str(Path(__file__).with_name("speaker.py")), str(self.home), "2"], stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        self.trial.stdin.write(json.dumps(line).encode() + b"\n")
+        self.trial.stdin.flush()
 
     def change(self, name, value):
         setattr(self, name, value)
@@ -346,16 +396,24 @@ class Avatar:
                 self.dress()
         news = self.stage.read(self.seen)
         if news:
-            self.seen, self.content = news
-            if self.content:
+            self.seen, content = news
+            finished = self.speech and now >= self.speech[2] - 0.3
+            if content or not finished:
+                self.content = content
+            else:
+                self.lingers = now + 1.5  # time to read the last words
+            if content:
+                self.lingers = 0
                 end = self.content["at"] + (self.content["letters"] or [0])[-1]
                 is_thought = self.content.get("kind") == "thought"
                 mood = self.content.get("mood") or ("working" if is_thought else None)
                 self.speaker = self.content.get("avatar")
                 same = self.speech and self.speech[0] == mood and now < self.speech[2] + LINGER
                 self.speech = mood, self.speech[1] if same else self.content["at"], end
-            elif self.speech and now < self.speech[2]:
+            elif self.speech and not finished:
                 self.speech = *self.speech[:2], now  # cut off
+        if self.lingers and now > self.lingers:
+            self.content, self.lingers = None, 0
         speaking = self.content or (self.speech and now < self.speech[2] + LINGER)
         folder = (self.speaker if speaking else None) or self.state.get("folder")
         if folder and folder != self.folder and folder not in self.refused:
@@ -399,7 +457,7 @@ class Avatar:
             said = sum(at <= into for at in self.content["letters"])
         breath = 1 if name != "asleep" and now % 3.4 < 1.5 or name == "asleep" and now % 5 < 2.4 else 0
         across, down = motion(pose.get("move"), age)
-        text = bubble_lines(self.content["text"], said) if self.content and said else None
+        text = bubble_lines(self.content["text"], said) if self.content and said and self.shows != "voice" else None
         frame = row, int(talking), breath, across, down, repr(text)
         if frame == self.drawn:
             return
