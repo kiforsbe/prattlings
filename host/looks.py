@@ -23,7 +23,7 @@ class Look:
             raise ValueError("not an avatar")
         self.id, self.folder, self.name = folder.name, folder.as_posix(), found["name"].strip()[:20]
         voice = found.get("voice")
-        self.voice = voice if isinstance(voice, str) and voices.VOICE.fullmatch(voice) else voices.BLEEP
+        self.voice = voice if voices.is_voice(voice) else voices.BLEEP
         self.bleep = bleep_numbers(found.get("bleep"))
         self.manner, self.examples = str(found.get("manner") or ""), found.get("examples") or []
         self.lines = found.get("lines") if isinstance(found.get("lines"), dict) else {}

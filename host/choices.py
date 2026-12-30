@@ -1,0 +1,110 @@
+"""What the person chose, for all sessions and for each: the folder "choices", which only the host writes.
+
+all.json holds what counts for all, and <session>.json what counts for one. Both can have:
+    avatar      his id, "none", or a plain voice such as "voice:af_heart"
+    voices      {avatar's id: voice}; "" is the avatar's own, over one that was chosen for all
+    speed, hideAfter, show
+"""
+import json
+import os
+import time
+from pathlib import Path
+
+from voices import is_voice
+
+SHOWS = ("both", "voice", "bubbles", "silent thoughts")
+DAYS = 90
+
+
+def _is_number(value, low, high):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high
+
+
+FITS = {
+    "avatar": lambda v: isinstance(v, str) and 0 < len(v) <= 100,
+    "voice": lambda v: v == "" or is_voice(v),
+    "speed": lambda v: _is_number(v, 0.5, 2),
+    "show": lambda v: isinstance(v, str) and v in SHOWS,
+    "hideAfter": lambda v: _is_number(v, 0, 10_000),
+    "voices": lambda v: isinstance(v, dict),
+}
+
+
+def checked(given, *names):
+    """The settings among these that make sense."""
+    found = {name: given[name] for name in names or FITS if name in given and FITS[name](given[name])}
+    if "voices" in found:
+        found["voices"] = {name: voice for name, voice in found["voices"].items() if voice == "" or is_voice(voice)}
+    return found
+
+
+def read_json(path):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+class Choices:
+    def __init__(self, home):
+        self.home, self.folder = Path(home), Path(home) / "choices"
+        if not self.folder.is_dir():
+            self.folder.mkdir()
+            self._bring_old()
+        for path in (*self.folder.glob("*.json"), *self.home.glob("avatar-own-*.json")):
+            if path.name not in ("all.json", "hidden.json") and time.time() - path.stat().st_mtime > DAYS * 86400:
+                path.unlink(missing_ok=True)
+
+    def _bring_old(self):
+        """From version 0.4 and before, which had a file for each setting. They stay, for who goes back to it."""
+        old = {name: read_json(self.home / f"avatar-{name}.json") for name in ("usual", "voices", "show", "hidden")}
+        found = {"avatar": old["usual"], "voices": old["voices"], "show": old["show"]}
+        self._write("all", checked({name: value for name, value in found.items() if value is not None}))
+        self._write("hidden", old["hidden"] is True)
+        for path in self.home.glob("avatar-own-*.json"):
+            own = read_json(path)
+            if isinstance(own, dict) and own:
+                self._write(path.stem.removeprefix("avatar-own-"), checked(own, "voices", "show"))
+
+    def _write(self, name, value):
+        """Whole or not at all, as the plugin reads these files too."""
+        path = self.folder / f"{name}.json"
+        fresh = path.with_suffix(".new")
+        fresh.write_text(json.dumps(value), encoding="utf-8")
+        for _ in range(20):
+            try:
+                return os.replace(fresh, path)
+            except PermissionError:  # somebody is reading it just now
+                time.sleep(0.01)
+        os.replace(fresh, path)
+
+    def of(self, session=None):
+        """What was chosen for this session only, or for all."""
+        found = read_json(self.folder / f"{session or 'all'}.json")
+        return checked(found) if isinstance(found, dict) else {}
+
+    def change(self, change, session=None):
+        self._write(session or "all", {**self.of(session), **change})
+
+    def change_voice(self, avatar, voice, session=None):
+        found = {**self.of(session).get("voices", {}), avatar: voice}
+        if not session and not voice:  # there is nothing it would have to go over
+            del found[avatar]
+        self.change({"voices": found}, session)
+
+    def reset(self, session):
+        (self.folder / f"{session}.json").unlink(missing_ok=True)
+
+    def touch(self, session):
+        """It is in use, so it is not old."""
+        path = self.folder / f"{session}.json"
+        if path.exists():
+            os.utime(path)
+
+    @property
+    def are_hidden(self):
+        return read_json(self.folder / "hidden.json") is True
+
+    def hide(self, are_hidden):
+        if are_hidden != self.are_hidden:
+            self._write("hidden", are_hidden)

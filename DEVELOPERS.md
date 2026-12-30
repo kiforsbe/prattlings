@@ -30,12 +30,10 @@ unfinished edits included. Run the checks before starting other sessions.
 The engine writes its type declarations to `.claude-plugin/types/` (ignored by Git) once it has
 loaded the plugin.
 
-`/reload-plugins` starts the plugin again only when its code changed. It does not restart the avatar
-program, which keeps running the old `avatar.py`: choose **Hide all avatars** and then an avatar.
-
-The host that runs also stays, unless the plugin's is newer: raise `BUILD` in `host/host.py` with every
-change of the host, and the next relay replaces it. While you work, ending it is enough, as the relays
-start it again:
+`/reload-plugins` starts the plugin again only when its code changed. The host that runs stays, and the
+avatars with it, unless the plugin's is newer: raise `BUILD` in `host/host.py` with every change in
+`host/`, and the next relay replaces it. While you work, ending it is enough, as the relays start it
+again:
 
 ```powershell
 Stop-Process -Id (Get-Content "$HOME\.claude-speech\host.json" | ConvertFrom-Json).pid
@@ -49,13 +47,27 @@ Stop-Process -Id (Get-Content "$HOME\.claude-speech\host.json" | ConvertFrom-Jso
 - `thinkingFeatures` in the plugin's settings shows unfinished features that need Claude's thinking
   as text. The desktop app did not send it as of 2026-12-30.
 - `host/sounds` is made by `tools/make-sounds.py`; change the program, not the files.
-- `SPOKEN_REPLIES_STAGE` names another shared memory, and another speech folder gets a host of its own, so
-  tests do not disturb the avatars on the screen.
+- Another speech folder gets a host and avatars of its own, on another port, so that tests do not disturb
+  those on the screen: `python host/host.py <folder>`.
 - The avatars' windows are see-through in one colour, so everything drawn on them needs hard edges.
   With the environment variable `SPOKEN_REPLIES_BACKDROP` set to a colour they get a plain
   background, for pictures.
 - Diagrams in [ARCHITECTURE.md](ARCHITECTURE.md) are Mermaid. GitHub draws them; most editors need an
   extension.
+
+## Writing a client
+
+[docs/CLIENTS.md](docs/CLIENTS.md) is the guide for programs that want an avatar, with every message and
+event, and `examples/` has two that work. When you change what the host understands:
+
+- Add, do not change: clients ignore what they do not know. Only a change that breaks them
+  raises `PROTOCOL` in `host/host.py`.
+- Handle it in `Host.COMMANDS`. Raise `Refused` with a short code for anything a client gets wrong.
+- Never trust it: check each value as `choices.py` does, and give what can pile up a limit.
+- Test it in `tests/test_host.py` through a real request, and describe it in the guide.
+
+The Claude plugin is a client like any other, except that it goes through `claude/connect.py` and may change
+the settings of all sessions.
 
 ## Adding an avatar
 

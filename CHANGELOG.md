@@ -4,12 +4,17 @@ Notable changes to Spoken replies are recorded here.
 
 ## [Unreleased]
 
+### Added
+
+- Other programs on this computer can have avatars and speak, each with sessions and settings of its own: one web request is enough. Websites are refused. [A guide](docs/CLIENTS.md) and examples in Python and Node show how.
+
 ### Changed
 
 - One host speaks for all sessions, instead of a speech program for each. The human voice is loaded once, about 230 MB, instead of once for every session, and given back after five quiet minutes.
 - Sessions take turns in the order they asked.
 - An avatar leaves within ten seconds when the app of his session crashes.
-- The host is a local web service that other programs on this computer can already use. A guide and a command line for that are still to come; websites are refused.
+- What an avatar says when he is poked also comes from the host, so his human voice is not loaded a second time for it.
+- The avatar, voice, speed, show and hiding time are kept by the host. What you had chosen is taken over. A change in an avatar's right-click menu shows in the settings panel at once.
 - The project's folders: `host/` for what is shared, `claude/` for what only the plugin needs.
 
 ## [0.4.0] - 2026-12-30

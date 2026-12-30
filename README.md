@@ -109,6 +109,17 @@ Needs Windows, a Claude Code version with hooks modules (built on 2.1.358) and
 
 3. Start a new Code session. Sessions already open need a full restart of the app.
 
+## Avatars for your other programs
+
+Any program or script on your computer can use them as well, while a Claude session is open:
+
+```powershell
+curl.exe http://127.0.0.1:47800/v1/say --json '{"client": "backup tool", "avatar": "robot", "text": "The backup is done."}'
+```
+
+[Writing your own client](docs/CLIENTS.md) shows the rest: avatars that work, wait and react to clicks, with
+examples in Python and Node.
+
 ## Cost and privacy
 
 - Speech is generated on your computer. One program speaks for all sessions. It listens on this computer
@@ -121,8 +132,7 @@ Needs Windows, a Claude Code version with hooks modules (built on 2.1.358) and
   prices of December 2026; the other models cost at least 20 to 80 times as much.
 - To tell whether Claude is in view, the plugin checks which program owns each window and what
   covers Claude's. It takes no screenshots and reads no window titles or contents.
-- What an avatar says is passed on in memory and never written to disk. For his menu, the name of the
-  session's project folder is kept in a small file in `~/.claude-speech`.
+- What an avatar says is never written to disk.
 - `~/.claude-speech/speech.log` holds timings, faults and whether Claude was in view, never text.
 
 ## Help and feedback

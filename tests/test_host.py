@@ -14,7 +14,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "host"))
-os.environ["SPOKEN_REPLIES_STAGE"] = "SpokenRepliesHostTest"
 
 
 class Silent:
@@ -33,7 +32,8 @@ class Silent:
 sys.modules["sounddevice"] = types.SimpleNamespace(OutputStream=Silent)
 import host as hosting  # noqa: E402
 import sessions  # noqa: E402
-import voices  # noqa: E402
+from choices import Choices  # noqa: E402
+from screen import Screen  # noqa: E402
 import web  # noqa: E402
 from turns import TURN_SECONDS, Turns  # noqa: E402
 
@@ -109,21 +109,43 @@ def post(port, path, content, method="POST", **headers):
     return answer.status, json.loads(answer.read() or b"{}")
 
 
+class NoScreen:
+    """Stands for avatar.py: what it was told."""
+
+    def __init__(self):
+        self.states, self.told, self.has_ended = {}, [], False
+
+    def update(self, session, state):
+        self.states[session] = state
+
+    def send(self, message):
+        self.told.append(message)
+
+    def check(self, now):
+        pass
+
+    def end(self):
+        self.has_ended = True
+
+
 class Served(unittest.TestCase):
     def setUp(self):
         self.home = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.home, True)
+        self.prepare()
         self.host = hosting.Host(self.home)
-        self.started = []
-        self.host.summon = lambda: self.started.append(1)
+        self.screen = self.host.screen = NoScreen()
         self.service = web.open_service(self.host, 48200)
         self.addCleanup(self.service.shutdown)
         self.port = self.service.server_port
         for work in (self.host.make, self.host.play, self.service.serve_forever):
             threading.Thread(target=work, daemon=True).start()
 
+    def prepare(self):
+        pass
+
     def state(self, client, key):
-        return json.loads((self.home / f"avatar-now-{sessions.file_name(client, key)}.json").read_text())
+        return self.screen.states[sessions.file_name(client, key)]
 
 
 class Talking(Served):
@@ -132,15 +154,26 @@ class Talking(Served):
         self.assertEqual({a["id"] for a in me.welcome["avatars"]}, {"robot", "owl", "cat", "tabby"})
         self.assertEqual(me("open", session="nightly", avatar="robot", label="Nightly backup"), [])
         self.assertEqual(me.wait("opened")["character"]["name"], "Sprocket")
-        self.assertEqual((self.state("backup tool", "nightly")["doing"], len(self.started)), ("hello", 1))
+        self.assertEqual(self.state("backup tool", "nightly")["doing"], "hello")
         me("state", doing="waiting")
         self.assertEqual(self.state("backup tool", "nightly")["doing"], "curious")
         me("say", id=1, text="The backup is done. Everything went well, as far as I can see.", mood="proud")
         self.assertEqual(me.wait("done", id=1)["how"], "spoken")
         self.assertEqual([e["ev"] for e in me.events], ["opened", "speaking", "done"])
+        self.assertEqual([m["do"] for m in self.screen.told], ["words"])
+        self.assertEqual(self.screen.told[0]["content"]["mood"], "proud")
         me("close")
-        self.assertEqual(list(self.home.glob("avatar-now-*")), [])
+        self.assertIsNone(self.state("backup tool", "nightly"))
         self.assertEqual(me("say", text="Hello?")[0]["code"], "closed")
+
+    def test_one_request_is_enough(self):
+        for text in ("The backup is done.", "And so am I."):
+            self.assertEqual(post(self.port, "/v1/say", {"client": "backup", "avatar": "robot", "text": text}), (200, {"how": "spoken"}))
+        self.assertEqual((self.state("backup", "main")["label"], len(self.host.sessions), self.host.clients), ("backup", 1, {}))
+        for wrong, code in (({"client": "x"}, "text"), ({"text": "x"}, "hello"), ([], "hello")):
+            status, why = post(self.port, "/v1/say", wrong)
+            self.assertEqual((status, why["code"]), (409, code))
+        self.assertEqual(post(self.port, "/v1/say", {"client": "x", "text": "Hi"}, Origin="https://example.com")[0], 403)
 
     def test_stop_drops_what_waits_and_others_go_on(self):
         a, b = Program(self.port, "a"), Program(self.port, "b")
@@ -160,7 +193,7 @@ class Talking(Served):
         me("say", session="x", id=1, text="Meow, meow and more of it, my dear friend. " * 30)
         me("say", session="y", id=2, text="Hoo.")
         me.wait("speaking", session="x")
-        self.host.stage.click()
+        self.host.hear({"did": "click"})
         me.wait("clicked", session="x")
         self.assertEqual(me.wait("done", session="x")["how"], "stopped")
         self.assertEqual(me.wait("done", session="y")["how"], "spoken")
@@ -182,7 +215,7 @@ class Talking(Served):
 
 class Settings(Served):
     def test_the_persons_choice_goes_before_the_suggestion_and_that_before_the_global_one(self):
-        (self.home / "avatar-usual.json").write_text('"tabby"')
+        self.host.choices.change({"avatar": "tabby"})
         me = Program(self.port)
         me("open", session="plain")
         self.assertEqual(me.wait("opened", session="plain")["avatar"], "tabby")
@@ -203,18 +236,116 @@ class Settings(Served):
         self.assertEqual(me.wait("opened")["settings"], {"voice": "bleep", "speed": 1.0, "show": "both", "hideAfter": 15})
         self.assertEqual(me("choose", scope="all", avatar="owl")[0]["code"], "scope")
 
-    def test_what_avatars_kept_before_there_was_a_host_still_counts(self):
-        voices.choose(self.home, "owl", "am_adam", "abc-123")
-        me = Program(self.port, "Claude Code")
-        me("open", session="abc-123", avatar="owl")
-        self.assertEqual(me.wait("opened")["settings"]["voice"], "am_adam")
-        self.assertTrue((self.home / "avatar-now-abc-123.json").exists())
-
     def test_file_names_are_safe_and_differ(self):
         names = [sessions.file_name(*who) for who in (("a", "../../x"), ("a", "x"), ("a x", ""), ("Claude Code", "../x"), ("b", "å ä"), ("b", "ä å"))]
         self.assertEqual(len(set(names)), len(names))
         for name in names:
             self.assertRegex(name, r"^[a-z0-9-]+$")
+
+
+    def panel(self):
+        return Program(self.port, "Claude Code", panel=self.host.panel)
+
+    def test_the_panel_changes_what_counts_for_all_and_everybody_hears_of_it(self):
+        panel, other = self.panel(), Program(self.port)
+        panel("open", session="abc-1"), other("open")
+        self.assertIsNone(other.wait("opened")["avatar"])
+        panel("choose", scope="all", avatar="owl", speed=1.2, id=7)
+        self.assertEqual(panel.wait("settings", id=7)["avatar"], "owl")
+        self.assertEqual(other.wait("settings", id=None)["settings"]["speed"], 1.2)
+        self.assertEqual((self.state("tester", "main")["doing"], self.state("tester", "main")["isUsual"]), ("hello", True))
+        panel("choose", scope="all", voice="am_puck", of="owl"), panel("choose", voice="", of="owl")
+        self.assertEqual((self.state("tester", "main")["voice"], self.state("Claude Code", "abc-1")["voice"]), ("am_puck", ""))
+        panel("choose", scope="all", voice="", of="owl")
+        self.assertEqual(self.host.choices.of()["voices"], {})
+        self.assertEqual(self.host.choices.of("abc-1"), {"voices": {"owl": ""}})
+
+    def test_a_voice_without_an_avatar(self):
+        me = Program(self.port)
+        me("open", voice="bf_emma")
+        self.assertEqual(me.wait("opened")["settings"]["voice"], "bf_emma")
+        me("choose", voice="am_adam")
+        self.assertEqual(me.wait("settings")["settings"]["voice"], "am_adam")
+
+    def test_the_avatars_menu(self):
+        me = Program(self.port)
+        me("open", avatar="cat")
+        self.host.hear({"did": "choose", "session": sessions.file_name("tester", "main"), "voice": "bleep", "show": "bubbles", "scope": "all"})
+        self.assertEqual(me.wait("settings")["settings"]["show"], "bubbles")
+        self.assertEqual(self.host.choices.of(), {})  # his menu belongs to his session
+        self.host.hear({"did": "usual", "session": sessions.file_name("tester", "main"), "is": True})
+        self.assertEqual(self.host.choices.of()["avatar"], "cat")
+        self.host.hear({"did": "hide"})
+        self.assertTrue(self.screen.has_ended)
+        self.assertIsNone(self.state("tester", "main"))
+        me("say", id=1, text="Can you hear me?")
+        self.assertEqual(me.wait("done", id=1)["how"], "spoken")  # nobody can read it now
+        me("choose", avatar="cat")
+        self.assertIsNotNone(self.state("tester", "main"))
+
+    def test_a_poked_avatar_speaks_for_himself(self):
+        me = Program(self.port)
+        me("open", avatar="cat")
+        who = sessions.file_name("tester", "main")
+        self.host.hear({"did": "line", "session": who, "text": "What now? " * 60, "mood": "worried"})
+        self.host.hear({"did": "line", "session": who, "text": "Purr.", "mood": "happy"})
+        me("say", id=1, text="Hello.", kind="poke")
+        me.wait("done", id=1)
+        words = [m["content"] for m in self.screen.told if m["do"] == "words"]
+        self.assertEqual([(w["text"], w["kind"]) for w in words[-2:]], [("Purr.", "poke"), ("Hello.", None)])
+        self.assertLess(len(words), 6)  # the second line took the place of the first
+        self.assertEqual([e["id"] for e in me.events if e["ev"] in ("speaking", "done")], [1, 1])
+
+
+class Before(Served):
+    def prepare(self):
+        for name, value in {
+            "usual": "owl", "voices": {"owl": "bm_daniel", "cat": "../x"}, "show": "nonsense", "hidden": False,
+            "own-abc-123": {"voices": {"owl": "am_adam"}, "show": "voice"}, "own-abc-9": {},
+        }.items():
+            (self.home / f"avatar-{name}.json").write_text(json.dumps(value))
+
+    def test_choices_from_before_there_was_a_host_still_count(self):
+        self.assertEqual(self.host.choices.of(), {"avatar": "owl", "voices": {"owl": "bm_daniel"}})
+        me = Program(self.port, "Claude Code")
+        me("open", session="abc-123")
+        self.assertEqual(me.wait("opened")["settings"], {"voice": "am_adam", "speed": 1.0, "show": "voice", "hideAfter": 15})
+        self.host.choices.change({"avatar": "cat"})
+        self.assertEqual(Choices(self.home).of()["avatar"], "cat")  # brought over once only
+
+    def test_old_choices_are_forgotten(self):
+        self.host.choices.change({"speed": 1.2}, "old"), self.host.choices.change({"speed": 1.2}, "new")
+        for name in ("old", "all"):
+            os.utime(self.home / "choices" / f"{name}.json", (1, 1))
+        Choices(self.home)
+        self.assertEqual((self.host.choices.of("old"), self.host.choices.of("new"), self.host.choices.of()["avatar"]), ({}, {"speed": 1.2}, "owl"))
+
+
+class OnScreen(unittest.TestCase):
+    """The real avatar.py, with its window, for a moment."""
+
+    def test_it_comes_with_the_first_head_comes_back_and_leaves_with_the_last(self):
+        home, told = Path(tempfile.mkdtemp()), []
+        self.addCleanup(shutil.rmtree, home, True)
+        screen = Screen(home, told.append)
+        state = {"doing": "idle", "at": time.time(), "folder": (ROOT / "avatars" / "robot").as_posix(), "show": "both", "voice": "", "hideAfter": 15}
+        screen.update("a", None)
+        self.assertFalse(screen.runs)
+        screen.update("a", state)
+        first = screen.process
+        time.sleep(1.5)
+        self.assertTrue(screen.runs)
+        first.kill()
+        first.wait(5)
+        screen.check(time.monotonic())
+        self.assertFalse(screen.runs)  # not at once, in case it breaks down every time
+        screen.check(time.monotonic() + 6)
+        self.assertTrue(screen.runs)
+        second = screen.process
+        screen.update("a", None)
+        screen.check(time.monotonic() + 20)
+        self.assertEqual(second.wait(5), 0)
+        self.assertFalse((home / "speech.log").exists(), "a fault was logged")
 
 
 class Guard(Served):
@@ -282,7 +413,7 @@ class Leaving(Served):
         for session in self.host.sessions.values():
             session.missing_since -= hosting.GRACE + 1
         self.host.live()
-        self.assertEqual((self.host.sessions, list(self.home.glob("avatar-now-*"))), ({}, []))
+        self.assertEqual((self.host.sessions, self.state("same", "s")), ({}, None))
 
     def test_only_a_newer_plugin_with_the_secret_replaces_the_host(self):
         self.assertEqual(Program(self.port, build=99).status, 200)
@@ -297,7 +428,6 @@ class Relayed(unittest.TestCase):
     def test_the_relay_survives_the_end_of_the_host(self):
         home = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, home, True)
-        (home / "avatar-hidden.json").write_text("true")
         relay = subprocess.Popen([sys.executable, str(ROOT / "claude" / "connect.py"), str(home)], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         lines = []
         threading.Thread(target=lambda: lines.extend(json.loads(line) for line in iter(relay.stdout.readline, b"")), daemon=True).start()
@@ -316,19 +446,15 @@ class Relayed(unittest.TestCase):
 
         pid = None
         try:
-            send(cmd="open", session="s1", avatar="robot")
+            send(cmd="open", session="s1", avatar="none")
             send(cmd="state", session="s1", doing="working")
             pid = opened(1)
-            state = home / "avatar-now-s1.json"
             time.sleep(6)  # quiet for longer than any answer may take
             os.kill(pid, 9)
             pid, before = opened(2), pid
             self.assertNotEqual(pid, before)
-            time.sleep(0.3)
-            self.assertEqual((json.loads(state.read_text())["doing"], json.loads(state.read_text())["pid"]), ("working", pid))
+            send(cmd="say", session="s1", text="...", id=3)
             send(cmd="close", session="s1")
-            time.sleep(0.5)
-            self.assertFalse(state.exists())
             relay.stdin.close()
             self.assertEqual(relay.wait(5), 0)
         finally:

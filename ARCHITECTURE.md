@@ -2,8 +2,8 @@
 
 Spoken replies is a Claude Code plugin with two helper programs in Python. The plugin decides *what*
 is said and *when*; the host speaks, for all sessions together; the avatar program draws the
-characters. The host does not depend on Claude: [a proposal](docs/proposals/shared-host.md) describes
-how other programs will use it too. This page describes what is there now.
+characters. The host does not depend on Claude: [other programs can use it too](docs/CLIENTS.md).
+[A proposal](docs/proposals/shared-host.md) tells why it is so, and what may come next.
 
 - [Overview](#overview)
 - [From a reply to a voice](#from-a-reply-to-a-voice)
@@ -27,8 +27,7 @@ flowchart TB
     view["In view?<br/>«app» ccd_window<br/>«program» window.py"]
     subgraph shared["Shared by all sessions"]
         host["«program» host.py<br/>sessions, turns, text to sound"]
-        files[("~/.claude-speech<br/>choices and states")]
-        stage[("«shared memory» Stage<br/>what is being said")]
+        files[("~/.claude-speech<br/>what was chosen")]
         avatar["«program» avatar.py<br/>the characters"]
     end
     sound(["Sound"])
@@ -38,12 +37,11 @@ flowchart TB
     plugin <-->|"asks"| view
     plugin <-->|"JSON lines"| relay
     relay <-->|"local web service"| host
-    plugin <-->|"choices"| files
-    host <-->|"choices, what goes on"| files
+    files -->|"read only"| plugin
+    host <--> files
     host --> sound
-    host -->|"sentence, letters, mouth"| stage
-    files --> avatar
-    stage <-->|"clicks go back"| avatar
+    host -->|"what goes on, sentence, mouth"| avatar
+    avatar -->|"pokes, clicks, menu"| host
     avatar --> desk
 ```
 
@@ -71,14 +69,15 @@ The folders follow that: `host/` knows nothing of Claude, and what only the plug
 | `host/sessions.py` | One session: its avatar or voice, its settings and what goes on |
 | `host/looks.py` | Reads an `avatar.json` for the host |
 | `host/speech.py`, `host/bleep.py` | Text to sound: with Kokoro, or by mumbling, with meows and purrs for cats |
-| `host/voices.py` | What was chosen: which voice an avatar has, and whether he is heard, read or both |
+| `host/choices.py` | What the person chose, for all sessions and for each |
+| `host/voices.py` | The names of the voices |
+| `host/screen.py` | The line to `avatar.py`, which the host starts and ends |
 | `host/avatar.py`, `head.py`, `figure.py` | The characters on the desktop |
 | `host/thing.py` | What a cat pushes off the edge: a small window that falls down the screen |
-| `host/speaker.py` | What avatars say of themselves |
-| `host/stage.py` | The memory that the host and the avatars share |
-| `host/alone.py` | Starting programs that go on by themselves, and the log |
+| `host/alone.py` | Starting the host so that it goes on by itself, and the log |
 | `host/sounds/`, `tools/make-sounds.py` | The noises of the avatars, and the program that makes them |
 | `avatars/` | The avatars themselves: [the format](avatars/README.md) |
+| `examples/` | Two small clients, in Python and Node: [the guide](docs/CLIENTS.md) |
 | `tools/art/` | Turns generated pictures into the avatars' sheets |
 
 ## From a reply to a voice
@@ -96,7 +95,7 @@ sequenceDiagram
     C->>R: prompt.submit
     R->>S: stop, then state: working
     S->>S: loads the voice, if it is a human one
-    S->>A: state file: working
+    S->>A: working
     loop each step of the turn
         C->>R: turn.step (text as it is written)
         alt text before a tool call: a note
@@ -112,13 +111,13 @@ sequenceDiagram
         end
     end
     S->>S: waits for the session's turn
-    S->>A: Stage: sentence, letters, mouth movements
+    S->>A: sentence, letters, mouth movements
     S-->>P: sound
     A-->>P: face, mouth and bubble
     C->>R: classic.Stop
     opt background tasks still run
         R->>S: state: background
-        S->>A: state file: background
+        S->>A: background
     end
 ```
 
@@ -213,9 +212,12 @@ classDiagram
 
 - `refresh()` reads both layers again before each answer, with each message and when the panel opens,
   so a change made in one session reaches the others.
-- `Controls` are in the plugin's store. `Shown` is in files, because an avatar's right-click menu
-  changes it too, and that menu belongs to another program.
-- `change()`, `pickShow()` and `pickVoice()` write one layer; `forgetOwn()` empties the session's.
+- The host keeps the avatar, voices, speed, show and hiding time, as every client has those. The plugin
+  reads its files and asks it to change them with `askHost()`. When something changes elsewhere, in an
+  avatar's menu say, the host tells the plugin, which reads them again.
+- The rest means something to Claude only, and is in the plugin's store: `change()` writes it.
+- `forgetOwn()` empties the session's layer in both places. `moveOut()` hands over what the plugin kept
+  itself until version 0.4.
 
 ## The host
 
@@ -276,7 +278,17 @@ classDiagram
         +character
         +line(occasion)
     }
-    class Stage
+    class Choices {
+        +of(session) settings
+        +change(change, session)
+        +change_voice(avatar, voice, session)
+        +reset(session)
+    }
+    class Screen {
+        +update(session, state)
+        +send(message)
+        +check(now)
+    }
     Host *-- WebService
     Host *-- "*" Client
     Client *-- "*" Session
@@ -285,16 +297,17 @@ classDiagram
     Host *-- Turns
     Turns o-- "*" Said : sentence by sentence
     Host *-- Maker
-    Host *-- Stage : what is being said
+    Host *-- Choices
+    Host *-- Screen : avatar.py
 ```
 
 - **A client** is a program that connects, **a session** one thing it is represented by. Each Claude
   Code session is a client called `Claude Code` with one session, whose key is the session's id.
 - `POST /v1/connect` stays open and carries the events; `POST /v1/messages` carries what the client
-  says. [The proposal](docs/proposals/shared-host.md#the-protocol) lists the messages.
+  says; `POST /v1/say` does all in one. [The guide](docs/CLIENTS.md) lists the messages.
 - **Settings.** What the person chose for the session counts first, then what the client suggests in
-  `open`, then what is chosen for all. The plugin still keeps its own settings and puts the avatar,
-  speed and hiding time that count into `open`, again whenever they change.
+  `open`, then what is chosen for all. Only the plugin's settings panel may change the last. Its relay
+  proves that it is one with a random value from `host.json`.
 - **Turns.** Sessions speak in the order they asked. One keeps its turn while it has more to say, and
   for 1.2 seconds after, as the model's next sentence may be on its way.
 - One thread makes sound and one plays it, a sentence at a time, so that the first is heard while the
@@ -307,10 +320,11 @@ classDiagram
   the old one ended.
 ## The avatar program
 
-One process for all sessions, started by the host and kept single by `avatar.lock`. It is in three
-files: `figure.py` has the rules, without anything on the screen, `head.py` one head, and `avatar.py`
-the crowd. For what a head says himself, when he is poked say, it starts `speaker.py`, a small speech
-program that shares the host's code and waits for `speaking.lock`.
+One process for all sessions. The host starts it with the first avatar, talks to it through its input and
+output, starts it again when it breaks down and ends it when nobody needs it. So no other program can
+listen in on what is said. It is in three files: `figure.py` has the rules, without anything on the screen, `head.py` one head, and `avatar.py`
+the crowd. What a head says himself, when he is poked say, goes to the host as well, which speaks it
+when nobody else is speaking.
 
 ```mermaid
 classDiagram
@@ -320,11 +334,12 @@ classDiagram
         +order : session[]
         +stacked : bool
         +tick()
-        +gather(now)
+        +obey(message, now)
+        +meet(session, state)
         +arrange()
         +to_front(head)
         +restack(stacked)
-        +speak(line)
+        +tell(message)
     }
     class Head {
         +session : string
@@ -342,20 +357,16 @@ classDiagram
     class Thing {
         +live(now) bool
     }
-    class Stage
-    class voices {
-        <<module>>
+    class Screen {
+        <<in the host>>
     }
     Crowd *-- "*" Head : one for each session
-    Crowd *-- Stage : reads what is said
+    Crowd <--> Screen : JSON lines
     Head o-- "0..1" Thing : pushes off the edge
-    Head ..> voices : menu choices
-    Crowd ..> Speaker : speaker.py, for lines of their own
 ```
 
-About thirty times a second `tick()` looks at the stage and lets every head live; five times a second
-it reads the state files. The stage names the session, so the right head speaks and comes to the
-front.
+About thirty times a second `tick()` reads what the host has sent and lets every head live. A sentence
+names its session, so the right head speaks and comes to the front.
 
 ### The life of a head
 
@@ -388,7 +399,7 @@ stateDiagram-v2
   every minute.
 - He leaves by `sink`, `fly`, `stroll` or `bounce`, towards a side with no other screen behind it, and
   sinks when there is none. Coming is the same way backwards.
-- A click while Claude is heard stops the voice: it raises a counter in the shared memory. Any other
+- A click while Claude is heard stops the voice: the program tells the host. Any other
   click is a poke.
 
 ## Files
@@ -397,18 +408,17 @@ All are in the speech folder, `~/.claude-speech` unless set otherwise.
 
 | File | Written by | Holds |
 |---|---|---|
-| `avatar-now-<session>.json` | host | What goes on in the session, since when, the avatar's folder, the name of the project's folder for his menu, the host's process, and when he hides |
-| `avatar-own-<session>.json` | plugin, avatar, host | The session's own voices and way to show; forgotten after 90 days |
-| `avatar-voices.json`, `avatar-show.json` | plugin | The same for all sessions |
-| `avatar-usual.json` | plugin, avatar | The avatar of all sessions |
+| `choices/all.json` | host | What was chosen for all sessions |
+| `choices/<session>.json` | host | What was chosen for this one; forgotten 90 days after it was last used |
+| `choices/hidden.json` | host | Whether all avatars are hidden |
 | `avatar-place.json` | avatar | Place, size and options of the stack, and of each head when split |
-| `avatar-hidden.json` | plugin, avatar | Whether all are hidden |
 | `host.json` | host | Its port, its process and the secret with which a newer plugin may replace it; gone when it ends |
-| `avatar.lock`, `host.lock`, `speaking.lock` | programs | One avatar program; one host; one voice at a time |
+| `host.lock` | host | One host at a time |
 | `speech.log` | all | Timings and faults, never what was said; starts over at 200 KB |
 
-The other settings are in the plugin's store, kept by Claude Code. What is being said is only ever in
-the shared memory `SpokenRepliesStage`, 64 KB that vanish with the programs.
+The other settings are in the plugin's store, kept by Claude Code. What is being said is never in a file.
+Files named `avatar-voices`, `avatar-show`, `avatar-usual`, `avatar-hidden` and `avatar-own-…` are from
+version 0.4 and before. The host read them once, and leaves them for who goes back to that version.
 
 ## When something fails
 
@@ -421,6 +431,7 @@ Speech is an extra, so nothing here may hurt a reply.
 | The host ends | The relays start it again and open their sessions once more; sentences that were waiting are lost |
 | The relay ends | It is started once more; then a single notice, and silence |
 | A session's app crashes | Its avatar leaves after ten seconds |
+| The avatar program ends | The host starts it again; the voice goes on |
 | Port 47800 is taken | The host uses the next free one |
 | The plugin is newer than the host | The host makes room for the new one, after the sentence |
 | One sentence cannot be spoken | It is logged, and the next one is spoken |

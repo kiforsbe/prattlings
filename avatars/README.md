@@ -101,6 +101,24 @@ turn.
 | `lifted`, `hanging` | He is dragged, or turned upside down | yes |
 | `goodnight`, `woken` | He is sent to sleep, or clicked while asleep | yes |
 
+## Avatars and other programs
+
+An avatar belongs to nobody in particular: Claude's sessions and [other programs](../docs/CLIENTS.md) use the
+same ones, by the name of his folder. What that means for his `avatar.json`:
+
+- `manner` and `examples` go to every client that asks, so that it can word things in his way. Describe the
+  character, not Claude. The key `claude` in `examples` is only the plain text before he rewords it.
+- `lines` can be used by any client with `remark`. `permission`, `start`, `aside` and `answer` are best kept
+  general enough to fit a build or a backup too.
+- Clients name moods, and he shows the pose of that name, or his usual one when he has none. So draw all of
+  `happy`, `surprised`, `sorry`, `proud`, `curious`, `sheepish`, `determined` and `worried`.
+
+Try him from the command line while a Claude session is open:
+
+```powershell
+curl.exe http://127.0.0.1:47800/v1/say --json '{"client": "try", "avatar": "robot", "text": "How do I look?", "mood": "curious"}'
+```
+
 ## Sounds
 
 `sound` names a `.wav` in the avatar's folder, or one from `host/sounds`, without the ending:

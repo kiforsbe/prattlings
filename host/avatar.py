@@ -1,29 +1,33 @@
-"""The talking heads on the desktop: one for each session that has an avatar.
+"""The talking heads on the desktop: one for each session that has an avatar. The host starts this program.
 
-    python avatar.py <speech folder>            shows them, until none is left
-    python avatar.py <speech folder> --start    starts that as a program of its own, and returns
+    python avatar.py <speech folder>
 
-What goes on in a session, and which avatar it uses: avatar-now-<session>.json in the speech
-folder, from the host. What is being said, and in which session: shared memory
-(stage.py). The heads stand in one stack, with whoever speaks in front, or each in a place of his
-own. A head leaves when his session switches him off ("doing": "gone") or ends. A click stops the
-talking; when nobody talks it is a poke, and he answers with the next of his "pokes".
+It reads JSON lines from the host and answers with its own; it ends with its input.
+
+In:  {"do": "head", "session": "...", "state": {...}}    what goes on in a session, see Session.state(); null: he leaves
+     {"do": "words", "content": {...}}                   a sentence begins, with the times of its letters and mouth
+     {"do": "silence"}
+Out: {"did": "click"}                                    whoever is heard is to stop
+     {"did": "line", "session": "...", "text": "...", "mood": "..."}   he says something of himself
+     {"did": "choose", "session": "...", ...}            the person chose this in his menu
+     {"did": "usual", "session": "...", "is": true}      he is to be the avatar of all sessions, or no longer
+     {"did": "hide"}
+
+The heads stand in one stack, with whoever speaks in front, or each in a place of his own. A click
+stops the talking; when nobody talks it is a poke, and he answers with the next of his "pokes".
 """
 import ctypes
 import json
-import msvcrt
-import subprocess
+import queue
 import sys
+import threading
 import time
 import tkinter as tk
-from ctypes import wintypes
 from pathlib import Path
 
-import voices
-from alone import log, start_alone
+from alone import log
 from figure import play, read_json
 from head import Head
-from stage import Stage
 
 USUAL = {"x": None, "y": None, "size": None, "on_top": True, "through": False, "mirrored": False, "hanging": False}
 
@@ -32,16 +36,6 @@ def full_screen_program():
     """True while a game, film or presentation fills the screen: then he stays out of the way."""
     state = ctypes.c_int()
     return ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state)) == 0 and state.value in (2, 3, 4)
-
-
-def process_lives(pid):
-    process = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(pid))
-    if not process:
-        return False
-    code = wintypes.DWORD()
-    ctypes.windll.kernel32.GetExitCodeProcess(wintypes.HANDLE(process), ctypes.byref(code))
-    ctypes.windll.kernel32.CloseHandle(wintypes.HANDLE(process))
-    return code.value == 259
 
 
 def checked_spot(found, usual):
@@ -56,15 +50,14 @@ def checked_spot(found, usual):
 class Crowd:
     """All heads together: who is there, who is in front, and where they stand."""
 
-    def __init__(self, home):
-        self.home, self.stage, self.seen = Path(home), Stage(), 0
+    def __init__(self, home, news, tell):
+        self.home, self.news = Path(home), news
         self.root = tk.Tk()
         self.root.withdraw()
         self.heads, self.order = {}, []  # by session; the order begins with the one in front
-        self.checked, self.hidden, self.lonely = {}, True, time.time()
-        self.talker = None
-        voices.forget_old(self.home)
-        self.saying = self.speaker = None  # what anybody says, and a speech program for what heads say themselves
+        self.checked, self.hidden = {}, True
+        self.talker = self.saying = None  # what anybody says
+        self.tell = tell
         found = read_json(self.home / "avatar-place.json") or {}
         usual = {**USUAL, "size": max(1, round(self.root.winfo_fpixels("1i") / 144))}
         self.stacked = found.get("stacked") is not False
@@ -153,19 +146,16 @@ class Crowd:
             if not self.live(time.time()):
                 self.root.destroy()
                 return
-        except Exception as error:  # a bad file must not freeze them on the screen
+        except Exception as error:  # one fault must not freeze them on the screen
             log(self.home, f"avatar: {type(error).__name__}: {error}")
         self.root.after(33, self.tick)
 
     def live(self, now):
-        if self.due("states", 0.2):
-            if read_json(self.home / "avatar-hidden.json") is True:
-                return False
-            self.gather(now)
-        if self.heads:
-            self.lonely = now
-        elif now - self.lonely > 5:
-            return False
+        while not self.news.empty():
+            message = self.news.get()
+            if message is None:
+                return False  # the host has ended, or needs nobody here
+            self.obey(message, now)
         if self.due("screen", 1):
             hidden = full_screen_program()
             if hidden != self.hidden:
@@ -175,84 +165,56 @@ class Crowd:
                         head.window.withdraw()
                 else:
                     self.arrange()
-        news = self.stage.read(self.seen)
-        if news:
-            self.seen, content = news
-            self.saying = content
-            if content:
-                self.talker = self.who_says(content)
-            if self.talker:
-                self.talker.hear(content, now)
-                if content:
-                    self.to_front(self.talker)
         for head in list(self.heads.values()):
             head.live(now)
         return True
 
-    def gather(self, now):
-        found = {}
-        for path in self.home.glob("avatar-now-*.json"):
-            state = read_json(path)
-            if not isinstance(state, dict):
-                continue  # half written: the next look gets it
-            gone = state.get("doing") == "gone" or not state.get("folder")
-            if not gone and state.get("pid") and self.due(path.name, 10):
-                gone = not process_lives(state["pid"])
-            if gone:
-                path.unlink(missing_ok=True)
-            else:
-                found[path.stem.removeprefix("avatar-now-")] = state
-        for session in [s for s in self.heads if s not in found]:
-            self.heads.pop(session).leave()
-            self.order.remove(session)
-            if self.talker and self.talker.session == session:
-                self.talker = None
-            self.arrange()
-        for session, state in found.items():
-            if session not in self.heads:
-                self.heads[session] = Head(self, session)
-                self.order.append(session)
-            head = self.heads[session]
-            head.state = state
-            if head.folder != state["folder"] and state["folder"] not in head.refused:
-                try:
-                    head.wear(state["folder"])
-                    self.arrange()
-                except (ValueError, TypeError, tk.TclError) as error:
-                    head.refused.add(state["folder"])
-                    log(self.home, f"avatar {Path(state['folder']).name}: {error}")
+    def obey(self, message, now):
+        if message["do"] == "head":
+            self.meet(message["session"], message["state"])
+            return
+        content = message.get("content")
+        self.saying = content
+        if content:
+            self.talker = self.heads.get(content["session"])
+        if self.talker and self.talker.look:
+            self.talker.hear(content, now)
+            if content:
+                self.to_front(self.talker)
 
-    def who_says(self, content):
-        head = self.heads.get(content.get("session"))
+    def meet(self, session, state):
+        """A head comes, hears what goes on, or leaves."""
+        head = self.heads.get(session)
+        if not state:
+            if head:
+                self.heads.pop(session).leave()
+                self.order.remove(session)
+                if self.talker is head:
+                    self.talker = None
+                self.arrange()
+            return
         if not head:
-            head = next((h for h in self.heads.values() if h.folder == content.get("avatar")), None)
-        return head if head and head.look else None
+            head = self.heads[session] = Head(self, session)
+            self.order.append(session)
+        head.state = state
+        if head.folder != state["folder"] and state["folder"] not in head.refused:
+            try:
+                head.wear(state["folder"])
+                self.arrange()
+            except (ValueError, TypeError, tk.TclError) as error:
+                head.refused.add(state["folder"])
+                log(self.home, f"avatar {Path(state['folder']).name}: {error}")
 
     def is_talking(self, now):
         """Whether Claude is being heard; what a poked head says does not count."""
         said = self.saying
         return bool(said and said.get("kind") != "poke" and now < said["at"] + (said["letters"] or [0])[-1] + 0.3)
 
-    def speak(self, line):
-        """Says a line of a head's own, in place of the one before. The program leaves after a while of silence."""
-        data = b'{"cmd": "stop"}\n' + json.dumps(line).encode() + b"\n"
-        for _ in range(2):
-            if not self.speaker or self.speaker.poll() is not None:
-                self.speaker = subprocess.Popen(
-                    [sys.executable, str(Path(__file__).with_name("speaker.py")), str(self.home), "15"], stdin=subprocess.PIPE,
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW,
-                )
-            try:
-                self.speaker.stdin.write(data)
-                self.speaker.stdin.flush()
-                return
-            except OSError:  # it was just leaving
-                self.speaker = None
+    def stop_talking(self):
+        self.saying = None
+        self.tell({"did": "click"})
 
     play = staticmethod(play)
-
-    def hide(self):
-        (self.home / "avatar-hidden.json").write_text("true")
 
     def run(self):
         self.tick()
@@ -260,19 +222,24 @@ class Crowd:
 
 
 def main():
-    home = Path(sys.argv[1])
-    if "--start" in sys.argv:
-        start_alone(__file__, home)
-        return
-    lock = open(home / "avatar.lock", "a+b")
-    try:
-        lock.seek(0)
-        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-    except OSError:
-        return  # he is there already
+    home, news, lock = Path(sys.argv[1]), queue.Queue(), threading.Lock()
+
+    def read():
+        for line in sys.stdin.buffer:
+            news.put(json.loads(line))
+        news.put(None)
+
+    def tell(message):
+        with lock:
+            try:
+                print(json.dumps(message), flush=True)
+            except OSError:
+                pass  # the host has ended, and so will its input
+
     ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    threading.Thread(target=read, daemon=True).start()
     try:
-        Crowd(home).run()
+        Crowd(home, news, tell).run()
     except Exception as error:
         log(home, f"avatar: {type(error).__name__}: {error}")
         raise

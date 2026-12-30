@@ -15,7 +15,7 @@ guaranteed response time.
 | `silent; summary took ...` | The model found nothing worth saying |
 | `no summary: ...` | The model could not be reached; Haiku or a short version took its place |
 | `session: not selected`, `window: background` | Claude was not in view |
-| `error ...` | The speech program failed; the text says how |
+| `host: ...`, `relay: ...` | The program that speaks, or the connection to it, failed; the text says how |
 | `avatar <name>: ...` | That avatar's `avatar.json` has a mistake; the text says which |
 | `aside: ...` | Something was still going on when the plugin was reloaded; harmless |
 

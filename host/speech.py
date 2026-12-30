@@ -1,7 +1,5 @@
-"""Text to sound, with Kokoro or by mumbling, and what speaking needs besides."""
-import msvcrt
+"""Text to sound, with Kokoro or by mumbling."""
 import re
-import time
 from pathlib import Path
 
 import numpy as np
@@ -38,30 +36,6 @@ def movements(samples, rate, text):
     heard = np.nonzero(loud > max(0.005, loud.max() * 0.05))[0]
     first, last = (heard[0] * 0.05, (heard[-1] + 1) * 0.05) if len(heard) else (0, count * 0.05)
     return [first + (last - first) * (i + 1) / len(text) for i in range(len(text))], mouth
-
-
-class OneVoice:
-    """A lock file, so two sessions never talk over each other."""
-
-    def __init__(self, path):
-        self.file = open(path, "a+b")
-        self.held = False
-
-    def acquire(self, still_wanted):
-        while not self.held and still_wanted():
-            try:
-                self.file.seek(0)
-                msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
-                self.held = True
-            except OSError:
-                time.sleep(0.05)
-        return self.held
-
-    def release(self):
-        if self.held:
-            self.file.seek(0)
-            msvcrt.locking(self.file.fileno(), msvcrt.LK_UNLCK, 1)
-            self.held = False
 
 
 class Maker:

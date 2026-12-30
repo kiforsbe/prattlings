@@ -16,16 +16,17 @@ import time
 from pathlib import Path
 
 import looks
-import voices
 import web
 from alone import log, start_alone
-from sessions import CLAUDE, DOINGS, Session, checked
-from speech import BLOCK_SECONDS, Maker, OneVoice, sentences
-from stage import Stage
+from choices import Choices, checked
+from screen import Screen
+from sessions import CLAUDE, DOINGS, PLAIN, SUGGESTIONS, Session
+from speech import BLOCK_SECONDS, Maker, sentences
 from turns import Turns
+from voices import BLEEP
 
 PROTOCOL = 1
-BUILD = 1  # raise it when the host changes: a plugin with a newer one replaces the host that runs
+BUILD = 2  # raise it when the host changes: a plugin with a newer one replaces the host that runs
 IDLE_EXIT, MODEL_RESTS, GRACE = 300, 300, 10  # seconds
 MOST_SESSIONS, MOST_IN_ALL, MOST_WAITING, LONGEST = 8, 64, 200, 20_000
 
@@ -37,8 +38,8 @@ class Refused(Exception):
 
 
 class Client:
-    def __init__(self, name):
-        self.name, self.connection = name, secrets.token_urlsafe(24)
+    def __init__(self, name, is_panel=False):
+        self.name, self.is_panel, self.connection = name, is_panel, secrets.token_urlsafe(24)
         self.events, self.sessions, self.is_done = queue.Queue(), {}, False
 
     def send(self, event, **more):
@@ -46,22 +47,24 @@ class Client:
 
 
 class Said:
-    """One "say", which may be several sentences."""
+    """One "say", which may be several sentences; or with kind "poke" a line of the avatar's own, that no client hears of."""
 
     def __init__(self, session, given, parts):
-        self.session, self.id, self.parts, self.round = session, given.get("id"), len(parts), session.round
+        self.session, self.id, self.parts = session, given.get("id"), len(parts)
+        self.rounds = session.asides if given.get("kind") == "poke" else session
+        self.round = self.rounds.round
         self.mood = given.get("mood") if isinstance(given.get("mood"), str) else None
-        self.kind = "thought" if given.get("kind") == "thought" else None
+        self.kind = given.get("kind")
         self.has_begun = self.is_over = self.has_failed = False
         self.is_heard = True
 
     @property
     def is_wanted(self):
-        return self.round == self.session.round
+        return self.round == self.rounds.round
 
     def report(self, event, **more):
         client = self.session.connection
-        if client:
+        if client and self.kind != "poke":
             client.send(event, session=self.session.key, id=self.id, **more)
 
     def begin(self):
@@ -84,12 +87,12 @@ class Host:
     def __init__(self, home):
         self.home, self.lock = Path(home), threading.RLock()
         self.clients, self.sessions = {}, {}  # by connection; by the session's id
-        self.turns, self.stage, self.maker = Turns(), Stage(), Maker(home)
+        self.choices, self.turns, self.maker = Choices(home), Turns(), Maker(home)
+        self.screen, self.heard = Screen(home, self.hear), None  # who is being heard just now
         self.sounds = queue.Queue(maxsize=3)  # small, so that sound is made only a little ahead of what is heard
         self.warm_up = threading.Event()
         self.panel, self.last_needed, self.last_spoken = secrets.token_urlsafe(24), time.monotonic(), time.monotonic()
         self.is_retiring = False
-        self.summoned = 0.0
 
     # --- clients
 
@@ -98,13 +101,14 @@ class Host:
         name = given.get("client") if isinstance(given, dict) else None
         if not isinstance(name, str) or not name.strip():
             return None, {"code": "hello", "error": 'start with {"cmd": "hello", "protocol": 1, "client": "your name"}'}
-        if given.get("panel") == self.panel and isinstance(given.get("build"), int) and given["build"] > BUILD:
+        is_panel = given.get("panel") == self.panel
+        if is_panel and isinstance(given.get("build"), int) and given["build"] > BUILD:
             self.is_retiring = True
         if self.is_retiring:
             return None, {"code": "retiring", "error": "a newer host takes over"}
         if given.get("protocol") != PROTOCOL:
             return None, {"code": "protocol", "error": f"this host speaks protocol {PROTOCOL}"}
-        client = Client(name.strip()[:60])
+        client = Client(name.strip()[:60], is_panel)
         with self.lock:
             self.clients[client.connection] = client
         client.send("welcome", protocol=PROTOCOL, connection=client.connection, avatars=[
@@ -124,6 +128,23 @@ class Host:
                 session.connection, session.missing_since = None, time.monotonic()
             self.last_needed = time.monotonic()
 
+    def say_once(self, given):
+        """All in one: opens the session, speaks and disconnects. (how it ended, None), or (None, why not)."""
+        given = given if isinstance(given, dict) else {}
+        client, refused = self.connect({"protocol": PROTOCOL, "client": given.get("client")})
+        if refused:
+            return None, {**refused, "error": '"client" and "text" are needed'} if refused["code"] == "hello" else refused
+        try:
+            errors = self.receive(client, [{**given, "cmd": "open"}]) or self.receive(client, [{**given, "cmd": "say"}])
+            if errors:
+                return None, {"code": errors[0]["code"], "error": errors[0]["message"]}
+            while True:
+                event = client.events.get()
+                if event["ev"] == "done":
+                    return event["how"], None
+        finally:
+            self.disconnect(client)  # the avatar stays a little, in case there is more
+
     # --- messages
 
     def receive(self, client, messages):
@@ -141,10 +162,11 @@ class Host:
                     else:
                         work(self, self.session_of(client, given), given)
             except Refused as why:
-                errors.append({"code": why.code, "message": str(why), "session": given.get("session") if isinstance(given, dict) else None})
+                known = given if isinstance(given, dict) else {}
+                errors.append({"code": why.code, "message": str(why), "session": known.get("session"), "id": known.get("id")})
             except Exception as error:  # a fault here must not end the connection
                 log(self.home, f"host: {type(error).__name__}: {error}")
-                errors.append({"code": "fault", "message": type(error).__name__, "session": None})
+                errors.append({"code": "fault", "message": type(error).__name__, "session": None, "id": given.get("id")})
         return errors
 
     def session_of(self, client, given):
@@ -160,7 +182,7 @@ class Host:
         key = given.get("session", "main")
         if not isinstance(key, str) or not 0 < len(key) <= 200:
             raise Refused("session", "a session needs a name")
-        session = Session(self.home, client.name, key)
+        session = Session(self.home, self.choices, client.name, key)
         session = self.sessions.get(session.id, session)
         if session.connection not in (None, client):
             raise Refused("taken", "this session is connected already")
@@ -169,46 +191,48 @@ class Host:
                 raise Refused("full", "too many sessions")
         session.connection = client
         client.sessions[key] = self.sessions[session.id] = session
-        session.suggested = checked(given)
+        session.suggested = checked(given, *SUGGESTIONS)
         session.label = str(given.get("label") or (key if client.name == CLAUDE else client.name))[:60]
         session.is_quiet = given.get("quiet") is True
-        voices.touch(self.home, session.id)
-        self.settle(session)
+        self.choices.touch(session.id)
+        self.settle(session, is_told=False)
         client.send("opened", **session.described())
 
-    def settle(self, session, is_told=False):
-        """After a change of settings: another avatar says hello, and the head hears of it."""
+    def settle(self, session, id=None, is_told=True):
+        """After a change of settings: another avatar says hello, and the head and the client hear of it."""
         if session.find_look():
             session.doing, session.since = "hello", time.time()
-        session.tell()
-        if session.look:
-            self.summon()
-        if is_told:
-            session.connection.send("settings", **session.described())
+        self.tell(session)
+        if is_told and session.connection:
+            session.connection.send("settings", id=id, **session.described())
+
+    def tell(self, session):
+        """What goes on, to his head on the desktop."""
+        self.screen.update(session.id, None if self.choices.are_hidden else session.state())
 
     def state(self, session, given):
         doing = given.get("doing")
         if doing not in DOINGS:
             raise Refused("state", f"doing is one of {', '.join(DOINGS)}")
         session.doing, session.since = doing, time.time()
-        session.find_look()
-        session.tell()
-        if session.look and doing != "idle":
-            self.summon()
-        if doing == "working" and not session.is_quiet and session.voice != voices.BLEEP and session.is_heard(None):
+        self.tell(session)
+        if doing == "working" and not session.is_quiet and session.voice != BLEEP and session.is_heard(None):
             self.warm_up.set()  # so that the voice is ready for the answer
 
     def say(self, session, given):
+        self.speak(session, {**given, "kind": "thought" if given.get("kind") == "thought" else None})
+
+    def speak(self, session, given):
         text = given.get("text")
         if not isinstance(text, str) or not text.strip():
             raise Refused("text", "nothing to say")
         parts = sentences(text[:LONGEST])
-        if self.turns.count(session.id) + len(parts) > MOST_WAITING:
+        turn = session.id + "!" if given.get("kind") == "poke" else session.id
+        if self.turns.count(turn) + len(parts) > MOST_WAITING:
             raise Refused("busy", "too much is waiting to be said")
-        session.find_look()  # it can have been changed in the avatar's menu
         said = Said(session, given, parts)
         for part in parts:
-            self.turns.add(session.id, (said, part))
+            self.turns.add(turn, (said, part))
 
     def remark(self, session, given):
         occasion = given.get("occasion")
@@ -223,18 +247,39 @@ class Host:
             said.end("stopped")
 
     def choose(self, session, given):
-        if given.get("scope", "session") != "session":
+        """The person chose something: for this session, or for all."""
+        is_for_all = given.get("scope") == "all"
+        if is_for_all and not session.connection.is_panel:
             raise Refused("scope", "only this session's settings can be changed here")
-        session.choose(given)
-        self.settle(session, is_told=True)
+        change, whose = checked(given, *SUGGESTIONS), None if is_for_all else session.id
+        voice = change.pop("voice", None)
+        if change:
+            self.choices.change(change, whose)
+        if "avatar" in change and self.choices.are_hidden:  # who picks an avatar wants to see him
+            self.choices.hide(False)
+            for one in self.sessions.values():
+                self.tell(one)
+        if voice is not None:
+            session.find_look()
+            avatar = given["of"] if isinstance(given.get("of"), str) else session.look and session.look.id
+            if avatar:
+                self.choices.change_voice(avatar[:100], voice, whose)
+            elif voice:  # a voice without an avatar
+                self.choices.change({"avatar": PLAIN + voice}, whose)
+        self.changed(session, given.get("id"), is_for_all)
 
-    def reset(self, session, _):
-        session.reset()
-        self.settle(session, is_told=True)
+    def reset(self, session, given):
+        self.choices.reset(session.id)
+        self.changed(session, given.get("id"))
+
+    def changed(self, session, id=None, is_for_all=False):
+        for one in list(self.sessions.values()) if is_for_all else [session]:
+            self.settle(one, id if one is session else None)
 
     def close(self, session, _=None):
         self.stop(session)
-        session.leave()
+        self.quiet(session)
+        self.screen.update(session.id, None)
         self.sessions.pop(session.id, None)
         if session.connection:
             session.connection.sessions.pop(session.key, None)
@@ -243,13 +288,43 @@ class Host:
         "open": open, "state": state, "say": say, "remark": remark, "stop": stop, "choose": choose, "reset": reset, "close": close,
     }
 
-    # --- the avatars' program
+    # --- what avatar.py says
 
-    def summon(self):
-        """Starts it. When it runs already, or the person has hidden the avatars, nothing happens."""
-        if time.monotonic() - self.summoned > 2:
-            self.summoned = time.monotonic()
-            start_alone(Path(__file__).with_name("avatar.py"), self.home)
+    def hear(self, message):
+        did = message.get("did")
+        with self.lock:
+            session = self.sessions.get(message.get("session"))
+            if did == "click":
+                self.click()
+            elif did == "hide":
+                self.choices.hide(True)
+                for one in self.sessions.values():
+                    self.tell(one)
+                self.screen.end()
+            elif not session:
+                return
+            elif did == "line":
+                self.quiet(session)
+                self.speak(session, {"text": message.get("text"), "mood": message.get("mood"), "kind": "poke"})
+            elif did == "choose":
+                self.choose(session, {**message, "scope": "session"})
+            elif did == "usual":
+                self.choices.change({"avatar": session.look.id if message.get("is") and session.look else "none"})
+                self.changed(session, is_for_all=True)
+
+    def click(self):
+        """Who is heard falls silent."""
+        said = self.heard
+        if said and said.kind == "poke":
+            self.quiet(said.session)
+        elif said:
+            self.stop(said.session)
+            said.report("clicked")
+
+    def quiet(self, session):
+        """Drops what he was saying of himself."""
+        session.asides.round += 1
+        self.turns.drop(session.id + "!")
 
     # --- speech
 
@@ -268,7 +343,7 @@ class Host:
                     self.maker.rest()
                 self.warm_up.wait(0.03)
                 continue
-            session_id, (said, text) = following
+            _, (said, text) = following
             session, sound = said.session, None
             try:
                 if said.is_wanted:
@@ -279,19 +354,18 @@ class Host:
                 said.has_failed = True
                 log(self.home, f"host: {type(error).__name__}: {error}"[:300])
             # Also without a sound, so that everything ends in the order it began.
-            self.sounds.put((said, text, session.look, sound))
+            self.sounds.put((said, text, sound))
 
     def play(self):
         import sounddevice as sd
 
-        one_voice = OneVoice(self.home / "speaking.lock")  # heads that are poked speak by themselves, for now
-        stream, stream_rate, clicks = None, 0, self.stage.clicks
+        stream, stream_rate = None, 0
 
         def silence(abort):
             nonlocal stream
             if stream is not None:
                 old, stream = stream, None
-                self.stage.clear()
+                self.screen.send({"do": "silence"})
                 try:
                     old.abort() if abort else old.stop()
                 finally:
@@ -299,35 +373,29 @@ class Host:
 
         while True:
             try:
-                said, text, look, sound = self.sounds.get(timeout=0.05)
+                said, text, sound = self.sounds.get(timeout=0.05)
             except queue.Empty:
                 if self.turns.under_way == 0:
                     silence(abort=False)
-                    if not self.turns.is_held(time.monotonic()):
-                        one_voice.release()
                 continue
             try:
-                wanted = lambda: said.is_wanted
-                if sound and wanted() and one_voice.acquire(wanted):
+                if sound and said.is_wanted:
                     samples, rate, letters, mouth = sound
                     if stream is None or stream_rate != rate:
                         silence(abort=False)
                         stream = sd.OutputStream(samplerate=rate, channels=1, dtype="float32", latency="low")
                         stream.start()
-                        stream_rate, clicks = rate, self.stage.clicks
+                        stream_rate = rate
                     said.begin()
-                    self.stage.show(
-                        text, letters, mouth, stream.latency,
-                        mood=said.mood, kind=said.kind, session=said.session.id, avatar=look.folder if look else None,
-                    )
+                    self.heard = said
+                    self.screen.send({"do": "words", "content": {
+                        "text": text[:2000], "mood": said.mood, "kind": said.kind, "session": said.session.id,
+                        "at": time.time() + stream.latency, "letters": [round(at, 3) for at in letters[:2000]],
+                        "mouth": [[round(a, 3), round(b, 3)] for a, b in mouth[:2000]],
+                    }})
                     size = int(rate * BLOCK_SECONDS)
                     for start in range(0, len(samples), size):
-                        if self.stage.clicks != clicks:  # the avatar was clicked: enough
-                            clicks = self.stage.clicks
-                            with self.lock:
-                                self.stop(said.session)
-                            said.report("clicked")
-                        if not wanted():
+                        if not said.is_wanted:
                             silence(abort=True)
                             break
                         stream.write(samples[start:start + size].astype("float32").reshape(-1, 1))
@@ -339,6 +407,7 @@ class Host:
                 except Exception:
                     pass
             finally:
+                self.heard = None
                 said.part_done()
                 self.last_spoken = time.monotonic()
                 self.turns.done(self.last_spoken)
@@ -351,6 +420,7 @@ class Host:
         with self.lock:
             for session in [s for s in self.sessions.values() if not s.connection and now - s.missing_since > GRACE]:
                 self.close(session)
+            self.screen.check(now)
             if self.is_retiring:
                 return self.turns.under_way > 0
             if self.clients or self.sessions or self.turns.is_held(now):
@@ -368,7 +438,8 @@ def main():
         msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
     except OSError:
         return  # there is one already
-    voices.forget_old(home)
+    for path in home.glob("avatar-now-*.json"):  # from before the host had its own line to the avatars
+        path.unlink(missing_ok=True)
     host = Host(home)
     service = web.open_service(host)
     where = home / "host.json"

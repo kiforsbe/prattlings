@@ -11,7 +11,7 @@ const world = (
   on: On,
   { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, avatar = 'none', ownAvatars = {} as Record<string, string>, isOpen = true as boolean | undefined, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
 ) => {
-  const seen = { tell: (_: object) => {}, opened: undefined as undefined | { avatar: string; voice?: string; hideAfter: number; quiet: boolean }, models: [] as string[], room: 0, files: {} as Record<string, string>, isOpen: false, added: [] as string[], doing: [] as string[], settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
+  const seen = { tell: (_: object) => {}, opened: undefined as undefined | { voice?: string; quiet: boolean }, models: [] as string[], room: 0, files: {} as Record<string, string>, isOpen: false, added: [] as string[], doing: [] as string[], settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
   const clock = mock.clock(on)
   mock.store(on, { controls: { isMuted, aloud, presence, hasHaiku, hasReasons, avatar }, avatars: ownAvatars })
   on('session.id', () => ({ value: 's1' }))
@@ -26,7 +26,7 @@ const world = (
   on('fs.read', (_, e) => {
     const path = String(e.path).replaceAll('\\', '/')
     if (path.includes('broken')) return { value: '{ "format": 9 }' } as never
-    const kept = /avatar-(usual|voices|show|own-s1)\.json$/.exec(path)?.[1]
+    const kept = /choices\/(all|s1)\.json$/.exec(path)?.[1]
     if (kept) {
       if (!seen.files[kept]) throw new Error('no such file')
       return { value: seen.files[kept] } as never
@@ -39,11 +39,8 @@ const world = (
   on('fs.write', (_, e) => {
     const written = e as unknown as { path: string; content?: unknown; data?: unknown; text?: unknown }
     const text = String(written.content ?? written.data ?? written.text)
-    if (written.path.endsWith('settings.json')) seen.settings = text
-    else {
-      const name = /avatar-(usual|voices|show|own-s1)\.json$/.exec(written.path)?.[1]
-      if (name) seen.files[name] = text
-    }
+    if (!written.path.endsWith('settings.json')) throw new Error('only the host writes its files')
+    seen.settings = text
     return { value: undefined } as never
   })
   on('ui.toast', () => ({ value: undefined }))
@@ -72,9 +69,16 @@ const world = (
   on('process.run', () => {
     return ({ value: { exitCode: 0, stdout: `${window}\r\n`, stderr: '' } }) as never
   })
-  on('process.read', () => new Promise(resolve => {
-    seen.tell = event => resolve({ value: { stream: 'stdout', text: `${JSON.stringify(event)}\n` } } as never)
-  }))
+  const events: object[] = []
+  let isAwaited = () => {}
+  seen.tell = event => {
+    events.push(event)
+    isAwaited()
+  }
+  on('process.read', async () => {
+    if (events.length === 0) await new Promise<void>(resolve => (isAwaited = resolve))
+    return { value: { stream: 'stdout', text: `${JSON.stringify(events.shift())}\n` } } as never
+  })
   on('session.end', (_, e) => ({ sessionId: e.sessionId }) as never)
   on('process.send', (_, e) => {
     for (const line of e.text.trim().split('\n')) {
@@ -82,11 +86,20 @@ const world = (
       if (message.cmd === 'log') continue
       if (session !== 's1') throw new Error('for which session?')
       if (message.cmd === 'open') seen.opened = message
-      if (message.cmd === 'state' && seen.opened?.avatar !== 'none') seen.doing.push(message.doing)
+      if (message.cmd === 'choose' || message.cmd === 'reset') {
+        const { cmd, scope, voice, of, ...change } = message
+        const name = scope === 'all' ? 'all' : 's1'
+        const before = JSON.parse(seen.files[name] ?? '{}')
+        if (of) change.voices = { ...before.voices, [of]: voice }
+        seen.files[name] = JSON.stringify(cmd === 'reset' ? {} : { ...before, ...change })
+        seen.tell({ ev: 'settings', id })
+      }
+      const chosen = { avatar: 'none', ...JSON.parse(seen.files.all ?? '{}'), ...JSON.parse(seen.files.s1 ?? '{}') }
+      if (message.cmd === 'state' && !/^(none|voice:.*)$/.test(chosen.avatar)) seen.doing.push(message.doing)
       if (message.cmd === 'close') seen.opened = undefined
       if (message.cmd === 'stop') seen.sent.push(message)
       // The host speaks as the session was opened, so that has to come first.
-      if (message.cmd === 'say') seen.sent.push({ ...seen.opened, ...message })
+      if (message.cmd === 'say') seen.sent.push({ voice: seen.opened?.voice, ...chosen, ...message })
     }
     return { value: undefined }
   })
@@ -210,7 +223,7 @@ test('the menus mute, and an avatar brings its own voice', async ($, on) => {
     expect(await ui.find({ key: 'read' })).toBeUndefined()
     await ui.select({ key: 'mode', value: 'haiku' })
     await ui.select({ key: 'avatar', value: 'voice:bm_george' })
-    expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', avatar: 'none', voice: 'bm_george' })
+    expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', avatar: 'voice:bm_george' })
     await ui.unmount()
   }
 })
@@ -508,7 +521,7 @@ test('an avatar speaks in his own manner, and says hello in his own words', asyn
 
 test('an avatar chosen for new sessions in his own menu is used', async ($, on) => {
   const seen = world(on, { avatar: 'robot' })
-  seen.files.usual = '"owl"'
+  seen.files.all = '{"avatar":"owl"}'
   await run($)
   expect(seen.sent.at(-1)?.avatar).toBe('owl')
 })
@@ -535,16 +548,16 @@ test('the panel changes everything the row does not show', async ($, on) => {
   expect([await value('aloud'), await value('presence')]).toEqual(['every', 'always'])
   expect((await labels('voice')).slice(0, 2)).toEqual(['Beep-speak', 'Human: Puck US'])
   await ui.select({ key: 'voice', value: 'am_puck' })
-  expect(JSON.parse(seen.files['own-s1']!)).toEqual({ voices: { robot: 'am_puck' } })
+  expect(JSON.parse(seen.files.s1!)).toEqual({ voices: { robot: 'am_puck' } })
   expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', text: 'Testing.', avatar: 'robot' })
   await ui.select({ key: 'speed', value: '1.2' })
   expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', speed: 1.2 })
   expect(await value('hide')).toBe('15')
   await ui.select({ key: 'hide', value: '5' })
-  expect([await value('hide'), seen.opened?.hideAfter]).toEqual(['5', 5])
+  expect([await value('hide'), JSON.parse(seen.files.s1!).hideAfter]).toEqual(['5', 5])
   await ui.select({ key: 'show', value: 'bubbles' })
-  expect(JSON.parse(seen.files['own-s1']!)).toEqual({ voices: { robot: 'am_puck' }, show: 'bubbles' })
-  expect([seen.files.voices, seen.files.show, seen.files.usual]).toEqual([undefined, undefined, undefined])
+  expect(JSON.parse(seen.files.s1!)).toEqual({ voices: { robot: 'am_puck' }, speed: 1.2, hideAfter: 5, show: 'bubbles' })
+  expect(JSON.parse(seen.files.all!)).toEqual({ avatar: 'robot' })
   await ui.select({ key: 'avatar', value: 'none' })
   expect(await ui.find({ key: 'show' })).toBeUndefined()
   expect(await value('voice')).toBe('voice:af_heart')
@@ -604,19 +617,19 @@ test('a session has its own settings over the global ones, and can go back to th
   await ui.select({ key: 'presence', value: 'background' })
   await ui.select({ key: 'aloud', value: 'every' })
   await ui.select({ key: 'voice', value: 'am_puck' })
-  expect(seen.files.voices).toBe('{"robot":"am_puck"}')
+  expect(JSON.parse(seen.files.all!).voices).toEqual({ robot: 'am_puck' })
   await ui.press({ key: 'scope-session' })
   expect([await value('presence'), await value('avatar'), await value('voice')]).toEqual(['front', 'owl', 'am_adam'])
   expect(await value('aloud')).toBe('every') // not chosen here, so it follows
   // Back to global.
   await ui.press({ key: 'forget' })
   expect([await value('presence'), await value('avatar'), await value('voice')]).toEqual(['background', 'robot', 'am_puck'])
-  expect(seen.files['own-s1']).toBe('{}')
+  expect(seen.files.s1).toBe('{}')
   expect(await ui.find({ key: 'forget' })).toBeUndefined()
   // A global avatar comes along at once in a session without its own.
   await ui.press({ key: 'scope-all' })
   await ui.select({ key: 'avatar', value: 'owl' })
-  expect(seen.files.usual).toBe('"owl"')
+  expect(JSON.parse(seen.files.all!).avatar).toBe('owl')
   expect(seen.sent.at(-1)).toMatchObject({ text: 'Hello from owl.', avatar: 'owl' })
   await ui.unmount()
 })
@@ -689,4 +702,37 @@ test('a session that ends says so, and a reload does not', async ($, on) => {
   await $.session.end({ reason: 'other', sessionId: 's1' } as never)
   await settle($)
   expect(seen.opened).toBeUndefined()
+})
+
+test('what the plugin kept itself before is handed to the host once, and not over a newer choice', async ($, on) => {
+  const seen = world(on, { avatar: 'robot', ownAvatars: { s1: 'owl', s2: 'robot' } })
+  seen.files.all = '{"avatar":"none"}'
+  await run($)
+  expect(JSON.parse(seen.files.all)).toEqual({ avatar: 'none' })
+  expect(JSON.parse(seen.files.s1!)).toEqual({ avatar: 'owl' })
+  seen.files.s1 = '{"avatar":"robot"}' // chosen later, in another way
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await settle($)
+  expect(JSON.parse(seen.files.s1!)).toEqual({ avatar: 'robot' })
+})
+
+test('a change made elsewhere shows at once', async ($, on) => {
+  const seen = world(on, { avatar: 'robot' })
+  await run($)
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' } as never)
+  seen.files.s1 = '{"show":"bubbles"}'
+  seen.tell({ ev: 'settings', id: null })
+  await settle($)
+  expect((await ui.find({ key: 'show' }))?.props.value).toBe('bubbles')
+  await ui.unmount()
+})
+
+test('a setting the host does not take leaves everything as it was', async ($, on) => {
+  const seen = world(on, { canOpen: false })
+  await run($)
+  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  await ui.select({ key: 'avatar', value: 'owl' })
+  expect((await ui.find({ key: 'avatar' }))?.props.value).toBe('voice:af_heart')
+  expect(seen.files).toEqual({})
+  await ui.unmount()
 })

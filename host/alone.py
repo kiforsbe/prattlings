@@ -1,4 +1,4 @@
-"""Starting programs that go on by themselves, and the log they share. Loads nothing heavy."""
+"""Starting the host so that it goes on by itself, and the log that all share. Loads nothing heavy."""
 import subprocess
 import sys
 import time

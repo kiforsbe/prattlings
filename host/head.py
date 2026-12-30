@@ -1,6 +1,5 @@
 """One talking head: his window, his picture, his bubble and his menu."""
 import ctypes
-import json
 import math
 import os
 import random
@@ -12,7 +11,7 @@ from pathlib import Path
 import voices
 from figure import (
     COLUMNS, FORGETS, LEAVES, LINES, LINGER, SHOW_LASTS, SQUIRMS, bubble_lines, load_avatar, motion, next_poke,
-    pose_for, read_json, should_hide, sound_file, way_out,
+    pose_for, should_hide, sound_file, way_out,
 )
 from thing import TURNS, Thing
 
@@ -30,7 +29,7 @@ BITS = {
 
 class Head:
     def __init__(self, crowd, session):
-        self.crowd, self.session, self.home, self.stage = crowd, session, crowd.home, crowd.stage
+        self.crowd, self.session = crowd, session
         self.window = self.root = tk.Toplevel(crowd.root)
         self.window.withdraw()
         self.window.overrideredirect(True)
@@ -42,7 +41,6 @@ class Head:
         self.reachable, self.refused, self.cells = True, set(), {}
         self.folder = self.look = self.speech = self.content = self.state = self.drawn = self.grabbed = None
         self.pose, self.pose_since, self.blink_at, self.lingers = None, 0, time.time() + random.uniform(1, 4), 0
-        self.shows = voices.show(self.home, session)
         self.poked = self.later = None  # (round, line, when), and the words still to come
         self.recent, self.lifted_at, self.things, self.thing = {}, 0, None, None
         # gone: 1 is out of sight, as he is at first, so that he makes an entrance; 0 is in his place.
@@ -54,6 +52,7 @@ class Head:
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.canvas.bind("<Button-3>", self.menu)
 
+    shows = property(lambda self: (self.state or {}).get("show", "both"))
     spot = property(lambda self: self.crowd.spot(self))
     size, on_top, through, mirrored, hanging = (
         property(lambda self, name=name: self.spot[name]) for name in ("size", "on_top", "through", "mirrored", "hanging")
@@ -176,7 +175,7 @@ class Head:
             self.crowd.arrange(self.crowd.together(self))
             self.crowd.keep()
         elif self.grabbed and self.crowd.is_talking(time.time()):
-            self.stage.click()
+            self.crowd.stop_talking()
         elif self.grabbed:
             self.poke(time.time())
         self.grabbed = None
@@ -211,7 +210,7 @@ class Head:
         mood = line.get("mood", "surprised")
         self.content, self.speech = None, (mood, now, now + 1)
         self.crowd.to_front(self)
-        words = {**self.line_of_his(line["say"][:200], mood), "kind": "poke"}
+        words = {"did": "line", "session": self.session, "text": line["say"][:200], "mood": mood}
         silent = self.shows == "bubbles"
         if self.later:
             self.root.after_cancel(self.later)
@@ -221,7 +220,7 @@ class Head:
             return
         sound = 0 if silent else self.crowd.play(sound_file(self.folder, line.get("sound")))
         # The words come when the sound is over; a long one goes on under them.
-        self.later = self.root.after(int(1000 * min(sound, 1.0)), lambda: self.crowd.speak(words))
+        self.later = self.root.after(int(1000 * min(sound, 1.0)), lambda: self.crowd.tell(words))
 
     def knock(self, words, silent, face):
         """Pushes something off the edge, looks after it, and only then says something."""
@@ -235,7 +234,7 @@ class Head:
         def broken():
             noise("smash")
             self.thing = None
-            self.later = self.root.after(650, lambda: self.crowd.speak(words))
+            self.later = self.root.after(650, lambda: self.crowd.tell(words))
 
         self.thing = Thing(
             self.crowd.root, self.things, self.pick("thing", range(self.things.height() // side)), self.size,
@@ -244,18 +243,15 @@ class Head:
             os.environ.get("SPOKEN_REPLIES_BACKDROP"), CLEAR, lambda: noise("scrape"), broken,
         )
 
-    def line_of_his(self, text, mood):
-        return {
-            "cmd": "say", "text": text, "voice": (self.state or {}).get("voice") or self.look.get("voice", voices.BLEEP), "mood": mood,
-            "avatar": self.folder, "session": self.session, "bleep": self.look.get("bleep"),
-        }
+    def choose(self, **change):
+        self.crowd.tell({"did": "choose", "session": self.session, **change})
 
     def menu(self, event):
         menu, corners = tk.Menu(self.root, tearoff=0), tk.Menu(self.root, tearoff=0)
         label = str((self.state or {}).get("label") or "")[:40]
         menu.add_command(label=" · ".join(filter(None, (self.look["name"], label))), state="disabled")
         menu.add_separator()
-        menu.add_command(label="Stop talking", command=self.stage.click)
+        menu.add_command(label="Stop talking", command=self.crowd.stop_talking)
         menu.add_command(label="Send to sleep", command=self.dismiss)
         self.stacked = tk.BooleanVar(self.root, self.crowd.stacked)
         menu.add_checkbutton(
@@ -270,12 +266,12 @@ class Head:
         menu.add_command(label="Smaller" if self.size == 2 else "Larger", command=lambda: self.change("size", 3 - self.size))
         menu.add_cascade(label="Voice", menu=self.voice_menu())
         shows = tk.Menu(self.root, tearoff=0)
-        self.show = tk.StringVar(self.root, voices.show(self.home, self.session))
+        self.show = tk.StringVar(self.root, self.shows)
         for label, value in (
             ("Voice and bubbles", "both"), ("Voice only", "voice"), ("Bubbles only", "bubbles"),
             ("Voice for answers, silent thoughts", "silent thoughts"),
         ):
-            shows.add_radiobutton(label=label, variable=self.show, value=value, command=self.keep_show)
+            shows.add_radiobutton(label=label, variable=self.show, value=value, command=lambda: self.choose(show=self.show.get()))
         menu.add_cascade(label="Show", menu=shows)
         self.ticks = {}
         for label, name in (
@@ -287,13 +283,12 @@ class Head:
                 label=label, variable=self.ticks[name], command=lambda name=name: self.change(name, not getattr(self, name)),
             )
         menu.add_separator()
-        usual = self.home / "avatar-usual.json"
-        self.is_usual = tk.BooleanVar(self.root, read_json(usual) == Path(self.folder).name)
+        self.is_usual = tk.BooleanVar(self.root, bool(self.state.get("isUsual")))
         menu.add_checkbutton(
             label="Make him the default", variable=self.is_usual,
-            command=lambda: usual.write_text(json.dumps(Path(self.folder).name if self.is_usual.get() else "none")),
+            command=lambda: self.crowd.tell({"did": "usual", "session": self.session, "is": self.is_usual.get()}),
         )
-        menu.add_command(label="Hide all avatars", command=self.crowd.hide)
+        menu.add_command(label="Hide all avatars", command=lambda: self.crowd.tell({"did": "hide"}))
         menu.tk_popup(event.x_root, event.y_root)
 
     def voice_menu(self):
@@ -301,7 +296,7 @@ class Head:
         own, human = self.look.get("voice", voices.BLEEP), self.look.get("human")
         mumble = str(self.look.get("mumble") or "Mumbling")[:30]
         named = lambda voice: mumble if voice == voices.BLEEP else voice.partition("_")[2].capitalize()
-        self.voice = tk.StringVar(self.root, voices.chosen(self.home, self.folder, "", self.session))
+        self.voice = tk.StringVar(self.root, self.state.get("voice", ""))
         menu = tk.Menu(self.root, tearoff=0)
 
         def add(place, label, voice):
@@ -310,11 +305,11 @@ class Head:
         add(menu, named(own), "")
         if own != voices.BLEEP:
             add(menu, mumble, voices.BLEEP)
-        if isinstance(human, str) and voices.VOICE.fullmatch(human) and human != own:
+        if voices.is_voice(human) and human != own:
             add(menu, f"Human ({named(human)})", human)
         menu.add_separator()
         others = tk.Menu(menu, tearoff=0)
-        for kind, names in voices.english_voices(self.home).items():
+        for kind, names in voices.english_voices(self.crowd.home).items():
             group = tk.Menu(others, tearoff=0)
             for name in names:
                 add(group, named(name), name)
@@ -322,15 +317,10 @@ class Head:
         menu.add_cascade(label="Other voices", menu=others)
         return menu
 
-    def keep_show(self):
-        voices.choose_show(self.home, self.show.get(), self.session)
-        self.shows = self.show.get()
-
     def speak_as(self, voice):
-        """Remembers the voice for this avatar in this session, and lets him try it."""
-        voices.choose(self.home, self.folder, voice, self.session)
-        self.stage.click()
-        self.crowd.saying = None
+        """Another voice for this avatar in this session, which he tries at once."""
+        self.choose(voice=voice)
+        self.crowd.stop_talking()
         self.remark("voice", time.time(), [{"say": "This is how I sound now.", "mood": "happy"}])
 
     def change(self, name, value):
@@ -389,8 +379,6 @@ class Head:
             self.speech = *self.speech[:2], now  # cut off
 
     def live(self, now):
-        if self.crowd.due(f"show {self.session}", 1):  # the settings panel can change it as well
-            self.shows = voices.show(self.home, self.session, (self.state or {}).get("show"))
         if self.thing and not self.thing.live(now):
             self.thing = None
         if self.lingers and now > self.lingers:
@@ -426,8 +414,7 @@ class Head:
 
     def dismiss(self):
         """Says good night and goes, until something happens in his session."""
-        self.stage.click()
-        self.crowd.saying = None
+        self.crowd.stop_talking()
         self.remark("goodnight", time.time())
         self.dismissed = time.time()
 

@@ -1,6 +1,7 @@
 """The way in to the host: a web service for programs on this computer.
 
     POST /v1/connect    a "hello"; the answer stays open and carries events, one JSON object to a line
+    POST /v1/say        opens a session, says "text" and answers when that is done
     POST /v1/messages   one message or a list of them, with "Authorization: Bearer <connection>"
 
 Any program here may use it. Web pages may not, though the browser runs here too: see may_enter().
@@ -54,6 +55,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(400, {"error": "not JSON"})
         if self.path == "/v1/connect":
             self.connect(given)
+        elif self.path == "/v1/say":
+            how, refused = self.server.host.say_once(given)
+            self.answer(409 if refused else 200, refused or {"how": how})
         elif self.path == "/v1/messages":
             self.messages(given)
         else:

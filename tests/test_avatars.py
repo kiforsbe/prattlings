@@ -12,8 +12,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "host"))
 import figure  # noqa: E402
 import bleep  # noqa: E402
 import head  # noqa: E402
-import voices  # noqa: E402
-from stage import Stage  # noqa: E402
 
 
 NAMES = sorted(folder.name for folder in (Path(__file__).resolve().parent.parent / "avatars").iterdir() if folder.is_dir())
@@ -46,23 +44,6 @@ class Bleep(unittest.TestCase):
     def test_text_without_vowels_is_silent_and_safe(self):
         for text in ("...", "42", "Åäö", " "):
             self.assertTrue(np.isfinite(bleep.create(text)[0]).all())
-
-
-class Shared(unittest.TestCase):
-    def test_a_sentence_arrives_once_and_can_be_cleared(self):
-        writer, reader = Stage("SpokenRepliesTest"), Stage("SpokenRepliesTest")
-        writer.show("Hej på dig", [0.1], [(0, 0.1)])
-        seen, content = reader.read(0)
-        self.assertEqual(content["text"], "Hej på dig")
-        self.assertIsNone(reader.read(seen))
-        writer.clear()
-        self.assertIsNone(reader.read(seen)[1])
-
-    def test_clicks_survive_new_sentences(self):
-        stage = Stage("SpokenRepliesTestClicks")
-        stage.click()
-        stage.show("x", [0], [])
-        self.assertEqual(stage.clicks, 1)
 
 
 class Avatars(unittest.TestCase):
@@ -180,42 +161,6 @@ class Pokes(unittest.TestCase):
     def test_a_sound_is_only_ever_a_name(self):
         for name in (None, 3, "", "../sounds/pop", "nothing"):
             self.assertIsNone(figure.sound_file(Avatars.FOLDER / "owl", name))
-
-
-class Voices(unittest.TestCase):
-    def test_a_choice_belongs_to_one_avatar_and_one_session(self):
-        with tempfile.TemporaryDirectory() as home:
-            self.assertEqual(voices.chosen(home, "C:/x/owl", "bleep"), "bleep")
-            (Path(home) / "avatar-voices.json").write_text('{"owl": "bf_emma", "robot": "bm_george"}')
-            self.assertEqual(voices.chosen(home, "C:/elsewhere/owl", "bleep", "s1"), "bf_emma")
-            self.assertEqual(voices.chosen(home, None, "am_adam", "s1"), "am_adam")
-            voices.choose(home, "C:/x/owl", "", "s1")
-            self.assertEqual(voices.chosen(home, "C:/x/owl", "bleep", "s1"), "bleep")
-            self.assertEqual(voices.chosen(home, "C:/x/robot", "bleep", "s1"), "bm_george")
-            self.assertEqual(voices.chosen(home, "C:/x/owl", "bleep", "s2"), "bf_emma")
-
-    def test_a_session_can_show_him_in_its_own_way(self):
-        with tempfile.TemporaryDirectory() as home:
-            voices.choose(home, "C:/x/owl", "bm_lewis", "s1")
-            voices.choose_show(home, "bubbles", "s1")
-            self.assertEqual(voices.own_choices(home, "s1"), {"voices": {"owl": "bm_lewis"}, "show": "bubbles"})
-            self.assertEqual((voices.is_heard(home, None, "s1"), voices.is_heard(home, None, "s2")), (False, True))
-            self.assertEqual(voices.own_choices(home, "../s1"), {})
-
-    def test_words_can_be_read_only_unless_he_is_hidden(self):
-        with tempfile.TemporaryDirectory() as home:
-            self.assertTrue(voices.is_heard(home, "thought"))
-            for show, answer, thought in (("both", True, True), ("voice", True, True), ("bubbles", False, False), ("silent thoughts", True, False)):
-                (Path(home) / "avatar-show.json").write_text(json.dumps(show))
-                self.assertEqual((voices.is_heard(home, None), voices.is_heard(home, "thought")), (answer, thought), show)
-            (Path(home) / "avatar-hidden.json").write_text("true")
-            self.assertTrue(voices.is_heard(home, "thought"))
-
-    def test_a_broken_choice_is_ignored(self):
-        with tempfile.TemporaryDirectory() as home:
-            for text in ("[]", "{", '{"owl": 5}', '{"owl": "../../x"}'):
-                (Path(home) / "avatar-voices.json").write_text(text)
-                self.assertEqual(voices.chosen(home, "owl", "bleep"), "bleep")
 
 
 if __name__ == "__main__":

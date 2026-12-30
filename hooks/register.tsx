@@ -17,7 +17,7 @@ const DEFAULTS: Controls = {
   avatar: 'none',
 }
 const SAVED = 'controls'
-/** What each session chose for itself, by the session's id; and before that, only its avatar. */
+/** What each session chose for itself, by the session's id; and in version 0.2, only its avatar. */
 const OWN = 'sessions'
 const OWN_AVATARS = 'avatars'
 
@@ -128,6 +128,9 @@ let opened = ''
 /** Sentences on their way, by number, until the host says that they are done. */
 let underWay = new Set<number>()
 let sayings = 0
+/** Settings on their way to the host, by number, until it says whether it has taken them. */
+let changes = new Map<number, (isDone: boolean) => void>()
+let changeCount = 0
 let sends: Promise<unknown> = Promise.resolve()
 /** Raised whenever speech is cut off, so that late work knows it is no longer wanted. */
 let round = 0
@@ -173,6 +176,9 @@ const listen = async ($: EngineInterface, token: Child) => {
         if (ev === 'speaking') await update($, isSpeaking, () => true)
         if (ev === 'done' && underWay.size === 0) await update($, isSpeaking, () => false)
         if (ev === 'error') note($, `host: ${message}`)
+        // Changed here, in another session or in the avatar's own menu.
+        if (ev === 'settings' || ev === 'opened') await refresh($)
+        if ((ev === 'settings' || ev === 'error') && id != null) changes.get(id)?.(ev === 'settings')
       }
     }
   } catch (error) {
@@ -181,6 +187,7 @@ const listen = async ($: EngineInterface, token: Child) => {
   if (child === token) {
     child = null
     underWay = new Set()
+    for (const settle of changes.values()) settle(false)
   }
   await update($, isSpeaking, () => false)
 }
@@ -241,30 +248,27 @@ const start = async ($: EngineInterface): Promise<Child> => {
   return token
 }
 
-/** Who this session is to the host: its avatar or voice, and how it wants them. */
+/** Who this session is to the host. Which avatar, voice and speed it has, the host knows; the plugin's options are for who chose none. */
 const introduction = async ($: EngineInterface, session: string) => {
   const now = { ...DEFAULTS, ...(await read($, controls)) }
-  const avatar = await wornAvatar($)
   return JSON.stringify({
     cmd: 'open',
     session,
     label: (await $.session.cwd()).split(/[\\/]/).at(-1),
-    avatar: avatar?.id ?? 'none',
-    ...(!avatar && { voice: await voiceOf($, avatar) }),
-    speed: now.speed ?? speed,
-    hideAfter: now.hideAfter ?? HIDE_AFTER,
+    ...(now.avatar === 'none' && { voice: plainVoice }),
+    ...(now.speed === undefined && speed !== 1 && { speed }),
     quiet: now.isMuted,
   })
 }
 
 /**
  * Sends one message to the host, in order, and before it what this session is when that changed.
- * Never throws: speech must not hurt a reply.
+ * Never throws: speech must not hurt a reply. Returns whether it was sent.
  */
-const send = ($: EngineInterface, message: { cmd: string } & Record<string, unknown>, of?: string) => {
-  sends = sends.then(async () => {
+const send = ($: EngineInterface, message: { cmd: string } & Record<string, unknown>, of?: string): Promise<boolean> => {
+  const sending = sends.then(async () => {
     const isLast = message.cmd === 'stop' || message.cmd === 'close'
-    if (isLast && !child) return
+    if (isLast && !child) return false
     for (const isRetry of [false, true]) {
       try {
         const session = of ?? (await $.session.id())
@@ -273,7 +277,7 @@ const send = ($: EngineInterface, message: { cmd: string } & Record<string, unkn
         const lines = [...(open === opened ? [] : [open]), JSON.stringify({ ...message, session })]
         await $.process.send({ token, text: lines.map(line => `${line}\n`).join('') })
         opened = message.cmd === 'close' ? '' : open
-        return
+        return true
       } catch (error) {
         child = null
         if (!isRetry) continue
@@ -282,8 +286,21 @@ const send = ($: EngineInterface, message: { cmd: string } & Record<string, unkn
         hasWarned = true
       }
     }
+    return false
   })
-  return sends
+  sends = sending
+  return sending
+}
+
+/** Has the host change what the person chose, and waits until that counts here. Returns whether it did. */
+const askHost = async ($: EngineInterface, message: { cmd: 'choose' | 'reset' } & Record<string, unknown>): Promise<boolean> => {
+  const id = (changeCount += 1)
+  const answer = new Promise<boolean>(resolve => changes.set(id, resolve))
+  try {
+    return (await send($, { ...message, id })) && (await answer)
+  } finally {
+    changes.delete(id)
+  }
 }
 
 /** Work nobody waits for. It may still be going when the plugin is unloaded, and then fails: that goes to the log. */
@@ -295,13 +312,6 @@ const aside = ($: EngineInterface, work: Promise<unknown>) => {
 const wornAvatar = async ($: EngineInterface): Promise<Avatar | undefined> => {
   const { avatar } = { ...DEFAULTS, ...(await read($, controls)) }
   return (await read($, avatars)).find(({ id }) => id === avatar)
-}
-
-/** The avatar's voice. Without one, the plain voice picked in his menu, or the one from the settings. */
-const voiceOf = async ($: EngineInterface, avatar: Avatar | undefined): Promise<string> => {
-  if (avatar) return avatar.voice
-  const { avatar: picked } = { ...DEFAULTS, ...(await read($, controls)) }
-  return picked.startsWith(PLAIN) ? picked.slice(PLAIN.length) : plainVoice
 }
 
 /** Finds the avatars that come with the plugin, and the person's own in the speech folder. */
@@ -519,11 +529,42 @@ const readFile = async ($: EngineInterface, name: string): Promise<unknown> => {
   }
 }
 
-const writeFile = async ($: EngineInterface, name: string, value: unknown) =>
-  $.fs.write(`${await speechFolder($)}/${name}.json`, JSON.stringify(value))
-
 const isShow = (value: unknown): value is Show => SHOWS.some(show => show.value === value)
 const record = (value: unknown) => (value && typeof value === 'object' ? value : {}) as Record<string, never>
+
+/** The settings that the host keeps, as other programs have them too. The plugin reads its files, and asks it to change them. */
+const HOSTED = ['avatar', 'speed', 'hideAfter'] as const
+
+const hosted = (found: Record<string, never>): Partial<Layers['all']> => ({
+  ...(typeof found.avatar === 'string' && { avatar: found.avatar }),
+  ...(isShow(found.show) && { show: found.show }),
+  ...(Object.keys(record(found.voices)).length > 0 && { voices: record(found.voices) }),
+  ...(typeof found.speed === 'number' && { speed: found.speed }),
+  ...(typeof found.hideAfter === 'number' && { hideAfter: found.hideAfter }),
+})
+
+const without = <T extends object>(settings: T) =>
+  Object.fromEntries(Object.entries(settings).filter(([name]) => !HOSTED.some(kept => kept === name))) as T
+
+/** Hands over what the plugin kept of those itself until version 0.4: for all, and for this session. Only once. */
+const moveOut = async ($: EngineInterface) => {
+  const id = await $.session.id()
+  const saved = record(await $.store.get(SAVED)) as Partial<Controls>
+  const chosen = record(await $.store.get(OWN))
+  const worn = record(await $.store.get(OWN_AVATARS)) as Record<string, string>
+  const own = (chosen[id] ?? (worn[id] ? { avatar: worn[id] } : {})) as Partial<Controls>
+  const pick = (from: Partial<Controls>) =>
+    Object.fromEntries(HOSTED.filter(name => from[name] !== undefined).map(name => [name, from[name]]))
+  const all = pick(saved)
+  // The avatar of all sessions was in a file as well, which the host has taken over; 'none' says nothing.
+  const { avatar: usual } = hosted(record(await readFile($, 'choices/all')))
+  if (usual !== undefined || all.avatar === 'none') delete all.avatar
+  if (Object.keys(all).length > 0 && !(await askHost($, { cmd: 'choose', scope: 'all', ...all }))) return
+  if (Object.keys(pick(saved)).length > 0) await $.store.set(SAVED, without(saved))
+  const mine = pick(own)
+  if (Object.keys(mine).length === 0) return
+  if (await askHost($, { cmd: 'choose', ...mine })) await $.store.set(OWN, { ...chosen, [id]: without(own) })
+}
 
 /** Reads both layers afresh: other sessions and the avatars' own menus change them as well. */
 const refresh = async ($: EngineInterface) => {
@@ -531,23 +572,11 @@ const refresh = async ($: EngineInterface) => {
   const saved = record(await $.store.get(SAVED)) as Partial<Controls> & { isThinkingAloud?: boolean }
   // Before 'aloud' there was an on and off switch.
   if (!saved.aloud && saved.isThinkingAloud) saved.aloud = 'every'
-  const usual = await readFile($, 'avatar-usual')
-  const show = await readFile($, 'avatar-show')
-  const own = record(await readFile($, `avatar-own-${id}`)) as Partial<Layers['own']>
-  const chosen = record(await $.store.get(OWN))[id] as Partial<Controls> | undefined
-  const avatar = record(await $.store.get(OWN_AVATARS))[id] as string | undefined
   const next: Layers = {
-    all: {
-      ...DEFAULTS,
-      ...saved,
-      ...(typeof usual === 'string' && usual && { avatar: usual }),
-      show: isShow(show) ? show : 'both',
-      voices: record(await readFile($, 'avatar-voices')),
-    },
+    all: { ...DEFAULTS, show: 'both', voices: {}, ...without(saved), ...hosted(record(await readFile($, 'choices/all'))) },
     own: {
-      ...(chosen ?? (avatar && { avatar })),
-      ...(isShow(own.show) && { show: own.show }),
-      ...(Object.keys(record(own.voices)).length > 0 && { voices: record(own.voices) }),
+      ...without((record(await $.store.get(OWN))[id] ?? {}) as Partial<Controls>),
+      ...hosted(record(await readFile($, `choices/${id}`))),
     },
   }
   if (JSON.stringify(next) !== JSON.stringify(await read($, layers))) await update($, layers, () => next)
@@ -557,62 +586,28 @@ const refresh = async ($: EngineInterface) => {
 
 /** Changes settings for this session only, or for all that have no choice of their own. */
 const change = async ($: EngineInterface, part: Partial<Controls>, to: Scope = 'session') => {
-  if (to === 'all') {
-    await $.store.set(SAVED, { ...DEFAULTS, ...record(await $.store.get(SAVED)), ...part })
-    if (part.avatar) await writeFile($, 'avatar-usual', part.avatar)
-  } else {
+  if (to === 'all') await $.store.set(SAVED, { ...without(DEFAULTS), ...record(await $.store.get(SAVED)), ...part })
+  else {
     const id = await $.session.id()
     const own = record(await $.store.get(OWN)) as Record<string, Partial<Controls>>
-    const avatar = record(await $.store.get(OWN_AVATARS))[id] as string | undefined
     const others = Object.entries(own).filter(([other]) => other !== id)
-    const mine = { ...(own[id] ?? (avatar && { avatar })), ...part }
-    await $.store.set(OWN, Object.fromEntries([...others.slice(-199), [id, mine]]))
-  }
-  await refresh($)
-}
-
-const pickShow = async ($: EngineInterface, show: Show, to: Scope) => {
-  if (to === 'all') await writeFile($, 'avatar-show', show)
-  else {
-    const file = `avatar-own-${await $.session.id()}`
-    await writeFile($, file, { ...record(await readFile($, file)), show })
+    await $.store.set(OWN, Object.fromEntries([...others.slice(-199), [id, { ...own[id], ...part }]]))
   }
   await refresh($)
 }
 
 /** Another voice for an avatar; '' is his own. He tries it at once if he is here and it counts for him. */
 const pickVoice = async ($: EngineInterface, avatar: Avatar, voice: string, to: Scope) => {
-  if (to === 'all') {
-    const { [avatar.id]: _, ...others } = record(await readFile($, 'avatar-voices')) as Record<string, string>
-    await writeFile($, 'avatar-voices', voice ? { ...others, [avatar.id]: voice } : others)
-  } else {
-    const file = `avatar-own-${await $.session.id()}`
-    const own = record(await readFile($, file)) as { voices?: Record<string, string> }
-    await writeFile($, file, { ...own, voices: { ...record(own.voices), [avatar.id]: voice } })
-  }
-  await refresh($)
+  if (!(await askHost($, { cmd: 'choose', scope: to, voice, of: avatar.id }))) return
   const { own } = await read($, layers)
   if ((await wornAvatar($))?.id === avatar.id && (to === 'session' || own.voices?.[avatar.id] === undefined)) await tryVoice($)
 }
 
 /** This session follows the settings of all sessions again. */
 const forgetOwn = async ($: EngineInterface) => {
-  const before = await wornAvatar($)
-  const id = await $.session.id()
-  // An empty choice, so that the avatar from before there were such choices does not count either.
-  await $.store.set(OWN, { ...record(await $.store.get(OWN)), [id]: {} })
-  await writeFile($, `avatar-own-${id}`, {})
+  await $.store.set(OWN, { ...record(await $.store.get(OWN)), [await $.session.id()]: {} })
+  await askHost($, { cmd: 'reset' })
   await refresh($)
-  await follow($, before)
-}
-
-/** Lets the head go, or come, when the settings changed which avatar this session has. */
-const follow = async ($: EngineInterface, before: Avatar | undefined) => {
-  const now = await wornAvatar($)
-  if (now?.folder === before?.folder) return
-  if (!now) return send($, { cmd: 'state', doing: 'idle' })
-  await $.fs.write(`${await speechFolder($)}/avatar-hidden.json`, 'false').catch(() => {})
-  await act($, 'hello')
 }
 
 const tryVoice = async ($: EngineInterface) => {
@@ -629,19 +624,13 @@ const toggleSettings = async ($: EngineInterface) => {
 }
 
 const pickAvatar = async ($: EngineInterface, picked: string, to: Scope = 'session') => {
-  const before = await wornAvatar($)
   const heard = (await read($, controls)).avatar
   await hush($)
-  await change($, { avatar: picked }, to)
+  if (!(await askHost($, { cmd: 'choose', scope: to, avatar: picked }))) return
   // Chosen for all, while this session has a choice of its own: nothing changes here.
   if (to === 'all' && (await read($, controls)).avatar === heard) return
-  const now = await wornAvatar($)
-  await follow($, before)
-  if (!now) return say($, 'This is how I sound now.')
-  if (now.folder === before?.folder) {
-    await $.fs.write(`${await speechFolder($)}/avatar-hidden.json`, 'false').catch(() => {})
-    await act($, 'hello')
-  }
+  if (!(await wornAvatar($))) return say($, 'This is how I sound now.')
+  await act($, 'hello') // also when he is the same: he may have been hidden
   const hello = await lineFor($, 'hello')
   if (hello) await say($, hello.say, round, hello.mood)
 }
@@ -673,6 +662,7 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
+    await moveOut($).catch(error => note($, `old settings: ${error}`))
     await refresh($)
     await findAvatars($)
     await act($, 'hello')
@@ -1012,14 +1002,14 @@ export const register: Register = (on, options) => {
             options={rates.map(value => ({ value: String(value), label: value === 1 ? 'Normal' : `${value}×` }))}
             value={String(rate)}
             onSelect={async picked => {
-              await change($, { speed: Number(picked) }, to)
+              await askHost($, { cmd: 'choose', scope: to, speed: Number(picked) })
               await tryVoice($)
             }}
           />
           {about('', 'speed')}
           {worn && (
             <Box flexDirection="column" gap="xs">
-              <Select key="show" label="Show" options={SHOWS} value={show} onSelect={picked => pickShow($, picked as Show, to)} />
+              <Select key="show" label="Show" options={SHOWS} value={show} onSelect={show => askHost($, { cmd: 'choose', scope: to, show })} />
               {about('Silent thoughts: answers are spoken, thoughts only appear in a bubble. Right-click the avatar for his size and place.', 'show')}
               <Select
                 key="hide"
@@ -1027,7 +1017,7 @@ export const register: Register = (on, options) => {
                 options={HIDES}
                 value={String(now.hideAfter ?? HIDE_AFTER)}
                 onSelect={async picked => {
-                  await change($, { hideAfter: Number(picked) }, to)
+                  await askHost($, { cmd: 'choose', scope: to, hideAfter: Number(picked) })
                   await act($, 'idle')
                 }}
               />

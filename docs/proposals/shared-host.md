@@ -1,7 +1,8 @@
 # Proposal: a shared host that any program can use
 
-> **Step 1 is built**, the rest is a draft: see [the way there](#the-way-there). It describes how
-> [the architecture](../../ARCHITECTURE.md) will look when programs other than Claude can show an avatar
+> **Steps 1 and 2 are built**, the rest is a draft: see [the way there](#the-way-there). What is there now is in
+> [the architecture](../../ARCHITECTURE.md) and [the guide for clients](../CLIENTS.md); where they differ, those
+> are right. This describes how things look when programs other than Claude can show an avatar
 > and speak. Parts marked **new**, **changed**
 > or **gone** are compared with version 0.4.0.
 
@@ -599,13 +600,11 @@ client. The browser may still ask for permission of its own, or refuse.
 | Step | What | What you notice |
 |---|---|---|
 | 1, **built** | `host.py` with clients and sessions, the web service with all its checks, `turns.py` and the relay; the plugin speaks through them. `avatar.py` keeps reading `Stage` and the state files, which the host now writes | Less memory, orderly turns |
-| 2 | The host talks to `avatar.py` directly; `stage.py` and the state files go | Nothing |
-| 3 | `/v1/say`, `speak`, a guide to the protocol, a small example in Python and one in Node, muting, and allowing websites. Until then every website is refused | Other programs have avatars |
+| 2, **built** | The host talks to `avatar.py` directly; `stage.py`, `speaker.py` and the state files go. It keeps the settings that all clients have. `POST /v1/say`, a guide and examples in Python and Node came along | Your scripts can speak |
+| 3 | For other AIs: a skill that says how to speak with one request, for those that can run commands, and a small MCP server, itself a client, for those that cannot. Not for Claude Code, where the plugin already speaks and it would say things twice. Muting programs, and allowing websites; until then every website is refused | Other AIs have avatars |
 | 4 | Listening: measure both models, then `listen.py`, the click, `heard`, and the two settings | You can talk to Claude through his avatar |
 
-Two things of step 1 moved to step 2, where they belong with the settings: `choose` for all sessions, and
-the plugin's own settings. Until then the plugin keeps those and suggests what counts in `open`.
-`speaker.py` also stays until step 2, for what avatars say when they are poked.
+The command line `speak` was dropped: one `curl` does the same.
 
 Each step can be released and undone by itself. The tests for today's behavior stay, and a set of
 recorded conversations tests the protocol from both sides.
