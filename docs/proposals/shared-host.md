@@ -13,6 +13,7 @@
 - [The web service](#the-web-service)
 - [The protocol](#the-protocol)
 - [Three clients](#three-clients)
+- [An avatar for you](#an-avatar-for-you)
 - [Other AIs](#other-ais)
 - [How you talk to Claude](#how-you-talk-to-claude)
 - [Listening](#listening)
@@ -311,6 +312,90 @@ sequenceDiagram
     R->>H: state: idle or background
 ```
 
+## An avatar for you
+
+**An idea, not built.** As in a classic role-playing game, two characters face each other: you on the left, and whoever
+you talk to on the right. Your avatar is where your words come from, spoken or typed.
+
+```
+   ┌──────────────────────────────┐        ┌───────────────────────────────┐
+   │ Make the header smaller._    │        │ As you wish. It was enormous. │
+   └──┐                           ┘        └                           ┌───┘
+     (you)                                                       (Baron Soot)
+```
+
+### What yours does
+
+| | |
+|---|---|
+| **Click him** | His bubble opens as a box to type in. Enter sends, Escape closes |
+| **Click him again, or hold him** | You speak instead, and see your words in his bubble |
+| **You type in Claude's own message box** | Your avatar shows it too, shortened, so that the talk on the desktop is whole |
+| **Claude asks you something with choices** | They appear in your bubble as a list, as in the games. Click one |
+| **Claude waits for you** | He looks up and taps his foot |
+| **Claude works** | He leans back |
+
+### Whom he talks to
+
+There is one of you, however many sessions there are. He turns to the one he talks to:
+
+1. whom you named: "Hey Biscuit, …", also when typed
+2. else the avatar you clicked last, or who spoke to you last
+
+The one he faces stands in front, opposite him. The others stand behind that one, as in the stack today. His bubble always
+says to whom it goes, so that nothing lands in the wrong session.
+
+### How it would work with Claude
+
+- **What you type** takes the way of what you say: `heard` to the plugin, which gives it to Claude as your own words.
+- **What you type elsewhere** comes to the host from the plugin, when a message is sent: a new message `person`, with the
+  text, that is only shown.
+- **Choices** come from the question that Claude asks. Whether a plugin may answer it in place of the dialog has to be
+  tried. If not, a click on a choice can only bring the session to the front.
+- **Permissions stay in the app.** A bubble on the desktop is too easily clicked by mistake for "yes, delete that".
+- **What does not work from there**: pictures, files named with `@`, and commands with a slash. For those, use the app.
+
+### What is new to build
+
+- A second place on the screen, and heads that can look left or right. Mirroring exists already.
+- A box to type in. Avatars never take the keyboard today, and this one may only do so after a click.
+- `avatar.json` needs nothing new: any avatar can be you. Nicer is one of your own: see below.
+
+### Making one from a picture
+
+A skill for Claude, `make-avatar`: you give it a picture and say "make this my avatar". It works for any avatar, not only
+for yours, and also from a description alone.
+
+```mermaid
+flowchart LR
+    picture["Your picture,<br/>or a description"] --> look["Claude looks at it, and<br/>asks about style and character"]
+    look --> first["One portrait<br/>in that style"]
+    first -->|"you like it?"| faces["Twelve faces, a blink and<br/>an open mouth, as edits of it"]
+    first -->|"not yet"| look
+    faces --> sheet["Sheet, cut to size,<br/>solid edges"]
+    sheet --> json["avatar.json: name, voice,<br/>lines, manner, nicknames"]
+    json --> check["Checked, and shown<br/>on the desktop"]
+```
+
+- **Most of it is there**: the four avatars came about in this way. `tools/art` has the prompts and cuts the sheets, and
+  the tests check the result. What is missing is the skill that leads through it, and tools that take any folder of
+  pictures in place of the fixed names they know now.
+- **You see one portrait first.** The other pictures take a while and cost image credits, so they come after your yes.
+- **It is a drawing, not a copy.** A photo becomes a character in the style of the others: pixel art or painted. The
+  same hair, glasses and beard, recognizable and friendly.
+- **The picture leaves your computer.** The drawing is done by an online image model, so the skill asks before it sends a
+  photo. For a photo of somebody else, ask them first.
+- **It lands in `~/.claude-speech/avatars`**, so it stays out of the project, survives updates and is in the menu after the
+  next message.
+- **Your own avatar needs less**: he has no lines of his own for greeting or for permission, and no voice, as you have one.
+
+### Small steps
+
+1. The skill `make-avatar`, which is of use at once
+2. Your avatar, with typing and speaking, facing the one you talk to
+3. Showing what you type in the app
+4. Choices as a list
+
 ## Other AIs
 
 **Built.** An AI that is not Claude Code can speak too. There are two ways, both in [`ai/`](../../ai/README.md), and
@@ -412,8 +497,8 @@ flowchart LR
 - **It pauses while an avatar speaks**, or he would call himself.
 - **It listens only for avatars that are there** and belong to a session you can talk to. Two sessions with the same
   avatar: the one that was in front last.
-- **It will be wrong now and then.** Names of two words are safer than short ones. An avatar can bring another name to be
-  called by in his `avatar.json`. When he wakes for nothing, he goes quiet again after eight seconds, and nothing is sent.
+- **It will be wrong now and then.** Names of two words are safer than short ones. An avatar can bring nicknames in his
+  `avatar.json`. When he wakes for nothing, he goes quiet again after eight seconds, and nothing is sent.
 
 Measured with Kokoro's voices, noise added, and chatter before each name:
 
@@ -762,6 +847,7 @@ client. The browser may still ask for permission of its own, or refuse.
 | 3b | Muting programs, and allowing websites; until then every website is refused | You have a say in who speaks |
 | 4, **built** | Listening: measure both models, then `ears.py`, the click, `heard`, and the two settings | You can talk to Claude through his avatar |
 | 5, **built** | Calling an avatar by his name | You can talk to Claude without touching anything |
+| 6 | [An avatar for you](#an-avatar-for-you), in four small steps, the first being a skill that makes avatars from pictures | You and Claude face each other, as in a game |
 
 The command line `speak` was dropped: one `curl` does the same.
 
