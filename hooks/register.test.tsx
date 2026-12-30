@@ -9,7 +9,7 @@ const world = (
   on: On,
   { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, avatar = 'none', ownAvatars = {} as Record<string, string>, isOpen = true as boolean | undefined, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
 ) => {
-  const seen = { warmed: [] as string[], doing: [] as string[], started: 0, settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
+  const seen = { added: [] as string[], warmed: [] as string[], doing: [] as string[], started: 0, settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
   const clock = mock.clock(on)
   mock.store(on, { controls: { isMuted, aloud, presence, hasHaiku, hasReasons, avatar }, avatars: ownAvatars })
   on('session.id', () => ({ value: 's1' }))
@@ -19,11 +19,12 @@ const world = (
   on('settings.read', () => ({ value: {} }) as never)
   on('fs.list', (_, e) => {
     if (!String(e.path).replaceAll('\\', '/').includes('/mod/avatars')) throw new Error('no such folder')
-    return { value: ['robot', 'owl', 'broken'].map(name => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })) } as never
+    return { value: ['robot', 'owl', 'broken', ...seen.added].map(name => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })) } as never
   })
   on('fs.read', (_, e) => {
     const path = String(e.path).replaceAll('\\', '/')
     if (path.includes('broken')) return { value: '{ "format": 9 }' } as never
+    if (path.includes('new')) return { value: '{ "format": 1, "name": "Newcomer" }' } as never
     if (path.includes('robot')) return { value: '{ "format": 1, "name": "Robot", "voice": "bleep", "bleep": { "pitch": 172 }, "manner": "MANNER OF robot", "lines": { "permission": [{ "say": "Beep, permission?" }, 7] } }' } as never
     if (path.includes('owl')) return { value: '{ "format": 1, "name": "Owl", "voice": "bf_emma", "lines": { "hello": [{ "say": "Hello from owl.", "mood": "proud" }] } }' } as never
     return { value: seen.settings } as never
@@ -477,6 +478,18 @@ test('an avatar speaks in his own manner, and says hello in his own words', asyn
   await ui.select({ key: 'avatar', value: 'owl' })
   await settle($)
   expect(seen.sent.at(-1)).toMatchObject({ text: 'Hello from owl.', mood: 'proud' })
+  await ui.unmount()
+})
+
+test('an avatar added later is in the menu after the next message', async ($, on) => {
+  const seen = world(on, { avatar: 'robot' })
+  await run($)
+  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  const names = async () => ((await ui.find({ key: 'avatar' }))?.props.options as { label: string }[]).map(({ label }) => label)
+  expect(await names()).not.toContain('Newcomer')
+  seen.added.push('new')
+  await run($)
+  expect(await names()).toContain('Newcomer')
   await ui.unmount()
 })
 

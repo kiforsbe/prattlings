@@ -263,7 +263,8 @@ const findAvatars = async ($: EngineInterface) => {
       // The person may have no avatars of their own.
     }
   }
-  await update($, avatars, () => [...found.values()])
+  const now = [...found.values()]
+  if (JSON.stringify(now) !== JSON.stringify(await read($, avatars))) await update($, avatars, () => now)
 }
 
 type Doing = 'idle' | 'hello' | 'working' | 'curious' | 'worried' | 'gone'
@@ -534,6 +535,8 @@ export const register: Register = (on, options) => {
       lastMessage = e.text
       owesReply = true
       aside($, hush($))
+      // A reload does not start the plugin again when only avatars are new, so look for them here too.
+      await findAvatars($).catch(error => note($, `avatars: ${error}`))
       // Load the voice while Claude is thinking, so that it is ready for the answer.
       if (!(await read($, controls)).isMuted) {
         const avatar = await wornAvatar($)

@@ -2,7 +2,7 @@
 
 An avatar is a folder with an `avatar.json` and one picture. The plugin lists every folder it finds
 here and in `~/.claude-speech/avatars`, so a new one needs no code: copy `robot`, change it, and
-start a new session. A folder in `~/.claude-speech/avatars` with the same name takes the place of
+send a message. A folder in `~/.claude-speech/avatars` with the same name takes the place of
 one from here, and survives updates.
 
 ```
