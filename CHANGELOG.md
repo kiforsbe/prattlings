@@ -16,7 +16,7 @@ Spoken replies is now called Prattlings.
 - Other programs can be spoken to as well, with `listens`, and can show something in the bubble without saying it, with `quietly`.
 - Making an avatar of your own: ask Claude for one, with a photo, a picture or a description. The new skill `make-avatar` shows a preview in the style you choose, or in several, and once you say yes it draws the faces, writes the character and puts it in the menu. It needs the Codex CLI, and asks before a photo leaves your computer.
 - An avatar can be drawn in several styles, such as plush and anime. Choose one under **Style** in his right-click menu or in the settings panel, for one session or for all.
-- An avatar of your own, who stands for you: he comes up across from the one you talk to when you speak, looks at him, shows what you say in his bubble, and leaves a little later. **Comes up** can also have him there when somebody else speaks, or always. The two sit across the screen, where one of them may pull up a megaphone, or closer at a conference or dinner table, or next to each other at a podcast desk. Choose him under **You** in the settings panel.
+- An avatar of your own, who stands for you: he comes up across from the one you talk to when you speak, looks at him, shows what you say in his bubble, and leaves a little later. **Comes up** can also have him there when somebody else speaks, or always. The two sit across the screen, where one of them may pull up a megaphone, or closer at a conference or dinner table, or next to each other, with or without a podcast desk. Choose him under **You** in the settings panel.
 
 ### Changed
 

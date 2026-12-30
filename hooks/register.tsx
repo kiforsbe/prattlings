@@ -67,6 +67,7 @@ const TABLES: { value: Table; label: string }[] = [
   { value: 'conference', label: 'At a conference table' },
   { value: 'dinner', label: 'At a dinner table' },
   { value: 'podcast', label: 'At a podcast desk' },
+  { value: 'beside', label: 'Next to each other' },
 ]
 const HIDES = [
   { value: '5', label: 'After 5 minutes' },

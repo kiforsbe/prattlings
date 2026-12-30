@@ -7,7 +7,7 @@ import os
 import time
 import tkinter as tk
 
-from figure import BOX, COMES, TABLES, across_from, mirrored_to_look
+from figure import BARE, BOX, COMES, TABLES, across_from, mirrored_to_look
 from head import CLEAR, SHOWN, STEP, Head
 from screen import YOU
 from table import Table
@@ -74,7 +74,7 @@ class You(Head):
     def lay_table(self, other):
         """The table stands in front of both, as long as they sit at one height."""
         spot = self.place_now
-        if self.sits == "apart" or not self.look or not other or self.away or self.crowd.hidden or other.hanging or other.grabbed or abs(self.straight[1] - spot["y"]) > 40:
+        if self.sits in BARE or not self.look or not other or self.away or self.crowd.hidden or other.hanging or other.grabbed or abs(self.straight[1] - spot["y"]) > 40:
             return self.table.hide()
         box = BOX * self.size
         self.table.show(self.sits, (spot["x"] + other.spot["x"] + box) / 2, other.spot["y"] + box, self.size, self.gone, self.on_top)
@@ -144,7 +144,7 @@ class You(Head):
         self.style_menu(menu, lambda style: self.crowd.tell({"did": "you", "style": style}))
         tables = tk.Menu(self.root, tearoff=0)
         self.sits_at = tk.StringVar(self.root, (self.state or {}).get("table"))
-        for name, label in zip(TABLES, ("Across the screen", "At a conference table", "At a dinner table", "At a podcast desk")):
+        for name, label in zip(TABLES, ("Across the screen", "At a conference table", "At a dinner table", "At a podcast desk", "Next to each other")):
             tables.add_radiobutton(label=label, variable=self.sits_at, value=name, command=lambda: self.crowd.tell({"did": "you", "table": self.sits_at.get()}))
         menu.add_cascade(label="Sits", menu=tables)
         comes = tk.Menu(self.root, tearoff=0)

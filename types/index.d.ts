@@ -72,7 +72,7 @@ export type Shown = { show: Show; voices: Record<string, string>; styles?: Recor
 export type Comes = 'speaking' | 'spoken to' | 'always'
 
 /** How far apart the person's avatar and the other one sit. */
-export type Table = 'apart' | 'conference' | 'dinner' | 'podcast'
+export type Table = 'apart' | 'conference' | 'dinner' | 'podcast' | 'beside'
 
 /** The settings of all sessions, and what this session chose for itself on top of them. */
 export type Layers = { all: Controls & Shown; own: Partial<Controls & Shown> }

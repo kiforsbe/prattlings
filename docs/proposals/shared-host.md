@@ -337,6 +337,7 @@ screen he looks to the left, and you sit on the left and look to the right. Drag
 | **At a conference table** | Closer, with a laptop, papers and coffee |
 | **At a dinner table** | As close, with stew, bread and a candle between you |
 | **At a podcast desk** | Side by side, a microphone before each of you |
+| **Next to each other** | As close as at the podcast desk, with nothing in front of you |
 
 - **As drawn means looking to the right.** An avatar that looks straight ahead does not seem to face anybody, mirrored or not. So
   `make-avatar` can draw a character at a slight angle, the way Baron Soot sits: turned to the right, with the whole face still visible, with `"facing": "right"`.

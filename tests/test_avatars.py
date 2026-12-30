@@ -134,7 +134,7 @@ class Sleep(unittest.TestCase):
         self.assertEqual(figure.across_from((60, 560, 240, 240, False), area, 200, 200), (740, 600))
         self.assertEqual(figure.across_from((60, 0, 240, 240, True), area, 200, 200)[1], 600)  # he hangs, the person does not
         right, left = (2000, 560, 240, 240, False), (20, 560, 240, 240, False)
-        for table, places in (("dinner", (1400, 660)), ("podcast", (1700, 360)), ("nonsense", (320, 2340))):
+        for table, places in (("dinner", (1400, 660)), ("podcast", (1700, 360)), ("beside", (1700, 360)), ("nonsense", (320, 2340))):
             wide = (0, 0, 2560, 800)
             self.assertEqual(tuple(figure.across_from(one, wide, 200, 200, table)[0] for one in (right, left)), places, table)
         self.assertEqual(figure.across_from(right, (0, 0, 2560, 800), 200, 200, "podcast", 92)[0], 1608)  # others look out behind him
@@ -147,8 +147,8 @@ class Sleep(unittest.TestCase):
                 self.assertEqual(figure.looks_left(look, figure.mirrored_to_look(look, to_left)), to_left)
 
     def test_there_is_a_picture_of_every_table(self):
-        for name, widths in figure.TABLES.items():
-            self.assertEqual((Path(figure.__file__).parent / "props" / f"{name}.png").is_file(), widths is not None, name)
+        for name in figure.TABLES:
+            self.assertEqual((Path(figure.__file__).parent / "props" / f"{name}.png").is_file(), name not in figure.BARE, name)
 
     def test_he_dozes_before_he_hides(self):
         poses = {"idle": {}, "asleep": {}}

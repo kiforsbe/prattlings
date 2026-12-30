@@ -70,7 +70,8 @@ def load_avatar(folder, style=None):
 
 
 COMES = ("speaking", "spoken to", "always")  # when the person's avatar is there: when he speaks, also when somebody else does
-TABLES = {"apart": None, "conference": 2, "dinner": 2, "podcast": 0.5}  # how far the two sit apart, in widths of a figure; None is across the screen
+TABLES = {"apart": None, "conference": 2, "dinner": 2, "podcast": 0.5, "beside": 0.5}  # how far the two sit apart, in widths of a figure; None is across the screen
+BARE = ("apart", "beside")  # with no table between them
 
 
 def across_from(other, area, wide, high, table="apart", behind=0):

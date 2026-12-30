@@ -163,7 +163,7 @@ the desktop. Once you say yes, Claude draws thirteen faces, writes a character w
 - An avatar **of you** does not speak for Claude. He comes up across from the one you talk to when you speak, and shows what you
   say in his bubble. He turns so that the two look at each other, and leaves a little after the last word. **Comes up** can also
   have him there when somebody else speaks, or always. **Sits** says where: across the screen, where one of you may pull up a megaphone, closer at a conference or
-  dinner table, or side by side at a podcast desk. Choose him and his style under **You** in the settings panel, or right-click
+  dinner table, or side by side, with or without a podcast desk. Choose him and his style under **You** in the settings panel, or right-click
   him. Drag him with Ctrl.
 - It needs the [Codex CLI](https://github.com/openai/codex), signed in. The fourteen pictures take five to ten minutes and count against
   your ChatGPT plan.

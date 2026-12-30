@@ -8,7 +8,7 @@ all.json holds what counts for all, and <session>.json what counts for one. Both
 and all.json only:
     listensWith the model that turns speech into text, or "none"
     you         the avatar that stands for the person, or "none"; without it, the first there is
-    table       how far the two sit apart: "apart", "conference", "dinner" or "podcast"
+    table       how far the two sit apart: "apart", "conference", "dinner", "podcast" or "beside"
     comes       when the person's avatar comes up: "speaking", "spoken to" or "always"
     comesWhenCalled  whether the microphone waits for the avatars' names
 """
