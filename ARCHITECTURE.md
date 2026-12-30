@@ -77,6 +77,7 @@ The folders follow that: `host/` knows nothing of Claude, and what only the plug
 | `host/alone.py` | Starting the host so that it goes on by itself, and the log |
 | `host/sounds/`, `tools/make-sounds.py` | The noises of the avatars, and the program that makes them |
 | `avatars/` | The avatars themselves: [the format](avatars/README.md) |
+| `ai/` | A skill and an MCP server for other AIs, both small clients: [how to use them](ai/README.md) |
 | `examples/` | Two small clients, in Python and Node: [the guide](docs/CLIENTS.md) |
 | `tools/art/` | Turns generated pictures into the avatars' sheets |
 

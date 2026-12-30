@@ -175,6 +175,14 @@ class Talking(Served):
             self.assertEqual((status, why["code"]), (409, code))
         self.assertEqual(post(self.port, "/v1/say", {"client": "x", "text": "Hi"}, Origin="https://example.com")[0], 403)
 
+    def test_several_requests_wait_in_line(self):
+        long = {"client": "agent", "avatar": "robot", "text": "This takes a while, so there is something to wait for. " * 10}
+        self.assertEqual(post(self.port, "/v1/say", {**long, "wait": False}), (200, {"how": "waiting"}))
+        self.assertEqual(post(self.port, "/v1/say", {**long, "session": 5})[1]["code"], "session")
+        self.assertEqual(post(self.port, "/v1/say", {"client": "agent", "avatar": "robot", "text": "And this comes last."}), (200, {"how": "spoken"}))
+        self.assertEqual(self.screen.told[-2]["content"]["text"] if self.screen.told[-1]["do"] == "silence" else self.screen.told[-1]["content"]["text"], "And this comes last.")
+        self.assertEqual((self.host.passing, self.host.clients), ({}, {}))
+
     def test_stop_drops_what_waits_and_others_go_on(self):
         a, b = Program(self.port, "a"), Program(self.port, "b")
         for one in (a, b):

@@ -31,8 +31,8 @@ The answer is `{"how": "spoken"}`, or one of the other [ways it can end](#events
 seconds, so that several requests in a row do not make him come and go.
 
 `client` and `text` are needed. The rest is optional: `session`, `label`, `mood` and `kind`, and the
-[settings](#settings-and-who-decides). A second request for the same session is refused while the first one
-speaks; give each its own `session` if they can overlap.
+[settings](#settings-and-who-decides). With `"wait": false` the answer comes at once, as `{"how": "waiting"}`. Several
+requests of one client wait in line.
 
 **The host has to run.** It does while a Claude session with this plugin is open. A program can also start
 it; when it runs already, the new one leaves at once:
@@ -76,6 +76,8 @@ sequenceDiagram
    you come back, and then leave.
 
 Every `POST` needs `Content-Type: application/json`.
+
+Is your program an AI? [ai/README.md](../ai/README.md) has a skill and an MCP server, ready to use.
 
 Two complete examples: [a build watcher in Python](../examples/build_watcher.py) and
 [a kitchen timer in Node](../examples/timer.mjs).

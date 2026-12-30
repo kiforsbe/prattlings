@@ -69,7 +69,7 @@ class Relay:
                     return
             except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException):
                 pass
-            if is_first or time.monotonic() - started > 3:  # a second one leaves by itself when there is one
+            if is_first or time.monotonic() - started > 1:  # a second one leaves by itself when there is one
                 start_alone((SHARED / "host.py"), HOME)
                 is_first, started = False, time.monotonic()
             time.sleep(0.1)

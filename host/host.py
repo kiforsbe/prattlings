@@ -26,7 +26,7 @@ from turns import Turns
 from voices import BLEEP
 
 PROTOCOL = 1
-BUILD = 2  # raise it when the host changes: a plugin with a newer one replaces the host that runs
+BUILD = 3  # raise it when the host changes: a plugin with a newer one replaces the host that runs
 IDLE_EXIT, MODEL_RESTS, GRACE = 300, 300, 10  # seconds
 MOST_SESSIONS, MOST_IN_ALL, MOST_WAITING, LONGEST = 8, 64, 200, 20_000
 
@@ -55,7 +55,8 @@ class Said:
         self.round = self.rounds.round
         self.mood = given.get("mood") if isinstance(given.get("mood"), str) else None
         self.kind = given.get("kind")
-        self.has_begun = self.is_over = self.has_failed = False
+        self.has_begun = self.has_failed = False
+        self.over, self.how = threading.Event(), None
         self.is_heard = True
 
     @property
@@ -78,8 +79,9 @@ class Said:
             self.end("stopped" if not self.is_wanted else "failed" if self.has_failed else "spoken" if self.is_heard else "read")
 
     def end(self, how):
-        if not self.is_over:
-            self.is_over = True
+        if not self.how:
+            self.how = how
+            self.over.set()
             self.report("done", how=how)
 
 
@@ -87,6 +89,7 @@ class Host:
     def __init__(self, home):
         self.home, self.lock = Path(home), threading.RLock()
         self.clients, self.sessions = {}, {}  # by connection; by the session's id
+        self.passing = {}  # by name: clients that only say something, and how many of their sentences are not over yet
         self.choices, self.turns, self.maker = Choices(home), Turns(), Maker(home)
         self.screen, self.heard = Screen(home, self.hear), None  # who is being heard just now
         self.sounds = queue.Queue(maxsize=3)  # small, so that sound is made only a little ahead of what is heard
@@ -131,19 +134,36 @@ class Host:
     def say_once(self, given):
         """All in one: opens the session, speaks and disconnects. (how it ended, None), or (None, why not)."""
         given = given if isinstance(given, dict) else {}
-        client, refused = self.connect({"protocol": PROTOCOL, "client": given.get("client")})
-        if refused:
-            return None, {**refused, "error": '"client" and "text" are needed'} if refused["code"] == "hello" else refused
-        try:
-            errors = self.receive(client, [{**given, "cmd": "open"}]) or self.receive(client, [{**given, "cmd": "say"}])
-            if errors:
-                return None, {"code": errors[0]["code"], "error": errors[0]["message"]}
-            while True:
-                event = client.events.get()
-                if event["ev"] == "done":
-                    return event["how"], None
-        finally:
-            self.disconnect(client)  # the avatar stays a little, in case there is more
+        name = given.get("client") if isinstance(given.get("client"), str) else None
+        with self.lock:
+            client, count = self.passing.get(name, (None, 0))
+            if not client:
+                client, refused = self.connect({"protocol": PROTOCOL, "client": name})
+                if refused:
+                    return None, {**refused, "error": '"client" and "text" are needed'} if refused["code"] == "hello" else refused
+            try:
+                self.open(client, given)
+                said = self.say(self.session_of(client, {"session": given.get("session", "main")}), given)
+            except Refused as why:
+                if not count:
+                    self.disconnect(client)
+                return None, {"code": why.code, "error": str(why)}
+            self.passing[name] = client, count + 1
+
+        def finish():
+            said.over.wait()
+            with self.lock:
+                client, count = self.passing.pop(name)
+                if count > 1:
+                    self.passing[name] = client, count - 1
+                else:
+                    self.disconnect(client)  # the avatar stays a little, in case there is more
+
+        if given.get("wait") is False:
+            threading.Thread(target=finish, daemon=True).start()
+            return "waiting", None
+        finish()
+        return said.how, None
 
     # --- messages
 
@@ -220,7 +240,7 @@ class Host:
             self.warm_up.set()  # so that the voice is ready for the answer
 
     def say(self, session, given):
-        self.speak(session, {**given, "kind": "thought" if given.get("kind") == "thought" else None})
+        return self.speak(session, {**given, "kind": "thought" if given.get("kind") == "thought" else None})
 
     def speak(self, session, given):
         text = given.get("text")
@@ -233,6 +253,7 @@ class Host:
         said = Said(session, given, parts)
         for part in parts:
             self.turns.add(turn, (said, part))
+        return said
 
     def remark(self, session, given):
         occasion = given.get("occasion")
@@ -457,6 +478,7 @@ def main():
     for work in (host.make, host.play, service.serve_forever):
         threading.Thread(target=guarded(work), daemon=True).start()
     where.write_text(json.dumps({"protocol": PROTOCOL, "build": BUILD, "port": service.server_port, "pid": os.getpid(), "panel": host.panel}))
+    (home / "host-path.txt").write_text(str(Path(__file__).resolve()), encoding="utf-8")  # for clients that start it
     log(home, f"host started on port {service.server_port}")
     while host.live():
         time.sleep(0.5)

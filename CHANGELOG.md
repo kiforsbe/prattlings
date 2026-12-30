@@ -7,6 +7,7 @@ Notable changes to Spoken replies are recorded here.
 ### Added
 
 - Other programs on this computer can have avatars and speak, each with sessions and settings of its own: one web request is enough. Websites are refused. [A guide](docs/CLIENTS.md) and examples in Python and Node show how.
+- Other AIs can speak: a skill for those that can run commands, and an MCP server for the others.
 
 ### Changed
 

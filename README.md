@@ -120,6 +120,8 @@ curl.exe http://127.0.0.1:47800/v1/say --json '{"client": "backup tool", "avatar
 [Writing your own client](docs/CLIENTS.md) shows the rest: avatars that work, wait and react to clicks, with
 examples in Python and Node.
 
+Other AIs can speak too: [a skill and an MCP server](ai/README.md) are ready to use.
+
 ## Cost and privacy
 
 - Speech is generated on your computer. One program speaks for all sessions. It listens on this computer

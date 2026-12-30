@@ -13,7 +13,7 @@ Windows, [uv](https://docs.astral.sh/uv/) and a Claude Code version with hooks m
 
 Validates the plugin, runs `hooks/*.test.ts(x)` with the newest Claude Code it finds, and then the
 Python tests: `tests/test_avatars.py`, and `tests/test_host.py`, which talks to a real host through real
-requests but makes no sound. To hear two sessions take turns, with timings:
+requests but makes no sound. `tests/test_mcp.py` is for the MCP server. To hear two sessions take turns, with timings:
 
 ```powershell
 $speech = "$HOME\.claude-speech"

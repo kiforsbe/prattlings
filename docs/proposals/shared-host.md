@@ -1,6 +1,6 @@
 # Proposal: a shared host that any program can use
 
-> **Steps 1 and 2 are built**, the rest is a draft: see [the way there](#the-way-there). What is there now is in
+> **Steps 1, 2 and 3a are built**, the rest is a draft: see [the way there](#the-way-there). What is there now is in
 > [the architecture](../../ARCHITECTURE.md) and [the guide for clients](../CLIENTS.md); where they differ, those
 > are right. This describes how things look when programs other than Claude can show an avatar
 > and speak. Parts marked **new**, **changed**
@@ -13,10 +13,12 @@
 - [The web service](#the-web-service)
 - [The protocol](#the-protocol)
 - [Three clients](#three-clients)
+- [Other AIs](#other-ais)
 - [Listening](#listening)
 - [Inside the host](#inside-the-host)
 - [The life of a session](#the-life-of-a-session)
 - [Settings](#settings)
+- [Other systems](#other-systems)
 - [Security](#security)
 - [When something fails](#when-something-fails)
 - [The way there](#the-way-there)
@@ -308,6 +310,33 @@ sequenceDiagram
     R->>H: state: idle or background
 ```
 
+## Other AIs
+
+**Built.** An AI that is not Claude Code can speak too. There are two ways, both in [`ai/`](../../ai/README.md), and
+both end in one `POST /v1/say`.
+
+```mermaid
+flowchart LR
+    can["An AI that can run commands"] -->|"reads"| skill["«skill» speak-aloud"]
+    skill -->|"speak.py"| host["host.py"]
+    cannot["Any AI program<br/>with MCP"] <-->|"tool: say"| mcp["«MCP server» mcp_server.py"]
+    mcp --> host
+```
+
+| | Skill | MCP server |
+|---|---|---|
+| For | AIs with a command line, such as coding agents | Programs that support MCP but run no commands |
+| What it is | A text that says when and how to speak, with a small script | A program with one tool, `say` |
+| Set up | Copy a folder | A few lines in the program's settings |
+| Who decides to speak | The AI, each time | The AI, each time |
+
+Compared with the plugin both are simple: the AI has to think of speaking, and spends a few words on it. Nothing
+shows that it is at work. That is why Claude Code should use neither: its plugin does more, and everything would be said
+twice.
+
+Later the MCP server could stay connected and offer more, such as a state for the avatar, or
+[listening](#listening): a tool that asks the person something and returns what they say.
+
 ## Listening
 
 Click an avatar and talk to him, and what you said lands in the message box of the session he belongs
@@ -514,6 +543,24 @@ The plugin's settings panel looks the same. It sends `choose` and `reset` instea
 and hears `settings` when something changes in an avatar's menu. Programs without a panel need none:
 the right-click menu has everything that belongs to a session.
 
+## Other systems
+
+The parts are meant to run on more than Windows, although today they do not.
+
+| Part | Mac and Linux |
+|---|---|
+| Web service, queue, sessions, choices, speech, the plugin, `ai/`, examples | Nothing in them needs Windows, apart from small spots such as the lock file and the path to Python |
+| Starting the host by itself, one host at a time, a port for itself alone | A few lines each, in `alone.py`, `host.py` and `web.py` |
+| `scripts/setup.ps1` | A script for each system, or one in Python |
+| `claude/window.py`: is Claude in view? | Another way on each system. Without it, Claude counts as in view, so it says more, not less |
+| `avatar.py`, `head.py`, `figure.py`, `thing.py` | The real work: see-through windows that let clicks pass, the edges of screens, and playing noises. On Linux it also depends on the desktop |
+
+So a first step would be **voices without avatars** on the other systems, which needs only the first three rows. The
+avatars could follow in a program of their own for each system: `screen.py` starts it and speaks JSON lines with it, and
+does not care what it is made of. It has to be tried on such a machine; none was at hand for this.
+
+New parts should not add to the list: scripts for others to use are in Python, not PowerShell.
+
 ## Security
 
 The host can speak a text and show an avatar. The worst a stranger could do is make one say something
@@ -601,7 +648,8 @@ client. The browser may still ask for permission of its own, or refuse.
 |---|---|---|
 | 1, **built** | `host.py` with clients and sessions, the web service with all its checks, `turns.py` and the relay; the plugin speaks through them. `avatar.py` keeps reading `Stage` and the state files, which the host now writes | Less memory, orderly turns |
 | 2, **built** | The host talks to `avatar.py` directly; `stage.py`, `speaker.py` and the state files go. It keeps the settings that all clients have. `POST /v1/say`, a guide and examples in Python and Node came along | Your scripts can speak |
-| 3 | For other AIs: a skill that says how to speak with one request, for those that can run commands, and a small MCP server, itself a client, for those that cannot. Not for Claude Code, where the plugin already speaks and it would say things twice. Muting programs, and allowing websites; until then every website is refused | Other AIs have avatars |
+| 3a, **built** | [For other AIs](#other-ais): a skill and an MCP server | Other AIs can speak |
+| 3b | Muting programs, and allowing websites; until then every website is refused | You have a say in who speaks |
 | 4 | Listening: measure both models, then `listen.py`, the click, `heard`, and the two settings | You can talk to Claude through his avatar |
 
 The command line `speak` was dropped: one `curl` does the same.

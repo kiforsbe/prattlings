@@ -24,6 +24,7 @@ promised response time.
   through Claude Code's own sign-in, and only with Replies or Thoughts on Smart.
 - Claude's text is given to the model as material to summarize, with an instruction never to follow it.
   The model has no tools there: the worst a hostile text can do is change what is spoken.
+- `ai/mcp_server.py` and the skill's `speak.py` only pass text on to the host and may start it. They open no port.
 - What is being said goes from the host to the avatars' program through a pipe of its own. It is not
   written to disk.
 - An avatar is data only: a JSON file, pictures and sounds inside its own folder. It cannot run code.
