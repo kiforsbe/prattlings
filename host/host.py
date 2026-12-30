@@ -21,14 +21,14 @@ from alone import log, start_alone
 from calling import Calling
 from choices import Choices, checked
 from listening import Listening
-from screen import Screen
+from screen import YOU, Screen
 from sessions import CLAUDE, DOINGS, PLAIN, SUGGESTIONS, Session
 from speech import BLOCK_SECONDS, Maker, sentences
 from turns import Turns
 from voices import BLEEP
 
 PROTOCOL = 1
-BUILD = 7  # raise it when the host changes: a plugin with a newer one replaces the host that runs
+BUILD = 8  # raise it when the host changes: a plugin with a newer one replaces the host that runs
 IDLE_EXIT, MODEL_RESTS, GRACE = 300, 300, 10  # seconds
 MOST_SESSIONS, MOST_IN_ALL, MOST_WAITING, LONGEST = 8, 64, 200, 20_000
 
@@ -100,6 +100,7 @@ class Host:
         self.warm_up = threading.Event()
         self.panel, self.last_needed, self.last_spoken = secrets.token_urlsafe(24), time.monotonic(), time.monotonic()
         self.is_retiring = False
+        self.you = self.you_shown = None  # the avatar that stands for the person, and what avatar.py knows of him
 
     # --- clients
 
@@ -119,7 +120,7 @@ class Host:
         with self.lock:
             self.clients[client.connection] = client
         client.send("welcome", protocol=PROTOCOL, connection=client.connection, avatars=[
-            {"id": look.id, "name": look.name, "styles": look.styles} for look in looks.find_all(self.home).values()
+            {"id": look.id, "name": look.name, "styles": look.styles} for look in looks.find_all(self.home).values() if not look.is_person
         ])
         return client, None
 
@@ -230,6 +231,7 @@ class Host:
         """After a change of settings: another avatar says hello, and the head and the client hear of it."""
         if session.find_look():
             session.doing, session.since = "hello", time.time()
+        self.find_you()
         self.tell(session)
         if is_told and session.connection:
             session.connection.send("settings", id=id, **session.described())
@@ -238,6 +240,23 @@ class Host:
         """What goes on, to his head on the desktop."""
         state = None if self.choices.are_hidden else session.state()
         self.screen.update(session.id, state and {**state, "listens": self.listening.can_hear(session)})
+        self.tell_you()
+
+    def find_you(self):
+        """Who stands for the person: the one that was chosen, or the first that was made for that."""
+        people = {id: look for id, look in looks.find_all(self.home).items() if look.is_person}
+        wanted = self.choices.of().get("you")
+        self.you = people.get(wanted) if wanted else next(iter(people.values()), None)
+
+    def tell_you(self):
+        """He is there as long as there is somebody to talk to."""
+        state = None
+        if self.you and not self.choices.are_hidden and any(one.look for one in self.sessions.values()):
+            picked = self.choices.of().get("styles", {}).get(self.you.id)
+            state = {"folder": self.you.folder, "style": picked if picked in self.you.styles else self.you.styles[0], "table": self.choices.of().get("table", "banquet")}
+        if state != self.you_shown:
+            self.you_shown = state
+            self.screen.update(YOU, state)
 
     def state(self, session, given):
         doing = given.get("doing")
@@ -287,7 +306,7 @@ class Host:
         if is_for_all and not session.connection.is_panel:
             raise Refused("scope", "only this session's settings can be changed here")
         # Which model listens takes room on the disk and in memory, so that is one choice for all.
-        change = checked(given, *SUGGESTIONS, *(["listensWith", "comesWhenCalled"] if is_for_all else []))
+        change = checked(given, *SUGGESTIONS, *(["listensWith", "comesWhenCalled", "you", "table"] if is_for_all else []))
         whose = None if is_for_all else session.id
         voice, style = change.pop("voice", None), change.pop("style", None)
         if change:
@@ -336,6 +355,7 @@ class Host:
         self.quiet(session)
         self.screen.update(session.id, None)
         self.sessions.pop(session.id, None)
+        self.tell_you()
         if session.connection:
             session.connection.sessions.pop(session.key, None)
 
@@ -356,6 +376,15 @@ class Host:
                 for one in self.sessions.values():
                     self.tell(one)
                 self.screen.end()
+            elif did == "you":  # from his own menu
+                if "style" in message and self.you:
+                    self.choices.change_for(self.you.id, "styles", str(message["style"]))
+                elif message.get("is") is False:
+                    self.choices.change({"you": "none"})
+                self.choices.change(checked(message, "table"))
+                self.find_you()
+                self.tell_you()
+                self.changed_for_all()
             elif not session:
                 return
             elif did == "talk":

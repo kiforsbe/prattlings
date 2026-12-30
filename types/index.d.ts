@@ -30,6 +30,8 @@ export type Avatar = {
   /** A Kokoro voice that suits him, and what his mumbling is called. */
   human?: string
   mumble?: string
+  /** He stands for the person, and speaks for nobody. */
+  isPerson?: boolean
   /** The ways he was drawn, the usual one first; only when there are several. */
   styles?: readonly string[]
   /** His character, in a sentence or two, for Haiku. */
@@ -63,8 +65,11 @@ export type Controls = {
   speed?: number
 }
 
-/** What the avatars' own menus change too, so it lives in files in the speech folder. A voice '' is the avatar's own, a style '' his usual one. */
-export type Shown = { show: Show; voices: Record<string, string>; styles?: Record<string, string> }
+/** What the avatars' own menus change too, so it lives in files in the speech folder. A voice '' is the avatar's own, a style '' his usual one. `you` is the person's avatar, for all sessions: without it, the first there is. */
+export type Shown = { show: Show; voices: Record<string, string>; styles?: Record<string, string>; you?: string; table?: Table }
+
+/** How far apart the person's avatar and the other one sit. */
+export type Table = 'banquet' | 'dinner' | 'podcast'
 
 /** The settings of all sessions, and what this session chose for itself on top of them. */
 export type Layers = { all: Controls & Shown; own: Partial<Controls & Shown> }

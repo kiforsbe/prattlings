@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
-import type { Aloud, Avatar, Controls, Layers, Line, LineFor, Listener, Presence, Scope, Show, WhenHeard } from '../types'
+import type { Aloud, Avatar, Controls, Layers, Line, LineFor, Listener, Presence, Scope, Show, Table, WhenHeard } from '../types'
 import { BLEEP, parseAvatar } from './avatars'
 import { ACTING, ask, askAloud, AWAY, feeling, inManner, limits, MODEL, MODELS, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
 import { isSelected } from './layout'
@@ -27,7 +27,7 @@ const THOUGHT_FIRST = 6_000
 /** Fewer new characters than this are not worth a Haiku call. */
 const THOUGHT_CHARS = 200
 
-const WORDS = { replies: 'Replies', aloud: 'Thoughts', presence: 'When', avatar: 'Avatar', settings: 'Settings', read: 'Read all', stop: 'Stop' }
+const WORDS = { replies: 'Replies', aloud: 'Thoughts', presence: 'When', avatar: 'Claude', settings: 'Settings', read: 'Read all', stop: 'Stop' }
 const EMOJIS = { replies: '💬', aloud: '💭', presence: '🪟', avatar: '🤖', settings: '⚙️', read: '📖', stop: '⏹️' }
 /** The labels of the menus and the button: WORDS, or EMOJIS. */
 const LABELS: typeof WORDS = WORDS
@@ -56,6 +56,11 @@ const SHOWS: { value: Show; label: string }[] = [
   { value: 'voice', label: 'Voice only' },
   { value: 'bubbles', label: 'Bubbles only' },
   { value: 'silent thoughts', label: 'Silent thoughts' },
+]
+const TABLES: { value: Table; label: string }[] = [
+  { value: 'banquet', label: 'Banquet table' },
+  { value: 'dinner', label: 'Dinner table' },
+  { value: 'podcast', label: 'Podcast desk' },
 ]
 const HIDES = [
   { value: '5', label: 'After 5 minutes' },
@@ -346,7 +351,7 @@ const aside = ($: EngineInterface, work: Promise<unknown>) => {
 /** The avatar this session uses, or none. */
 const wornAvatar = async ($: EngineInterface): Promise<Avatar | undefined> => {
   const { avatar } = { ...DEFAULTS, ...(await read($, controls)) }
-  return (await read($, avatars)).find(({ id }) => id === avatar)
+  return (await read($, avatars)).find(({ id, isPerson }) => id === avatar && !isPerson)
 }
 
 /** Finds the avatars that come with the plugin, and the person's own in the speech folder. */
@@ -615,6 +620,8 @@ const HOSTED = ['avatar', 'speed', 'hideAfter'] as const
 
 const hosted = (found: Record<string, never>): Partial<Layers['all']> => ({
   ...(typeof found.avatar === 'string' && { avatar: found.avatar }),
+  ...(typeof found.you === 'string' && { you: found.you }),
+  ...(TABLES.some(({ value }) => value === found.table) && { table: found.table as Table }),
   ...(isShow(found.show) && { show: found.show }),
   ...(Object.keys(record(found.voices)).length > 0 && { voices: record(found.voices) }),
   ...(Object.keys(record(found.styles)).length > 0 && { styles: record(found.styles) }),
@@ -662,7 +669,7 @@ const refresh = async ($: EngineInterface) => {
   const { listensWith } = record(await readFile($, 'choices/all')) as { listensWith?: string }
   if (!child && listensWith) await update($, listener, () => ({ with: listensWith, status: 'none' }) as Listener)
   if (JSON.stringify(next) !== JSON.stringify(await read($, layers))) await update($, layers, () => next)
-  const { show: _, voices: __, styles: ___, ...now } = { ...next.all, ...next.own }
+  const { show: _, voices: __, styles: ___, you: ____, table: _____, ...now } = { ...next.all, ...next.own }
   if (JSON.stringify(now) !== JSON.stringify(await read($, controls))) await update($, controls, () => now)
 }
 
@@ -875,7 +882,7 @@ export const register: Register = (on, options) => {
     const { isMuted, hasHaiku, avatar } = { ...DEFAULTS, ...(await read($, controls)) }
     const speaking = await read($, isSpeaking)
     const reply = await read($, lastReply)
-    const known = await read($, avatars)
+    const known = (await read($, avatars)).filter(({ isPerson }) => !isPerson)
     const { Box, Button, Select } = $.ui.resolve(e)
 
     return (
@@ -922,7 +929,10 @@ export const register: Register = (on, options) => {
     const to = await read($, scope)
     const now = to === 'all' ? all : { ...all, ...own, voices: { ...all.voices, ...own.voices }, styles: { ...all.styles, ...own.styles } }
     const { isMuted, hasHaiku, hasReasons, aloud, presence, avatar } = now
-    const known = await read($, avatars)
+    const everybody = await read($, avatars)
+    const known = everybody.filter(({ isPerson }) => !isPerson)
+    const people = everybody.filter(({ isPerson }) => isPerson)
+    const you = all.you === undefined ? people[0] : people.find(({ id }) => id === all.you)
     const { show, voices, styles = {} } = now
     const summaries = await read($, hasSummaries)
     const listening = await read($, listener)
@@ -950,6 +960,18 @@ export const register: Register = (on, options) => {
         </Text>
       ) : undefined
     }
+
+    /** The ways an avatar was drawn, when there are several. */
+    const styleOf = ({ id, styles: drawn }: Avatar, picked: Record<string, string>, to: Scope, key = 'style') =>
+      drawn && (
+        <Select
+          key={key}
+          label="Style"
+          options={drawn.map(name => ({ value: name, label: name.charAt(0).toUpperCase() + name.slice(1) }))}
+          value={drawn.find(name => name === picked[id]) ?? drawn[0]!}
+          onSelect={style => askHost($, { cmd: 'choose', scope: to, style, of: id })}
+        />
+      )
 
     return (
       <Box flexDirection="column" gap="lg" padding="md">
@@ -1053,15 +1075,7 @@ export const register: Register = (on, options) => {
             onSelect={picked => pickAvatar($, picked === 'none' ? plain : picked, to)}
           />
           {about('', 'avatar')}
-          {worn?.styles && (
-            <Select
-              key="style"
-              label="Style"
-              options={worn.styles.map(name => ({ value: name, label: name.charAt(0).toUpperCase() + name.slice(1) }))}
-              value={worn.styles.find(name => name === styles[worn.id]) ?? worn.styles[0]!}
-              onSelect={style => askHost($, { cmd: 'choose', scope: to, style, of: worn.id })}
-            />
-          )}
+          {worn && styleOf(worn, styles, to)}
           {worn?.styles && about('', 'styles')}
           {worn ? (
             <Select
@@ -1109,6 +1123,31 @@ export const register: Register = (on, options) => {
               {about('When nothing happens in the session. He comes back by himself when something does.', 'hideAfter')}
             </Box>
           )}
+        </Box>
+        <Box flexDirection="column" gap="md">
+          {heading('You')}
+          <Select
+            key="you"
+            label="You"
+            options={[{ value: 'none', label: 'No avatar' }, ...people.map(({ id, name }) => ({ value: id, label: name }))]}
+            value={you?.id ?? 'none'}
+            onSelect={you => askHost($, { cmd: 'choose', scope: 'all', you })}
+          />
+          {you && styleOf(you, all.styles ?? {}, 'all', 'your-style')}
+          {you && (
+            <Select
+              key="table"
+              label="Sits at"
+              options={TABLES}
+              value={all.table ?? 'banquet'}
+              onSelect={table => askHost($, { cmd: 'choose', scope: 'all', table })}
+            />
+          )}
+          <Text size="footnote" dimColor>
+            {people.length > 0
+              ? 'For all sessions. Your avatar comes up when somebody speaks or you do, and shows what you say. A banquet table is as wide as the screen; at a podcast desk you sit next to each other.'
+              : 'Ask Claude for one: "Make an avatar of me", with a picture or a description.'}
+          </Text>
         </Box>
         <Box flexDirection="column" gap="md">
           {heading('Talking to Claude')}

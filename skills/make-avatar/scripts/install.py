@@ -6,7 +6,7 @@
     uv run install.py <folder> --as <id>          checks, and copies only what an avatar needs
     uv run install.py <folder> --check            only checks
     uv run install.py <folder> --as <id> --style <name>    adds the pictures as another style of an avatar that is there
-    ... --person                                  it stands for the person: it needs no lines or character
+    ... --person                                  it stands for the person, across from the one they talk to, and speaks for nobody
     ... --replace                                 an avatar with that id may be overwritten
 """
 import argparse
@@ -156,7 +156,7 @@ def main():
     # Other styles that were added to the one it replaces stay.
     before = json.loads((place / "avatar.json").read_text(encoding="utf-8")) if (place / "avatar.json").is_file() else {}
     styles = {name: drawn for name, drawn in (before.get("styles") or {}).items() if name != style}
-    look = {**look, "style": style, **({"styles": styles} if styles else {})}
+    look = {**look, "style": style, **({"styles": styles} if styles else {}), **({"person": True} if given.person else {})}
     # The photo and the drawings stay where they are.
     for file in (given.folder / look["image"], *([given.folder / look["things"]] if look.get("things") else []), *given.folder.glob("*.wav")):
         shutil.copyfile(file, place / file.name)

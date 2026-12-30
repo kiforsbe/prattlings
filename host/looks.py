@@ -23,6 +23,7 @@ class Look:
         if found.get("format") != 1 or not isinstance(found.get("name"), str):
             raise ValueError("not an avatar")
         self.id, self.folder, self.name = folder.name, folder.as_posix(), found["name"].strip()[:20]
+        self.is_person = found.get("person") is True  # he stands for the person, and speaks for nobody
         voice = found.get("voice")
         self.voice = voice if voices.is_voice(voice) else voices.BLEEP
         nicknames = found.get("nicknames") if isinstance(found.get("nicknames"), list) else []

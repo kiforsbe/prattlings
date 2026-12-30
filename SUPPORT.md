@@ -24,7 +24,7 @@ Running `scripts/setup.ps1` again repairs missing packages and model files.
 ## When the avatar is not there
 
 1. When nothing happened for a while he has left on purpose. Send a message, and he comes back.
-2. After **Hide all avatars**, choose one in the Avatar menu.
+2. After **Hide all avatars**, choose one in the **Claude** menu.
 3. He stays away while a game or film fills the screen.
 4. The menu lists only voices? Send a message: new avatars are found then.
 5. After an update, type `/reload-plugins` in sessions that are already open.

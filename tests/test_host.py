@@ -33,7 +33,7 @@ sys.modules["sounddevice"] = types.SimpleNamespace(OutputStream=Silent)
 import host as hosting  # noqa: E402
 import sessions  # noqa: E402
 from choices import Choices  # noqa: E402
-from screen import Screen  # noqa: E402
+from screen import YOU, Screen  # noqa: E402
 import web  # noqa: E402
 from turns import TURN_SECONDS, Turns  # noqa: E402
 
@@ -286,6 +286,34 @@ class Settings(Served):
         self.host.hear({"did": "choose", "session": sessions.file_name("tester", "main"), "style": "../x"})
         self.assertEqual(self.host.choices.of(sessions.file_name("tester", "main")), {"styles": {"me": "crayon"}})
 
+    def test_the_avatar_of_the_person(self):
+        folder = self.home / "avatars" / "me"
+        shutil.copytree(ROOT / "avatars" / "robot", folder)
+        look = json.loads((folder / "avatar.json").read_text(encoding="utf-8"))
+        look |= {"name": "Me", "person": True, "style": "plush", "styles": {"anime": {"image": "style-anime.png"}}}
+        (folder / "avatar.json").write_text(json.dumps(look), encoding="utf-8")
+        panel, you = self.panel(), lambda: self.screen.states.get(":you")
+        self.assertNotIn("me", [one["id"] for one in panel.welcome["avatars"]])
+        panel("open", session="abc-1", avatar="me")
+        self.assertIsNone(panel.wait("opened")["avatar"])  # he speaks for nobody
+        self.assertIsNone(you())  # and there is nobody to talk to yet
+        panel("choose", avatar="cat")
+        self.assertEqual(you(), {"folder": folder.as_posix(), "style": "plush", "table": "banquet"})
+        self.host.hear({"did": "you", "style": "anime"}), self.host.hear({"did": "you", "table": "podcast"})
+        self.assertEqual((you()["style"], you()["table"]), ("anime", "podcast"))
+        self.assertEqual(panel("choose", scope="all", you="none"), [])
+        self.assertIsNone(you())
+        panel("choose", scope="all", you="me")
+        self.assertIsNotNone(you())
+        self.host.hear({"did": "hide"})
+        self.assertIsNone(you())
+        panel("choose", avatar="cat")
+        self.host.hear({"did": "you", "is": False})
+        self.assertIsNone(you())
+        self.assertEqual(self.host.choices.of(), {"you": "none", "table": "podcast", "styles": {"me": "anime"}})
+        panel("choose", scope="all", you="me"), panel("close", session="abc-1")
+        self.assertIsNone(you())
+
     def test_a_voice_without_an_avatar(self):
         me = Program(self.port)
         me("open", voice="bf_emma")
@@ -359,7 +387,14 @@ class OnScreen(unittest.TestCase):
         self.assertFalse(screen.runs)
         screen.update("a", state)
         first = screen.process
-        time.sleep(1.5)
+        screen.update(YOU, {"folder": state["folder"], "style": None})  # and the person, who is spoken to and answers
+        screen.send({"do": "words", "content": {"session": "a", "text": "Hi", "mood": None, "kind": None, "at": time.time(), "letters": [0, 0.1], "mouth": [[0, 0.1]]}})
+        time.sleep(1)
+        screen.send({"do": "ear", "session": "a", "ear": {"is_open": True, "level": 0.5, "text": "Hello"}})
+        time.sleep(0.5)
+        screen.send({"do": "ear", "session": "a", "ear": None})
+        time.sleep(0.2)
+        screen.update(YOU, None)
         self.assertTrue(screen.runs)
         first.kill()
         first.wait(5)

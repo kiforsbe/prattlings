@@ -5,6 +5,7 @@
 It reads JSON lines from the host and answers with its own; it ends with its input.
 
 In:  {"do": "head", "session": "...", "state": {...}}    what goes on in a session, see Session.state(); null: he leaves
+     The session ":you" is the avatar of the person himself: see you.py.
      {"do": "words", "content": {...}}                   a sentence begins, with the times of its letters and mouth
      {"do": "silence"}
      {"do": "ear", "session": "...", "ear": {...}}       the person speaks to him, see Listening.show(); null: no longer
@@ -14,6 +15,7 @@ Out: {"did": "click"}                                    whoever is heard is to 
      {"did": "line", "session": "...", "text": "...", "mood": "..."}   he says something of himself
      {"did": "choose", "session": "...", ...}            the person chose this in his menu
      {"did": "usual", "session": "...", "is": true}      he is to be the avatar of all sessions, or no longer
+     {"did": "you", "style": "..."}                      the person's own avatar: another style or "table", or "is": false to do without
      {"did": "hide"}
 
 The heads stand in one stack, with whoever speaks in front, or each in a place of his own. A click
@@ -32,6 +34,8 @@ from pathlib import Path
 from alone import log
 from figure import play, read_json
 from head import Head
+from screen import YOU
+from you import You
 
 USUAL = {"x": None, "y": None, "size": None, "on_top": True, "through": False, "mirrored": False, "hanging": False}
 
@@ -62,10 +66,13 @@ class Crowd:
         self.checked, self.hidden = {}, True
         self.talker = self.saying = None  # what anybody says
         self.tell = tell
+        self.you = None  # the avatar of the person
         found = read_json(self.home / "avatar-place.json") or {}
         usual = {**USUAL, "size": max(1, round(self.root.winfo_fpixels("1i") / 144))}
         self.stacked = found.get("stacked") is not False
         self.stack = checked_spot(found.get("stack") or found, usual)  # before there were stacks it was all one place
+        moved = found.get("you")
+        self.moved = moved if isinstance(moved, list) and len(moved) == 2 and all(isinstance(n, int) for n in moved) else None
         own = found.get("own")
         self.own = {key: checked_spot(spot, usual) for key, spot in own.items()} if isinstance(own, dict) else {}
 
@@ -93,10 +100,12 @@ class Crowd:
 
     def together(self, head):
         """The heads that share his place."""
-        return [h for h in self.heads.values() if h.look] if self.stacked else [head]
+        return [h for h in self.heads.values() if h.look] if self.stacked and not head.is_you else [head]
 
     def rank(self, head):
         """How far back in the stack he stands; those who sleep out of sight take no place."""
+        if head.is_you:
+            return 0
         return [s for s in self.order if s == head.session or not self.heads[s].away].index(head.session)
 
     def arrange(self, heads=None):
@@ -109,7 +118,7 @@ class Crowd:
                     head.appear()
 
     def to_front(self, head):
-        if self.order[0] != head.session:
+        if not head.is_you and self.order[0] != head.session:
             self.order.remove(head.session)
             self.order.insert(0, head.session)
             if self.stacked:
@@ -134,7 +143,7 @@ class Crowd:
 
     def keep(self):
         own = dict(list(self.own.items())[-100:])
-        (self.home / "avatar-place.json").write_text(json.dumps({"stacked": self.stacked, "stack": self.stack, "own": own}))
+        (self.home / "avatar-place.json").write_text(json.dumps({"stacked": self.stacked, "stack": self.stack, "own": own, "you": self.moved}))
 
     # --- life
 
@@ -167,10 +176,16 @@ class Crowd:
                 if hidden:
                     for head in self.heads.values():
                         head.window.withdraw()
+                    if self.you:
+                        self.you.window.withdraw()
                 else:
                     self.arrange()
+                    if self.you and self.you.look and not self.you.away:
+                        self.you.appear()
         for head in list(self.heads.values()):
             head.live(now)
+        if self.you:
+            self.you.live(now)
         return True
 
     def obey(self, message, now):
@@ -181,6 +196,8 @@ class Crowd:
             head = self.heads.get(message["session"])
             if head and head.look:
                 head.listen(message["ear"], now)
+                if self.you and self.you.look:  # what the person says stands beside the person
+                    self.you.talks_to(head, message["ear"], now)
             return
         content = message.get("content")
         self.saying = content
@@ -190,9 +207,23 @@ class Crowd:
             self.talker.hear(content, now)
             if content:
                 self.to_front(self.talker)
+                if self.you and content.get("kind") != "poke":
+                    self.you.stay(content["at"] + (content["letters"] or [0])[-1])
 
     def meet(self, session, state):
         """A head comes, hears what goes on, or leaves."""
+        if session == YOU:
+            if self.you and not state:
+                self.you.leave()
+                self.you = None
+            elif state:
+                self.you = self.you or You(self)
+                if self.moved and self.you.state and self.you.state.get("table") != state.get("table"):
+                    self.moved = None  # at another table he sits where he belongs
+                    self.keep()
+                self.you.state = state
+                self.dress_up(self.you, state)
+            return
         head = self.heads.get(session)
         if not state:
             if head:
@@ -206,11 +237,16 @@ class Crowd:
             head = self.heads[session] = Head(self, session)
             self.order.append(session)
         head.state = state
+        if self.dress_up(head, state):
+            self.arrange()
+
+    def dress_up(self, head, state):
+        """Puts on what he is to look like. Returns whether that is something new."""
         wanted = state["folder"], state.get("style")
         if head.worn != wanted and wanted not in head.refused:
             try:
                 head.wear(*wanted)
-                self.arrange()
+                return True
             except (ValueError, TypeError, tk.TclError) as error:
                 head.refused.add(wanted)
                 log(self.home, f"avatar {Path(state['folder']).name}: {error}")

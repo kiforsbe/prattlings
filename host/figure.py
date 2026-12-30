@@ -68,6 +68,32 @@ def load_avatar(folder, style=None):
     return {**look, "image": str(image), "pokes": pokes, "lines": lines, "leaves": leaves}
 
 
+TABLES = {"banquet": None, "dinner": 2, "podcast": 0.5}  # how far the two sit apart, in widths of a figure; None is across the screen
+
+
+def across_from(other, area, wide, high, table="banquet", behind=0):
+    """Where the person's avatar sits: opposite the one he talks to, at a table of this size.
+
+    `other` is (x, y, width, height, hangs), `area` the screen without the task bar, `behind` how far others look out from
+    behind him.
+    """
+    x, y, other_wide, other_high, hangs = other
+    left, _, right, bottom = area
+    is_right = x + other_wide / 2 > (left + right) / 2
+    widths = TABLES.get(table)
+    gap = right - left if widths is None else widths * wide + behind
+    # Across the screen he is as far from his edge as the other is from his; and never further away than that.
+    if is_right:
+        place = max(left + right - x - other_wide, x - gap - wide)
+    else:
+        place = min(left + right - x - wide, x + other_wide + gap)
+    return round(place), round((bottom if hangs else y + other_high) - high)
+
+
+def looks_left(look, mirrored):
+    return mirrored != (look.get("facing") == "left")
+
+
 def next_poke(poked, now, pokes, pick=random.choice):
     """(round, line, when) for a poke after the one before; None while a special reaction goes on.
 

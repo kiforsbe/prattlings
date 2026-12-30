@@ -17,7 +17,7 @@ Work in `~/.claude-speech/drawings/<id>`, where `<id>` is short, in lower case, 
 Look at the picture if there is one. Then settle these, asking only what you cannot tell, all in one go:
 
 - **For whom?** An avatar for the person themself, or a character that speaks for Claude. The first needs no lines, voice or
-  manner, so skip step 4 except for the name.
+  manner, so skip step 4 except for the name, and is installed with `--person`.
 - **Style**: show them `${CLAUDE_SKILL_DIR}/styles.png`, one character in every style, and let them name one to three. Their own words work too,
   as "like an old woodcut". The styles: `ink` (as the cats), `pixel` (as the robot and the owl), `clay`, `comic`, `flat`, `anime`, `crayon`, `plush`.
 - **Character** in a few words, and a name. Suggest two or three that fit.
@@ -135,8 +135,12 @@ uv run "${CLAUDE_SKILL_DIR}/scripts/install.py" <other folder> --as <id> --style
 
 The person then chooses under **Style** in the avatar's right-click menu, or in the settings panel.
 
-Add `--person` for an avatar of the person themself. It says what is wrong, and what could be better. Fix the first, and the second too if it is
+**For an avatar of the person themself**, add `--person`, and do not run `speak.py`: this one speaks for nobody. It comes up across from the avatar they
+talk to, shows what they say in its bubble, and leaves a little later. It is chosen under **You** in the settings panel. It should be drawn with
+`"facing": "right"`.
+
+`install.py` says what is wrong, and what could be better. Fix the first, and the second too if it is
 little work. `--replace` overwrites one that is there: only when the person wants it changed.
 
-The avatar appears and speaks. Then tell the person that it stands in the avatar menu after their next message, that right-clicking it
+Another avatar appears and speaks. Then tell the person that it stands in the avatar menu after their next message, that right-clicking it
 offers its voices, and where the drawings are, about 25 MB that they may delete. Ask whether anything should be different.

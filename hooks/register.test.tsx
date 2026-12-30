@@ -32,6 +32,7 @@ const world = (
       return { value: seen.files[kept] } as never
     }
     if (path.includes('drawn-twice')) return { value: '{ "format": 1, "name": "Me", "style": "plush", "styles": { "anime": {}, "../x": {} } }' } as never
+    if (path.includes('person')) return { value: '{ "format": 1, "name": "Me", "person": true, "style": "plush", "styles": { "anime": {} } }' } as never
     if (path.includes('new')) return { value: '{ "format": 1, "name": "Newcomer" }' } as never
     if (path.includes('robot')) return { value: '{ "format": 1, "name": "Robot", "voice": "bleep", "bleep": { "pitch": 172 }, "manner": "MANNER OF robot", "human": "am_puck", "mumble": "Beep-speak", "lines": { "voice": [{ "say": "Testing." }], "permission": [{ "say": "Beep, permission?" }, 7] } }' } as never
     if (path.includes('owl')) return { value: '{ "format": 1, "name": "Owl", "voice": "bf_emma", "manner": "MANNER OF owl", "examples": [{ "claude": "It rains.", "says": "One gathers it rains." }, { "claude": 5 }], "lines": { "start": [{ "say": "Hoo.", "mood": "curious" }], "aside": [{ "say": "Hm." }], "answer": [{ "say": "My findings." }], "hello": [{ "say": "Hello from owl.", "mood": "proud" }] } }' } as never
@@ -379,7 +380,7 @@ test('the row: menus first and in order, then read it all', async ($, on) => {
     const ui = await $.ui.mount({ plugin: 'spoken-replies', surface, component: 'AbovePrompt', props: {} } as never)
     const labels = []
     for (const key of ['mode', 'avatar', 'settings']) labels.push((await ui.find({ key }))?.props.label)
-    expect(labels).toEqual(['Replies', 'Avatar', 'Settings'])
+    expect(labels).toEqual(['Replies', 'Claude', 'Settings'])
     for (const key of ['aloud', 'presence', 'default']) expect(await ui.find({ key })).toBeUndefined()
     const button = await ui.find({ key: 'read' })
     expect(button?.text).toBe('Read all')
@@ -562,6 +563,25 @@ test('an avatar drawn in several styles offers them in the panel, and no other d
   await ui.select({ key: 'style', value: 'anime' })
   expect(JSON.parse(seen.files.s1!).styles).toEqual({ 'drawn-twice': 'anime' })
   expect((await style()).value).toBe('anime')
+  await ui.unmount()
+})
+
+test("the person's own avatar is chosen under You, and is none of Claude's", async ($, on) => {
+  const seen = world(on, { avatar: 'robot' })
+  seen.added.push('person')
+  await run($)
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' } as never)
+  const props = async (key: string) => (await ui.find({ key }))?.props as { value: string; options: { value: string }[] }
+  expect((await props('avatar')).options.map(({ value }) => value)).not.toContain('person')
+  expect((await props('you')).value).toBe('person') // the first there is, until something is chosen
+  await ui.select({ key: 'your-style', value: 'anime' })
+  expect(JSON.parse(seen.files.all!).styles).toEqual({ person: 'anime' })
+  await ui.select({ key: 'table', value: 'podcast' })
+  expect([(await props('table')).value, JSON.parse(seen.files.all!).table]).toEqual(['podcast', 'podcast'])
+  await ui.select({ key: 'you', value: 'none' })
+  expect(JSON.parse(seen.files.all!).you).toBe('none')
+  expect((await props('you')).value).toBe('none')
+  expect(await ui.find({ key: 'your-style' })).toBeUndefined()
   await ui.unmount()
 })
 

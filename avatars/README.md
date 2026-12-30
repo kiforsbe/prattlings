@@ -31,6 +31,8 @@ avatars/
 | `still` | Rows at the bottom that stay put while the rest breathes. |
 | `head` | `[x, y]` in the cell where the speech bubble points. |
 | `poses` | See below. |
+| `person` | `true` when he stands for the person: then he is chosen under **You**, and nobody else can use him. His words, voice and pokes are not used. |
+| `facing` | Optional: `"left"` when he was drawn looking that way. The person's avatar and the other one look at each other. |
 | `style`, `styles` | Optional, when he was drawn in several ways. See below. |
 | `manner` | Optional: his character in a sentence or two, up to 400 letters. Examples of how he talks work better than adjectives. Haiku words the summaries as he would; facts stay as they are. |
 | `examples` | Optional but it helps most: up to six `{ "claude": …, "says": … }`, what Claude wrote and how he would say it, with a feeling before each sentence. Include a long answer, bad news and a question. |

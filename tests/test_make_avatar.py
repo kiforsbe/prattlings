@@ -149,6 +149,8 @@ class Install(unittest.TestCase):
             self.assertEqual(run("--as", "me", "--replace").returncode, 0)  # which keeps the other style
             look = figure.load_avatar(Path(place) / "avatars" / "me", "clay")
             self.assertEqual((Path(look["image"]).name, look["usual"]), ("style-clay.png", "usual"))
+            self.assertEqual(run("--as", "me", "--replace", "--person").returncode, 0)
+            self.assertTrue(json.loads((Path(place) / "avatars" / "me" / "avatar.json").read_text(encoding="utf-8"))["person"])
             for bad in ("robot", "../me", "Me"):
                 self.assertNotEqual(run("--as", bad).returncode, 0)
 

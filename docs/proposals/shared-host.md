@@ -314,7 +314,7 @@ sequenceDiagram
 
 ## An avatar for you
 
-**The skill that makes avatars is built, the rest is an idea.** As in a classic role-playing game, two characters face each other: you on the left, and whoever
+**Built: the skill that makes avatars, and your avatar for what you say. Typing and choices are still ideas.** As in a classic role-playing game, two characters face each other: you on the left, and whoever
 you talk to on the right. Your avatar is where your words come from, spoken or typed.
 
 ```
@@ -357,14 +357,15 @@ You start as today: click the avatar you want to talk to, or call his name. What
 
 | | With an avatar of your own | Without |
 |---|---|---|
-| You click Baron Soot | He turns to you and listens, and yours comes to face him | He listens |
+| Baron Soot starts to speak | Yours comes up across from him, and leaves 15 seconds after the last word | |
+| You click Baron Soot, or call him | He listens, and yours comes up to face him | He listens |
 | The moving line, and your words while you speak | In **your** bubble | In his bubble |
 | The half second to think again, before it is sent | In your bubble. A click on either of you stops it | In his |
 | He understood nothing | He says so, as it is he who did not hear | The same |
 | His answer | In his bubble | In his bubble |
 
-So the words of each are always beside the one who says them. Having an avatar of your own is a setting, off at first: **You** in the
-panel, with your avatar or none. Switched off, everything is as it is now.
+So the words of each are always beside the one who says them. Who has made an avatar of their own sees it without
+further ado; **You** in the panel chooses another, or none. Without one, everything is as it was.
 
 ### Whom he talks to
 
@@ -424,7 +425,7 @@ flowchart LR
 ### Small steps
 
 1. The skill `make-avatar`, which is of use at once: **built**
-2. Your avatar, with typing and speaking, facing the one you talk to
+2. Your avatar, facing the one you talk to, with what you say in his bubble: **built**. Typing into it is not
 3. Showing what you type in the app
 4. Choices as a list
 

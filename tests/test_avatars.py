@@ -128,6 +128,21 @@ class Sleep(unittest.TestCase):
             look = figure.load_avatar(Avatars.FOLDER / name)
             self.assertIn(look["leaves"]["face"], look["poses"])
 
+    def test_the_person_sits_across_at_a_table_of_any_size(self):
+        area = (0, 0, 1000, 800)
+        self.assertEqual(figure.across_from((700, 560, 240, 240, False), area, 200, 200), (60, 600))
+        self.assertEqual(figure.across_from((60, 560, 240, 240, False), area, 200, 200), (740, 600))
+        self.assertEqual(figure.across_from((60, 0, 240, 240, True), area, 200, 200)[1], 600)  # he hangs, the person does not
+        right, left = (2000, 560, 240, 240, False), (20, 560, 240, 240, False)
+        for table, places in (("dinner", (1400, 660)), ("podcast", (1700, 360)), ("nonsense", (320, 2340))):
+            wide = (0, 0, 2560, 800)
+            self.assertEqual(tuple(figure.across_from(one, wide, 200, 200, table)[0] for one in (right, left)), places, table)
+        self.assertEqual(figure.across_from(right, (0, 0, 2560, 800), 200, 200, "podcast", 92)[0], 1608)  # others look out behind him
+        self.assertEqual(figure.across_from((700, 560, 240, 240, False), area, 200, 200, "dinner"), (100, 600))
+
+    def test_who_was_drawn_looking_left_looks_left(self):
+        self.assertEqual([figure.looks_left(look, mirrored) for look in ({}, {"facing": "left"}) for mirrored in (False, True)], [False, True, True, False])
+
     def test_he_dozes_before_he_hides(self):
         poses = {"idle": {}, "asleep": {}}
         self.assertEqual(figure.pose_for(1000 + 110, poses, None, {"doing": "idle", "at": 1000, "hideAfter": 5})[0], "asleep")

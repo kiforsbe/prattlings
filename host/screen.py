@@ -4,6 +4,7 @@ import time
 from helper import Helper
 
 START_EVERY, LONELY = 5, 5  # seconds
+YOU = ":you"  # in place of a session: the avatar of the person
 
 
 class Screen(Helper):

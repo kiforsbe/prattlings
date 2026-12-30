@@ -22,13 +22,13 @@ A new message from you stops the voice. Subagents are never spoken.
 
 ## Controls
 
-The row above the message box has **Replies**, **Avatar**, **Settings** and **Read all**, which reads
+The row above the message box has **Replies**, **Claude**, **Settings** and **Read all**, which reads
 the whole last answer and turns into **Stop** while speaking.
 
 | Menu | Choices |
 |---|---|
 | **Replies** | **Off**. **Basic**: no Haiku; short answers are read in full, long ones give their first sentence and closing question. **Smart**: Haiku picks what is worth saying and shortens it. |
-| **Avatar** | A character, who brings his own voice. Or one of the entries named **Voice**: just that voice, without a character. |
+| **Claude** | Who speaks for Claude in this session: a character, who brings his own voice. Or one of the entries named **Voice**: just that voice, without a character. |
 
 **Settings** opens a panel beside the conversation; Escape or **Done** closes it. At its top:
 
@@ -88,7 +88,7 @@ a speech bubble for answers and a thought bubble for the lines between steps.
 - Right-click him for the rest: his voice, voice or bubbles, a corner to stand in, his size, mirroring,
   hanging upside down, staying on top, letting clicks through (Ctrl reaches him again), sending him
   to sleep, or making him the default for all sessions.
-- **Hide all avatars** hides them until you choose one in the Avatar menu.
+- **Hide all avatars** hides them until you choose one in the **Claude** menu.
 - He keeps out of the way of full-screen games and films, and leaves when Claude is closed.
 
 An avatar is a folder with a JSON file and a picture. [Make your own](avatars/README.md).
@@ -146,6 +146,9 @@ the desktop. Once you say yes, Claude draws twelve faces, writes a character wit
 
 ![One wizard in eight styles](skills/make-avatar/styles.png)
 
+- An avatar **of you** does not speak for Claude. He comes up across from the one you talk to, when that one starts to speak or
+  when you speak to it, and shows what you say in his bubble. He turns so that the two look at each other, and leaves 15 seconds after
+  the last word. **Sits at** says how far apart you are: across the screen, closer, or next to each other. Choose him and his style under **You** in the settings panel, or right-click him. Drag him with Ctrl.
 - It needs the [Codex CLI](https://github.com/openai/codex), signed in. The thirteen pictures take five to ten minutes and count against
   your ChatGPT plan.
 - A photo is sent to OpenAI's image model to be drawn after. Claude asks before it does that. A description works too.

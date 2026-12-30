@@ -74,6 +74,7 @@ The folders follow that: `host/` knows nothing of Claude, and what only the plug
 | `host/voices.py` | The names of the voices |
 | `host/screen.py` | The line to `avatar.py`, which the host starts and ends |
 | `host/avatar.py`, `head.py`, `figure.py` | The characters on the desktop |
+| `host/you.py` | The avatar of the person: across from the one spoken to, with the person's words |
 | `host/thing.py` | What a cat pushes off the edge: a small window that falls down the screen |
 | `host/listening.py` | Being spoken to: to whom, who is silent meanwhile, and where the words go |
 | `host/ears.py` | The microphone and speech to text, a program of its own |

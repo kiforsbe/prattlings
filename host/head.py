@@ -29,6 +29,8 @@ BITS = {
 
 
 class Head:
+    is_you = False  # the avatar of the person is of another kind: see you.py
+
     def __init__(self, crowd, session):
         self.crowd, self.session = crowd, session
         self.window = self.root = tk.Toplevel(crowd.root)
@@ -174,6 +176,7 @@ class Head:
 
     def release(self, event):
         if self.grabbed and self.grabbed[4]:
+            self.look_inwards(self.grabbed[2])
             self.crowd.arrange(self.crowd.together(self))
             self.crowd.keep()
         elif self.grabbed and (self.ear or self.state.get("listens") and not event.state & 0x1):  # 1: Shift is held
@@ -185,6 +188,13 @@ class Head:
         elif self.grabbed:
             self.poke(time.time())
         self.grabbed = None
+
+    def look_inwards(self, before):
+        """Dragged to the other side of the screen, he turns, so that he and the person still look at each other."""
+        x0, _, x1, _ = self.work_area(self.spot)
+        half = self.look["cell"][0] * self.size / 2
+        if self.crowd.you and (before + half > (x0 + x1) / 2) != (self.spot["x"] + half > (x0 + x1) / 2):
+            self.change("mirrored", not self.mirrored)
 
     def poke(self, now):
         """He feels it at once, with a sound; then come the words."""
@@ -287,15 +297,7 @@ class Head:
         menu.add_cascade(label="Move to", menu=corners)
         menu.add_command(label="Smaller" if self.size == 2 else "Larger", command=lambda: self.change("size", 3 - self.size))
         menu.add_cascade(label="Voice", menu=self.voice_menu())
-        styles = [self.look["usual"], *(self.look.get("styles") or {})]
-        if len(styles) > 1:
-            drawn = tk.Menu(self.root, tearoff=0)
-            self.style = tk.StringVar(self.root, self.state.get("style") or styles[0])
-            for name in dict.fromkeys(styles):
-                drawn.add_radiobutton(
-                    label=name.capitalize(), variable=self.style, value=name, command=lambda: self.choose(style=self.style.get()),
-                )
-            menu.add_cascade(label="Style", menu=drawn)
+        self.style_menu(menu, lambda style: self.choose(style=style))
         shows = tk.Menu(self.root, tearoff=0)
         self.show = tk.StringVar(self.root, self.shows)
         for label, value in (
@@ -321,6 +323,16 @@ class Head:
         )
         menu.add_command(label="Hide all avatars", command=lambda: self.crowd.tell({"did": "hide"}))
         menu.tk_popup(event.x_root, event.y_root)
+
+    def style_menu(self, menu, choose):
+        """The ways he was drawn, when there are several."""
+        styles = list(dict.fromkeys([self.look["usual"], *(self.look.get("styles") or {})]))
+        if len(styles) > 1:
+            drawn = tk.Menu(self.root, tearoff=0)
+            self.style = tk.StringVar(self.root, self.state.get("style") or styles[0])
+            for name in styles:
+                drawn.add_radiobutton(label=name.capitalize(), variable=self.style, value=name, command=lambda: choose(self.style.get()))
+            menu.add_cascade(label="Style", menu=drawn)
 
     def voice_menu(self):
         """First the two of his own, his mumbling and a human one, then all others."""
@@ -371,7 +383,8 @@ class Head:
         x0, y0, x1, y1 = self.work_area(self.spot)
         wide, high = (n * self.size for n in self.look["cell"])
         if right is not None:
-            self.spot["x"] = x1 - wide - 20 if right else x0 + 20
+            before, self.spot["x"] = self.spot["x"], x1 - wide - 20 if right else x0 + 20
+            self.look_inwards(before)
         self.spot["y"] = y1 - high if low else y0 + (0 if self.hanging else 20)
         self.crowd.arrange(self.crowd.together(self))
         self.crowd.keep()
@@ -428,7 +441,7 @@ class Head:
         if self.dismissed and float((self.state or {}).get("at", 0)) > self.dismissed:
             self.dismissed = None
         said_until = self.speech[2] if self.speech else 0
-        goes = now > max(self.dismissed + 3, said_until + 0.8) if self.dismissed else should_hide(now, self.state, max(self.touched, said_until))
+        goes = self.wants_to_go(now, said_until)
         if goes and self.away:
             return False
         self.goes, before = goes, self.gone
@@ -444,6 +457,11 @@ class Head:
         if self.gone != before:
             self.put()
         return True
+
+    def wants_to_go(self, now, said_until):
+        if self.dismissed:
+            return now > max(self.dismissed + 3, said_until + 0.8)
+        return should_hide(now, self.state, max(self.touched, said_until))
 
     def dismiss(self):
         """Says good night and goes, until something happens in his session."""
@@ -471,7 +489,7 @@ class Head:
         if self.dismissed and "asleep" in poses and now > max(self.dismissed + 2.2, self.speech[2] if self.speech else 0):
             name, since = "asleep", self.dismissed
         if self.ear:
-            name, since = "curious" if "curious" in poses else "idle", 0
+            name, since = "curious" if "curious" in poses and not self.is_you else "idle", 0
         moves = 0 < self.gone < 1
         if moves and not (self.speech and now < self.speech[2]):  # on his way
             face = self.look["leaves"].get("face", "asleep") if self.goes else "hello"
@@ -489,6 +507,8 @@ class Head:
             into = now - self.content["at"]
             talking = self.columns > 1 and any(a <= into < b for a, b in self.content["mouth"])
             said = sum(at <= into for at in self.content["letters"])
+        elif self.is_you and self.ear and self.ear["until"] is None:  # he says what the person says
+            talking = self.columns > 1 and self.levels[-1] > 0.2
         breath = 1 if name != "asleep" and (now + self.breath_from) % 3.4 < 1.5 or name == "asleep" and (now + self.breath_from) % 5 < 2.4 else 0
         across, down = motion(pose.get("move"), age)
         temper, line, at = self.poked or (0, 0, 0)
@@ -505,7 +525,7 @@ class Head:
         elif moves:  # he looks where he goes
             mirrored = (self.out < 0) == self.goes
         sign = None
-        if self.ear and not moves:
+        if self.ear and (self.is_you or not moves) and (self.is_you or not self.crowd.you or self.crowd.you.away):
             text, left = None, self.ear["until"] and self.ear["until"] - now
             sign = "ear", self.ear.get("text"), tuple(self.levels), left and round(left * 10)
         elif not text and not moves and self.gone == 0:
