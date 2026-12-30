@@ -1,0 +1,55 @@
+# Avatars
+
+An avatar is a folder with an `avatar.json` and one picture. The plugin lists every folder it finds
+here and in `~/.claude-speech/avatars`, so a new one needs no code: copy `robot`, change it, and
+start a new session. A folder in `~/.claude-speech/avatars` with the same name takes the place of
+one from here, and survives updates.
+
+```
+avatars/
+  robot/
+    avatar.json
+    sheet.png
+```
+
+## avatar.json
+
+| Field | Meaning |
+|---|---|
+| `format` | Always `1`. |
+| `name` | As shown in the menu, up to 20 letters. |
+| `voice` | `"bleep"`, or a Kokoro voice such as `"af_heart"` or `"bm_george"`. The full list is in the plugin's settings. |
+| `bleep` | Only for the bleep voice, all optional: `pitch` in Hz (50 to 600), `letter` and `grunt` in seconds for each letter and syllable, `mouth` (0.4 to 2.5, higher sounds smaller). |
+| `image` | The picture sheet: PNG with fully solid or fully clear pixels. |
+| `cell` | `[width, height]` of one picture in the sheet. |
+| `still` | Rows at the bottom that stay put while the rest breathes. |
+| `head` | `[x, y]` in the cell where the speech bubble points. |
+| `poses` | See below. |
+| `about`, `credit` | For people who read the file. |
+
+## The sheet
+
+Two columns: mouth closed and mouth open. One column also works; then the mouth does not move.
+Each row is one picture, counted from 0. The figure stands on the bottom edge of its cell.
+
+## Poses
+
+```json
+"working": { "rows": [4, 5], "seconds": 0.7, "blink": [1], "move": "sway" }
+```
+
+`rows` are shown in turn, `seconds` each. `blink` is a row shown for a moment now and then. `move`
+is `hop`, `cheer`, `shake`, `droop`, `nod` or `sway`. Only `idle` is required; a missing pose falls
+back to it.
+
+| Pose | When |
+|---|---|
+| `idle`, `asleep` | Nothing to do; nothing for ten minutes |
+| `hello` | A session starts, or the avatar is chosen |
+| `working` | Claude is busy |
+| `curious` | Claude needs an answer |
+| `worried` | A reply ended in an error |
+| `happy`, `surprised`, `sorry`, `proud`, `curious`, `sheepish`, `determined`, `worried` | Haiku picks one for each sentence, with Replies or Thoughts on Smart |
+
+How the two characters here were drawn: `tools/art/make-avatars.py` and the prompts beside its
+pictures in `tools/art/source`.

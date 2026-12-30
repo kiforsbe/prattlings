@@ -1,8 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
-import type { Aloud, Controls, Presence } from '../types'
-import { ask, askAloud, AWAY, MODEL, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
+import type { Aloud, Avatar, Controls, Presence } from '../types'
+import { parseAvatar } from './avatars'
+import { ACTING, ask, askAloud, AWAY, feeling, MODEL, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
 import { isSelected } from './layout'
 import { withSummaries } from './settings'
 import { clean, splitFirst, withoutSummary } from './text'
@@ -13,9 +14,11 @@ const DEFAULTS: Controls = {
   hasReasons: true,
   aloud: 'off',
   presence: 'critical',
-  voice: 'af_heart',
+  avatar: 'none',
 }
 const SAVED = 'controls'
+/** The avatar of each session, by the session's id. */
+const OWN = 'avatars'
 
 /** Thoughts drawn from the thinking itself: the least time between two, and before a turn's first. */
 const THOUGHT_EVERY = 20_000
@@ -23,39 +26,8 @@ const THOUGHT_FIRST = 6_000
 /** Fewer new characters than this are not worth a Haiku call. */
 const THOUGHT_CHARS = 200
 
-const VOICES = [
-  ['af_heart', 'Heart US'],
-  ['af_bella', 'Bella US'],
-  ['af_alloy', 'Alloy US'],
-  ['af_aoede', 'Aoede US'],
-  ['af_jessica', 'Jessica US'],
-  ['af_kore', 'Kore US'],
-  ['af_nicole', 'Nicole US'],
-  ['af_nova', 'Nova US'],
-  ['af_river', 'River US'],
-  ['af_sarah', 'Sarah US'],
-  ['af_sky', 'Sky US'],
-  ['am_adam', 'Adam US'],
-  ['am_echo', 'Echo US'],
-  ['am_eric', 'Eric US'],
-  ['am_fenrir', 'Fenrir US'],
-  ['am_liam', 'Liam US'],
-  ['am_michael', 'Michael US'],
-  ['am_onyx', 'Onyx US'],
-  ['am_puck', 'Puck US'],
-  ['am_santa', 'Santa US'],
-  ['bf_alice', 'Alice UK'],
-  ['bf_emma', 'Emma UK'],
-  ['bf_isabella', 'Isabella UK'],
-  ['bf_lily', 'Lily UK'],
-  ['bm_daniel', 'Daniel UK'],
-  ['bm_fable', 'Fable UK'],
-  ['bm_george', 'George UK'],
-  ['bm_lewis', 'Lewis UK'],
-].map(([value = '', label = '']) => ({ value, label }))
-
-const WORDS = { replies: 'Replies', aloud: 'Thoughts', presence: 'When', voice: 'Voice', read: 'Read all', stop: 'Stop' }
-const EMOJIS = { replies: '💬', aloud: '💭', presence: '🪟', voice: '🗣️', read: '📖', stop: '⏹️' }
+const WORDS = { replies: 'Replies', aloud: 'Thoughts', presence: 'When', avatar: 'Avatar', read: 'Read all', stop: 'Stop' }
+const EMOJIS = { replies: '💬', aloud: '💭', presence: '🪟', avatar: '🤖', read: '📖', stop: '⏹️' }
 /** The labels of the menus and the button: WORDS, or EMOJIS. */
 const LABELS: typeof WORDS = WORDS
 
@@ -82,9 +54,14 @@ const controls = atom({ plugin: 'spoken-replies', key: 'controls' } as const, DE
 const isSpeaking = atom({ plugin: 'spoken-replies', key: 'isSpeaking' } as const, false)
 /** Claude Code's own showThinkingSummaries: without it, thinking arrives with no text. */
 const hasSummaries = atom({ plugin: 'spoken-replies', key: 'hasSummaries' } as const, false)
+const avatars = atom({ plugin: 'spoken-replies', key: 'avatars' } as const, [] as Avatar[])
+/** The avatar of new sessions; this session's own is in `controls`. */
+const usualAvatar = atom({ plugin: 'spoken-replies', key: 'usualAvatar' } as const, 'none')
 const lastReply = atom({ plugin: 'spoken-replies', key: 'lastReply' } as const, '')
 
 let speed = 1
+/** The voice without an avatar. */
+let plainVoice = 'af_heart'
 /** Reasons, Thinking text and thoughts drawn from Claude's thinking itself: hidden and off unless the plugin's setting is on. */
 let hasThinkingFeatures = false
 let folderOption = '~/.claude-speech'
@@ -218,16 +195,75 @@ const send = ($: EngineInterface, message: Record<string, unknown> | null) => {
   return sends
 }
 
-const say = async ($: EngineInterface, text: string, spokenRound = round) => {
-  const { isMuted, voice } = await read($, controls)
+/** The avatar this session uses, or none. */
+const wornAvatar = async ($: EngineInterface): Promise<Avatar | undefined> => {
+  const { avatar } = { ...DEFAULTS, ...(await read($, controls)) }
+  return (await read($, avatars)).find(({ id }) => id === avatar)
+}
+
+/** Finds the avatars that come with the plugin, and the person's own in the speech folder. */
+const findAvatars = async ($: EngineInterface) => {
+  const { CLAUDE_PLUGIN_ROOT: root } = await $.process.hookEnv()
+  const found = new Map<string, Avatar>()
+  for (const place of [`${String(root).replaceAll('\\', '/')}/avatars`, `${await speechFolder($)}/avatars`]) {
+    try {
+      for (const { name: id, kind } of await $.fs.list(place)) {
+        if (kind !== 'dir') continue
+        const folder = `${place}/${id}`
+        const avatar = parseAvatar(id, folder, String(await $.fs.read(`${folder}/avatar.json`).catch(() => '')))
+        if (avatar) found.set(id, avatar)
+      }
+    } catch {
+      // The person may have no avatars of their own.
+    }
+  }
+  await update($, avatars, () => [...found.values()])
+}
+
+type Doing = 'idle' | 'hello' | 'working' | 'curious' | 'worried' | 'gone'
+
+/** Tells the talking head what Claude is doing. Never throws: he is only decoration. */
+const act = async ($: EngineInterface, doing: Doing, worn?: Avatar) => {
+  try {
+    const avatar = worn ?? (await wornAvatar($))
+    if (!avatar) return
+    const state = { doing, at: (await $.clock.now()) / 1000, folder: avatar.folder }
+    await $.fs.write(`${await speechFolder($)}/avatar-state.json`, JSON.stringify(state))
+  } catch (error) {
+    note($, `avatar: ${error}`)
+  }
+}
+
+/** Starts the talking head. When he is there already, the new one leaves at once. */
+const summon = async ($: EngineInterface) => {
+  if (!(await wornAvatar($))) return
+  try {
+    const { CLAUDE_PLUGIN_ROOT: root } = await $.process.hookEnv()
+    const folder = await speechFolder($)
+    const python = `${folder}/venv/Scripts/python.exe`
+    await $.process.run([python, `${root}/speaker/avatar.py`, folder, '--start'], { timeoutMs: 8000 })
+  } catch (error) {
+    note($, `avatar: ${error}`)
+  }
+}
+
+const say = async ($: EngineInterface, text: string, spokenRound = round, mood?: string) => {
+  const { isMuted } = await read($, controls)
   if (isMuted || !text.trim() || spokenRound !== round) return
-  await send($, { cmd: 'say', text, voice, speed })
+  const avatar = await wornAvatar($)
+  await send($, {
+    cmd: 'say',
+    text,
+    voice: avatar?.voice ?? plainVoice,
+    speed,
+    ...(avatar && { mood, avatar: avatar.folder, bleep: avatar.bleep }),
+  })
 }
 
 /** Claude is stopped until the person answers: critical by itself, with no need to ask Haiku. */
 const sayWaiting = async ($: EngineInterface, text: string) => {
   const mine = round
-  if ((await occasion($)) !== 'silent') await say($, text, mine)
+  if ((await occasion($)) !== 'silent') await say($, text, mine, 'curious')
 }
 
 const hush = ($: EngineInterface) => {
@@ -251,11 +287,16 @@ const speakReply = async ($: EngineInterface, reply: string) => {
   const startedAt = await $.clock.now()
   let held = ''
   let spoken = 0
+  const acting = (await wornAvatar($)) ? ACTING : ''
+  const speak = (sentence: string) => {
+    const { mood, words } = feeling(sentence)
+    return say($, clean(words), mine, mood)
+  }
   try {
     const stream = $.model.stream(
       {
         model: MODEL,
-        system: when === 'critical' ? SYSTEM + AWAY : SYSTEM,
+        system: (when === 'critical' ? SYSTEM + AWAY : SYSTEM) + acting,
         prompt: ask(lastMessage, reply, hasThinkingFeatures && hasReasons ? thinking : ''),
         maxTokens: 300,
         thinking: false,
@@ -270,14 +311,14 @@ const speakReply = async ($: EngineInterface, reply: string) => {
         if (!spoken) note($, `first words after ${(await $.clock.now()) - startedAt} ms`)
         held = cut.rest
         spoken += 1
-        await say($, clean(cut.first), mine)
+        await speak(cut.first)
       }
     }
     const result = await stream.result
     if (result.isAnswered) {
       const isSilent = !spoken && held.trim().startsWith(SILENT)
       note($, `${isSilent ? 'silent' : 'spoke'}; summary took ${(await $.clock.now()) - startedAt} ms; ${thinking.length} characters of thinking`)
-      if (!isSilent) await say($, clean(held), mine)
+      if (!isSilent) await speak(held)
       return
     }
     note($, `no summary: ${result.reason}`)
@@ -305,6 +346,7 @@ const ponder = async ($: EngineInterface) => {
     const mine = round
     const when = await occasion($)
     if (when === 'silent') return
+    const acting = (await wornAvatar($)) ? ACTING : ''
     const material = fresh
     fresh = ''
     thought = new AbortController()
@@ -312,7 +354,7 @@ const ponder = async ($: EngineInterface) => {
     const result = await $.model.complete(
       {
         model: MODEL,
-        system: when === 'critical' ? THINKING_SYSTEM + AWAY : THINKING_SYSTEM,
+        system: (when === 'critical' ? THINKING_SYSTEM + AWAY : THINKING_SYSTEM) + acting,
         prompt: askAloud(lastMessage, said, material),
         maxTokens: 100,
         thinking: false,
@@ -325,8 +367,9 @@ const ponder = async ($: EngineInterface) => {
     const isInternal = text.startsWith(SILENT)
     note($, `thought ${isInternal ? 'kept internal' : 'spoken'} after ${(await $.clock.now()) - now} ms`)
     if (isInternal) return
-    said.push(text)
-    await say($, clean(text), mine)
+    const { mood, words } = feeling(text)
+    said.push(words)
+    await say($, clean(words), mine, mood)
   } catch (error) {
     note($, `no thought: ${error}`)
   } finally {
@@ -348,14 +391,41 @@ const toggleSummaries = async ($: EngineInterface) => {
   }
 }
 
+/** What is remembered: the avatar for this session alone, everything else for all of them. */
+const remember = async ($: EngineInterface, next: Controls) => {
+  await $.store.set(SAVED, { ...next, avatar: await read($, usualAvatar) })
+  const own = ((await $.store.get(OWN)) ?? {}) as Record<string, string>
+  const id = await $.session.id()
+  const others = Object.entries(own).filter(([other]) => other !== id)
+  await $.store.set(OWN, Object.fromEntries([...others.slice(-199), [id, next.avatar]]))
+}
+
 const change = async ($: EngineInterface, part: Partial<Controls>) => {
-  const next = { ...(await read($, controls)), ...part }
+  const next = { ...DEFAULTS, ...(await read($, controls)), ...part }
   await update($, controls, () => next)
-  await $.store.set(SAVED, next)
+  await remember($, next)
+}
+
+/** New sessions start with this session's avatar. */
+const makeDefault = async ($: EngineInterface) => {
+  const next = { ...DEFAULTS, ...(await read($, controls)) }
+  await update($, usualAvatar, () => next.avatar)
+  await remember($, next)
+}
+
+const pickAvatar = async ($: EngineInterface, picked: string) => {
+  const before = await wornAvatar($)
+  await hush($)
+  await change($, { avatar: picked })
+  if (!(await wornAvatar($))) return act($, 'gone', before)
+  await $.fs.write(`${await speechFolder($)}/avatar-hidden.json`, 'false').catch(() => {})
+  await act($, 'hello')
+  await summon($)
 }
 
 export const register: Register = (on, options) => {
   speed = Number(options.speed ?? 1)
+  plainVoice = String(options.voice || plainVoice)
   hasThinkingFeatures = options.thinkingFeatures === true
   folderOption = String(options.speechFolder ?? folderOption)
 
@@ -364,7 +434,14 @@ export const register: Register = (on, options) => {
     const saved = (await $.store.get(SAVED)) as (Partial<Controls> & { isThinkingAloud?: boolean }) | undefined
     // Before 'aloud' there was an on and off switch.
     if (saved && !saved.aloud && saved.isThinkingAloud) saved.aloud = 'every'
-    await update($, controls, () => ({ ...DEFAULTS, ...saved }))
+    const usual = saved?.avatar ?? DEFAULTS.avatar
+    const own = ((await $.store.get(OWN)) ?? {}) as Record<string, string>
+    await update($, usualAvatar, () => usual)
+    const avatar = own[await $.session.id()] ?? usual
+    await update($, controls, () => ({ ...DEFAULTS, ...saved, avatar }))
+    await findAvatars($)
+    await act($, 'hello')
+    void summon($)
     const summaries = await $.settings.read({ key: 'showThinkingSummaries' })
     await update($, hasSummaries, () => summaries === true)
     return started
@@ -376,7 +453,10 @@ export const register: Register = (on, options) => {
       owesReply = true
       void hush($)
       // Load the voice while Claude is thinking, so that it is ready for the answer.
-      if (!(await read($, controls)).isMuted) void send($, null)
+      if (!(await read($, controls)).isMuted) {
+        void send($, { cmd: 'warm', voice: (await wornAvatar($))?.voice ?? plainVoice })
+      }
+      void act($, 'working').then(() => summon($))
     }
     return next(e)
   })
@@ -436,7 +516,10 @@ export const register: Register = (on, options) => {
     }
     const result = await stream.result
     const isAnswer = isMain && result.stopReason !== null && result.toolUses.length === 0
-    if (isAnswer) owesReply = false
+    if (isAnswer) {
+      owesReply = false
+      void act($, 'idle')
+    }
     if (isAnswer && result.answer.trim() && mine === round) {
       await update($, lastReply, () => result.answer)
       void speakReply($, result.answer)
@@ -448,6 +531,7 @@ export const register: Register = (on, options) => {
 
   on('turn.complete', ($, e, next) => {
     if (e.agentId === undefined && e.isAborted) void hush($)
+    if (e.agentId === undefined && e.reason !== 'answer') void act($, e.isAborted ? 'idle' : 'worried')
     return next(e)
   })
 
@@ -455,24 +539,31 @@ export const register: Register = (on, options) => {
   on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
     if (e.agentId === undefined) void sayWaiting($, clean(e.questions.map(({ question }) => question).join('\n')))
     isAsking = true
+    if (e.agentId === undefined) void act($, 'curious')
     try {
       return await next(e)
     } finally {
       isAsking = false
+      if (e.agentId === undefined) void act($, 'working')
     }
   })
 
   on('session.state', ($, e, next) => {
-    if (e.waitingFor === 'permission prompt' && !isAsking) void sayWaiting($, 'I need your permission to continue.')
+    if (e.waitingFor === 'permission prompt' && !isAsking) {
+      void act($, 'curious')
+      void sayWaiting($, 'I need your permission to continue.')
+    }
     return next(e)
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
-    const { isMuted, hasHaiku, hasReasons, aloud, presence, voice } = { ...DEFAULTS, ...(await read($, controls)) }
+    const { isMuted, hasHaiku, hasReasons, aloud, presence, avatar } = { ...DEFAULTS, ...(await read($, controls)) }
     const speaking = await read($, isSpeaking)
     const summaries = await read($, hasSummaries)
     const reply = await read($, lastReply)
+    const known = await read($, avatars)
+    const usual = await read($, usualAvatar)
     const { Box, Button, Select } = $.ui.resolve(e)
 
     return (
@@ -511,19 +602,14 @@ export const register: Register = (on, options) => {
                 onSelect={picked => change($, { presence: picked as Presence })}
               />
             )}
-            {!isMuted && (
-              <Select
-                key="voice"
-                label={LABELS.voice}
-                options={VOICES}
-                value={voice}
-                onSelect={async picked => {
-                  await hush($)
-                  await change($, { voice: picked })
-                  await say($, 'This is how I sound now.')
-                }}
-              />
-            )}
+            <Select
+              key="avatar"
+              label={LABELS.avatar}
+              options={[{ value: 'none', label: 'None' }, ...known.map(({ id, name }) => ({ value: id, label: name }))]}
+              value={known.some(({ id }) => id === avatar) ? avatar : 'none'}
+              onSelect={picked => pickAvatar($, picked)}
+            />
+            {avatar !== usual && <Button key="default" label="Make default" onPress={() => makeDefault($)} />}
             {hasThinkingFeatures && !isMuted && hasHaiku && (
               <Button
                 key="reasons"

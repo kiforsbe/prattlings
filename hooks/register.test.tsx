@@ -7,17 +7,31 @@ const LONG = `It works now. ${'More detail here. '.repeat(40)}`
 /** Stands for the engine: a model reply, Haiku, and the speech program. */
 const world = (
   on: On,
-  { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, isOpen = true as boolean | undefined, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
+  { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, avatar = 'none', ownAvatars = {} as Record<string, string>, isOpen = true as boolean | undefined, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
 ) => {
-  const seen = { settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string }[] }
+  const seen = { warmed: [] as string[], doing: [] as string[], started: 0, settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string }[] }
   const clock = mock.clock(on)
-  mock.store(on, { controls: { isMuted, aloud, presence, hasHaiku, hasReasons, voice: 'af_heart' } })
+  mock.store(on, { controls: { isMuted, aloud, presence, hasHaiku, hasReasons, avatar }, avatars: ownAvatars })
+  on('session.id', () => ({ value: 's1' }))
   mock.env(on, { USERPROFILE: 'C:/Users/me' })
   on('tool.call', () => ({ result: {} }))
   on('settings.read', () => ({ value: {} }) as never)
-  on('fs.read', () => ({ value: seen.settings }) as never)
+  on('fs.list', (_, e) => {
+    if (!String(e.path).replaceAll('\\', '/').includes('/mod/avatars')) throw new Error('no such folder')
+    return { value: ['robot', 'owl', 'broken'].map(name => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })) } as never
+  })
+  on('fs.read', (_, e) => {
+    const path = String(e.path).replaceAll('\\', '/')
+    if (path.includes('broken')) return { value: '{ "format": 9 }' } as never
+    if (path.includes('robot')) return { value: '{ "format": 1, "name": "Robot", "voice": "bleep", "bleep": { "pitch": 172 } }' } as never
+    if (path.includes('owl')) return { value: '{ "format": 1, "name": "Owl", "voice": "bf_emma" }' } as never
+    return { value: seen.settings } as never
+  })
   on('fs.write', (_, e) => {
-    seen.settings = String((e as { content?: unknown; data?: unknown; text?: unknown }).content ?? (e as { data?: unknown }).data ?? (e as { text?: unknown }).text)
+    const written = e as unknown as { path: string; content?: unknown; data?: unknown; text?: unknown }
+    const text = String(written.content ?? written.data ?? written.text)
+    if (written.path.endsWith('avatar-state.json')) seen.doing.push(JSON.parse(text).doing)
+    else if (written.path.endsWith('settings.json')) seen.settings = text
     return { value: undefined } as never
   })
   on('ui.toast', () => ({ value: undefined }))
@@ -34,11 +48,15 @@ const world = (
     const text = JSON.stringify({ this_session: { on_screen: isOpen } })
     return { value: { content: [{ type: 'text', text }] } } as never
   })
-  on('process.run', () => ({ value: { exitCode: 0, stdout: `${window}\r\n`, stderr: '' } }) as never)
+  on('process.run', (_, e) => {
+    if (e.argv.some(part => part.endsWith('avatar.py'))) seen.started += 1
+    return ({ value: { exitCode: 0, stdout: `${window}\r\n`, stderr: '' } }) as never
+  })
   on('process.read', () => new Promise(() => {}))
   on('process.send', (_, e) => {
     const message = JSON.parse(e.text)
-    if (message.cmd !== 'log') seen.sent.push(message)
+    if (message.cmd !== 'log' && message.cmd !== 'warm') seen.sent.push(message)
+    if (message.cmd === 'warm') seen.warmed.push(message.voice)
     return { value: undefined }
   })
   on('model.complete', (_, e) => {
@@ -145,18 +163,21 @@ test('a new message stops the voice', async ($, on) => {
   expect(seen.sent.at(-1)?.cmd).toBe('stop')
 })
 
-test('the controls mute, and change the voice', async ($, on) => {
+test('the menus mute, and an avatar brings its own voice', async ($, on) => {
   const seen = world(on)
   await run($)
+  expect(seen.sent.at(-1)).toMatchObject({ voice: 'af_heart' })
   for (const surface of ['desktop', 'terminal'] as const) {
     const ui = await $.ui.mount({ plugin: 'spoken-replies', surface, component: 'AbovePrompt', props: {} } as never)
-    await ui.select({ key: 'voice', value: 'bf_emma' })
-    expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', voice: 'bf_emma' })
+    await ui.select({ key: 'avatar', value: 'owl' })
+    await ui.press({ key: 'read' })
+    expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', voice: 'bf_emma', avatar: 'C:/mod/avatars/owl' })
     await ui.select({ key: 'mode', value: 'off' })
-    expect(await ui.find({ key: 'voice' })).toBeUndefined()
+    expect(await ui.find({ key: 'read' })).toBeUndefined()
     expect(await ui.find({ key: 'aloud' })).toBeUndefined()
     await ui.select({ key: 'mode', value: 'haiku' })
-    expect(await ui.find({ key: 'voice' })).toBeDefined()
+    await ui.select({ key: 'avatar', value: 'none' })
+    expect(seen.doing.at(-1)).toBe('gone')
     await ui.unmount()
   }
 })
@@ -277,7 +298,7 @@ test('the thinking features are hidden and off by default, even if left on befor
   expect(seen.systems[0]).not.toContain('internal dialogue')
   expect(seen.prompt).not.toContain('claude_thinking')
   const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
-  for (const key of ['mode', 'aloud', 'voice']) expect(await ui.find({ key })).toBeDefined()
+  for (const key of ['mode', 'aloud', 'avatar']) expect(await ui.find({ key })).toBeDefined()
   for (const key of ['reasons', 'summaries']) expect(await ui.find({ key })).toBeUndefined()
   await ui.unmount()
 })
@@ -299,8 +320,8 @@ test('the row: menus first and in order, then read it all', async ($, on) => {
   for (const surface of ['desktop', 'terminal'] as const) {
     const ui = await $.ui.mount({ plugin: 'spoken-replies', surface, component: 'AbovePrompt', props: {} } as never)
     const labels = []
-    for (const key of ['mode', 'aloud', 'presence', 'voice']) labels.push((await ui.find({ key }))?.props.label)
-    expect(labels).toEqual(['Replies', 'Thoughts', 'When', 'Voice'])
+    for (const key of ['mode', 'aloud', 'presence', 'avatar']) labels.push((await ui.find({ key }))?.props.label)
+    expect(labels).toEqual(['Replies', 'Thoughts', 'When', 'Avatar'])
     const button = await ui.find({ key: 'read' })
     expect(button?.text).toBe('Read all')
     expect(button?.props.label).toBe('Read all')
@@ -392,4 +413,55 @@ test('when the app does not say which session is open, the voice speaks as if it
   const seen = world(on, { isOpen: undefined })
   await run($)
   expect(said(seen)).toEqual(['All fixed.', 'Want me to ship it?'])
+})
+
+test('with an avatar, Haiku also picks a feeling for each sentence, which is not spoken', async ($, on) => {
+  const seen = world(on, { avatar: 'robot', haiku: '[happy] All fixed. [curious] Want me to ship it?' })
+  await run($)
+  expect(seen.asked).toBe(1)
+  expect(seen.systems[0]).toContain('[surprised]')
+  expect(seen.sent.filter(m => m.cmd === 'say').map(m => [m.text, m.mood, m.voice])).toEqual([
+    ['All fixed.', 'happy', 'bleep'],
+    ['Want me to ship it?', 'curious', 'bleep'],
+  ])
+})
+
+test('without an avatar, Haiku is not asked for feelings and no head is started', async ($, on) => {
+  const seen = world(on)
+  await run($)
+  expect(seen.systems[0]).not.toContain('[surprised]')
+  expect(seen.started).toBe(0)
+  expect(seen.doing).toEqual([])
+})
+
+test('an unknown feeling is dropped, and a silent reply stays silent', async ($, on) => {
+  const seen = world(on, { avatar: 'robot', haiku: '[furious] It broke.' })
+  await run($)
+  expect(seen.sent.filter(m => m.cmd === 'say').map(m => [m.text, m.mood])).toEqual([['It broke.', undefined]])
+})
+
+test('silence with an avatar', async ($, on) => {
+  const seen = world(on, { avatar: 'robot', haiku: 'SILENT' })
+  await run($)
+  expect(said(seen)).toEqual([])
+})
+
+test('the head follows the work, and the bleep voice needs no speech model', async ($, on) => {
+  const seen = world(on, { avatar: 'robot' })
+  await run($)
+  expect(seen.doing).toEqual(['hello', 'working', 'idle'])
+  expect(seen.started).toBeGreaterThan(0)
+  expect(seen.warmed).toEqual(['bleep'])
+})
+
+test('a session keeps its own avatar, whatever new sessions start with', async ($, on) => {
+  const seen = world(on, { avatar: 'robot', ownAvatars: { s1: 'owl', s2: 'none' } })
+  await run($)
+  expect(seen.sent.at(-1)?.voice).toBe('bf_emma')
+  const ui = await $.ui.mount({ plugin: 'spoken-replies', surface: 'desktop', component: 'AbovePrompt', props: {} } as never)
+  const options = (await ui.find({ key: 'avatar' }))?.props.options as { label: string }[]
+  expect(options.map(({ label }) => label)).toEqual(['None', 'Robot', 'Owl'])
+  await ui.press({ key: 'default' })
+  expect(await ui.find({ key: 'default' })).toBeUndefined()
+  await ui.unmount()
 })

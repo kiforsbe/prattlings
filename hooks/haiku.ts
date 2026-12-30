@@ -35,6 +35,23 @@ Critical means any of these:
 Everything else can wait until they look: thanks and small talk, progress, automated check-ins, background facts, side remarks, optional suggestions, or an offer to do more. When a critical text also holds such extras, leave the extras out.
 When it is critical, use one short sentence, two at most, and make clear what it is about: they may have several conversations going.`
 
+/** What an avatar can show; Haiku may pick one for each sentence. */
+export const MOODS = ['calm', 'happy', 'surprised', 'sorry', 'proud', 'curious', 'sheepish', 'determined', 'worried'] as const
+
+/** Added while an avatar is shown. */
+export const ACTING = `
+
+A small cartoon character speaks your words and acts them out. Begin every sentence with one feeling in square brackets: ${MOODS.map(mood => `[${mood}]`).join(' ')}. Pick what Claude would honestly show there: happy for good news, proud for hard work that succeeded, surprised for an unexpected find, curious for a question, determined for a next step, worried for a risk or failure, sheepish for Claude's own mistake, sorry for bad news to the person, calm when nothing stands out. Let it change between sentences when the content does, and never overact bad news. Example: "[happy] All tests pass. [curious] Shall I commit it?"
+The brackets are not spoken. A silent reply is still exactly ${SILENT}, without brackets.`
+
+/** Takes the feeling off the front of a sentence. */
+export const feeling = (sentence: string): { mood: string | undefined; words: string } => {
+  const [, tag, words] = /^\s*\[(\w+)\]\s*([\s\S]*)$/.exec(sentence) ?? []
+  if (tag === undefined) return { mood: undefined, words: sentence }
+  const mood = MOODS.find(known => known === tag.toLowerCase())
+  return { mood: mood === 'calm' ? undefined : mood, words: words ?? '' }
+}
+
 const part = (name: string, text: string) => (text.trim() ? `<${name}>\n${text.trim()}\n</${name}>` : '')
 const join = (...parts: string[]) => parts.filter(Boolean).join('\n\n')
 

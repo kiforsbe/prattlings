@@ -3,3 +3,4 @@ tsconfig.json
 __pycache__/
 *.log
 .claude/settings.local.json
+tools/art/source/*.png

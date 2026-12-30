@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "name": "Robot",
+  "about": "A small handmade clay robot with a lamp on his head.",
+  "credit": "Generated pictures, turned into pixel art by tools/art/make-avatars.py",
+  "voice": "bleep",
+  "bleep": { "pitch": 172, "letter": 0.03, "grunt": 0.085, "mouth": 1.2 },
+  "image": "sheet.png",
+  "cell": [240, 240],
+  "still": 33,
+  "head": [93, 2],
+  "poses": {
+    "idle": { "rows": [0], "blink": [1] },
+    "hello": { "rows": [2], "blink": [3], "move": "nod" },
+    "working": { "rows": [4, 5], "seconds": 0.7, "blink": [1], "move": "sway" },
+    "happy": { "rows": [6], "move": "cheer" },
+    "surprised": { "rows": [7], "move": "hop" },
+    "sorry": { "rows": [8], "move": "droop" },
+    "proud": { "rows": [9], "move": "nod" },
+    "curious": { "rows": [10], "move": "hop" },
+    "sheepish": { "rows": [11], "move": "shake" },
+    "determined": { "rows": [12], "move": "nod" },
+    "worried": { "rows": [13], "move": "shake" },
+    "asleep": { "rows": [14] }
+  }
+}

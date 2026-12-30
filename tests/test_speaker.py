@@ -1,0 +1,96 @@
+"""Checks without sound: python -m unittest discover tests (needs numpy)."""
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "speaker"))
+import avatar  # noqa: E402
+import bleep  # noqa: E402
+from stage import Stage  # noqa: E402
+
+
+class Bleep(unittest.TestCase):
+    def test_one_grunt_for_each_syllable(self):
+        self.assertEqual(len(bleep.plan("the open settings")[0]), 5)
+        self.assertEqual(len(bleep.plan("make it")[0]), 2)  # silent e
+
+    def test_a_question_goes_up_and_a_statement_down(self):
+        self.assertGreater(bleep.plan("Is it on?")[0][-1][3], 1)
+        self.assertLess(bleep.plan("It is on.")[0][-1][3], 1)
+
+    def test_letters_come_in_order_and_mouth_moves_within_the_sound(self):
+        text = "All tests pass now! Do you want more?"
+        sound, rate, letters, mouth = bleep.create(text)
+        self.assertEqual(len(letters), len(text))
+        self.assertEqual(letters, sorted(letters))
+        self.assertLessEqual(mouth[-1][1], len(sound) / rate)
+        self.assertLessEqual(float(np.abs(sound).max()), 0.36)
+
+    def test_text_without_vowels_is_silent_and_safe(self):
+        for text in ("...", "42", "Åäö", " "):
+            self.assertTrue(np.isfinite(bleep.create(text)[0]).all())
+
+
+class Shared(unittest.TestCase):
+    def test_a_sentence_arrives_once_and_can_be_cleared(self):
+        writer, reader = Stage("SpokenRepliesTest"), Stage("SpokenRepliesTest")
+        writer.show("Hej på dig", [0.1], [(0, 0.1)])
+        seen, content = reader.read(0)
+        self.assertEqual(content["text"], "Hej på dig")
+        self.assertIsNone(reader.read(seen))
+        writer.clear()
+        self.assertIsNone(reader.read(seen)[1])
+
+    def test_clicks_survive_new_sentences(self):
+        stage = Stage("SpokenRepliesTestClicks")
+        stage.click()
+        stage.show("x", [0], [])
+        self.assertEqual(stage.clicks, 1)
+
+
+class Avatars(unittest.TestCase):
+    FOLDER = Path(__file__).resolve().parent.parent / "avatars"
+
+    def test_the_avatars_here_are_complete(self):
+        for name in ("robot", "owl"):
+            look = avatar.load_avatar(self.FOLDER / name)
+            self.assertLessEqual({
+                "idle", "hello", "working", "happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined",
+                "worried", "asleep",
+            }, set(look["poses"]))
+
+    def test_a_broken_avatar_says_what_is_wrong(self):
+        with tempfile.TemporaryDirectory() as place:
+            folder = Path(place) / "robot"
+            shutil.copytree(self.FOLDER / "robot", folder)
+            good = json.loads((folder / "avatar.json").read_text())
+            for change, words in (
+                ({"format": 2}, "format"), ({"image": "../../secret.png"}, "folder"), ({"cell": [0, 5]}, "cell"),
+                ({"poses": {}}, "idle"), ({"poses": {"idle": {"rows": []}}}, "rows"),
+            ):
+                (folder / "avatar.json").write_text(json.dumps({**good, **change}))
+                with self.assertRaisesRegex(ValueError, words):
+                    avatar.load_avatar(folder)
+
+    def test_the_pose_follows_speech_then_work_then_sleep(self):
+        poses = dict.fromkeys(("idle", "happy", "working", "asleep"))
+        working = {"doing": "working", "at": 100}
+        self.assertEqual(avatar.pose_for(101, poses, ("happy", 100, 103), working)[0], "happy")
+        self.assertEqual(avatar.pose_for(110, poses, ("happy", 100, 103), working)[0], "working")
+        self.assertEqual(avatar.pose_for(101, poses, ("sheepish", 100, 103), working)[0], "idle")
+        self.assertEqual(avatar.pose_for(900, poses, None, {"doing": "idle", "at": 100})[0], "asleep")
+        self.assertEqual(avatar.pose_for(5000, poses, None, working)[0], "asleep")
+
+    def test_the_bubble_shows_what_has_been_said(self):
+        self.assertEqual(avatar.bubble_lines("Hello there", 5), (["Hello"], 1))
+        said, count = avatar.bubble_lines("word " * 60, 299)
+        self.assertEqual((len(said), count), (4, 4))
+
+
+if __name__ == "__main__":
+    unittest.main()

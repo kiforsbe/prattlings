@@ -1,8 +1,9 @@
-"""Speaks text with Kokoro. Controlled by JSON lines on stdin; reports JSON lines on stdout.
+"""Speaks text with Kokoro, or mumbles it (voice "bleep"). Controlled by JSON lines on stdin; reports JSON lines on stdout.
 
 In:  {"cmd": "say", "text": "...", "voice": "af_heart", "speed": 1.0}   {"cmd": "stop"}
-     {"cmd": "log", "text": "..."}
-Out: {"ev": "ready" | "speaking" | "idle"}   {"ev": "error", "message": "..."}
+     {"cmd": "warm", "voice": "af_heart"}   {"cmd": "log", "text": "..."}
+     "say" may also hold "mood" and "avatar" (its folder), for the talking head, and "bleep", numbers for its own bleep voice.
+Out: {"ev": "ready" | "speaking" | "idle" | "clicked"}   {"ev": "error", "message": "..."}
 
 Exits when stdin closes, or after IDLE_EXIT seconds with nothing to say.
 """
@@ -16,9 +17,15 @@ import threading
 import time
 from pathlib import Path
 
+import bleep
+from stage import Stage
+
 HOME = Path(sys.argv[1])
+BLEEP = "bleep"
+BLEEP_LIMITS = {"letter": (0.01, 0.1), "grunt": (0.03, 0.3), "pitch": (50, 600), "mouth": (0.4, 2.5)}
 IDLE_EXIT = float(sys.argv[2]) if len(sys.argv) > 2 else 300.0
 BLOCK_SECONDS = 0.04
+TURN_SECONDS = 1.2  # a session keeps its turn this long, as Haiku's next sentence may be on its way
 SENTENCE = re.compile(r"(?<=[.!?…])[\"')\]]*\s+(?=[\"'(\[]?[A-Z0-9])|\n+")
 
 out_lock = threading.Lock()
@@ -55,6 +62,21 @@ def sentences(text):
     return parts
 
 
+def movements(samples, rate, text):
+    """When the letters are said and the mouth is open, read off the sound of a real voice."""
+    import numpy as np
+
+    size = int(rate * 0.05)
+    count = max(1, len(samples) // size)
+    loud = np.sqrt((samples[:count * size].reshape(count, -1) ** 2).mean(1)) if len(samples) >= size else np.zeros(1)
+    is_open = loud > max(0.01, loud.max() * 0.3)
+    # No longer than two steps at a time, so that he chews his words and does not just gape.
+    mouth = [(i * 0.05, (i + 1) * 0.05) for i in range(count) if is_open[i] and i % 3 != 2]
+    heard = np.nonzero(loud > max(0.005, loud.max() * 0.05))[0]
+    first, last = (heard[0] * 0.05, (heard[-1] + 1) * 0.05) if len(heard) else (0, count * 0.05)
+    return [first + (last - first) * (i + 1) / len(text) for i in range(len(text))], mouth
+
+
 class OneVoice:
     """A lock file, so two sessions never talk over each other."""
 
@@ -88,13 +110,26 @@ class Speaker:
         # Small, so generation stays only a little ahead of playback.
         self.sounds = queue.Queue(maxsize=3)
         self.last_active = time.monotonic()
+        self.stage = Stage()
+
+    def warm(self, voice):
+        """Loads the model ahead of time, when this voice needs it."""
+        with self.lock:
+            self.pending += 1
+        self.texts.put((self.generation, None, voice, 1.0, ((None, None), {})))
 
     def say(self, message):
+        given = message.get("bleep") if isinstance(message.get("bleep"), dict) else {}
+        own = {
+            name: min(high, max(low, float(given[name])))
+            for name, (low, high) in BLEEP_LIMITS.items() if isinstance(given.get(name), (int, float))
+        }
+        manner = (message.get("mood"), message.get("avatar")), own
         for text in sentences(str(message.get("text", ""))):
             with self.lock:
                 self.pending += 1
                 generation = self.generation
-            self.texts.put((generation, text, message.get("voice") or "af_heart", float(message.get("speed") or 1.0)))
+            self.texts.put((generation, text, message.get("voice") or "af_heart", float(message.get("speed") or 1.0), manner))
 
     def stop(self):
         with self.lock:
@@ -106,45 +141,55 @@ class Speaker:
         self.last_active = time.monotonic()
 
     def generate(self):
-        from kokoro_onnx import Kokoro
-
-        kokoro = Kokoro(str(HOME / "kokoro-v1.0.int8.onnx"), str(HOME / "voices-v1.0.bin"))
-        emit("ready")
+        kokoro = None
         while True:
-            generation, text, voice, speed = self.texts.get()
+            generation, text, voice, speed, (mood, own) = self.texts.get()
             sound = None
-            if generation == self.generation:
-                try:
-                    lang = "en-gb" if voice.startswith("b") else "en-us"
-                    sound = kokoro.create(text, voice=voice, speed=speed, lang=lang)
-                except Exception as error:  # one bad sentence must not end the voice
-                    emit("error", message=f"{type(error).__name__}: {error}"[:300])
+            try:
+                if voice != BLEEP and kokoro is None:
+                    from kokoro_onnx import Kokoro
+
+                    kokoro = Kokoro(str(HOME / "kokoro-v1.0.int8.onnx"), str(HOME / "voices-v1.0.bin"))
+                if text is None:
+                    emit("ready")
+                elif generation == self.generation:
+                    if voice == BLEEP:
+                        sound = bleep.create(text, speed, **own)
+                    else:
+                        lang = "en-gb" if voice.startswith("b") else "en-us"
+                        samples, rate = kokoro.create(text, voice=voice, speed=speed, lang=lang)
+                        sound = samples, rate, *movements(samples, rate, text)
+            except Exception as error:  # one bad sentence must not end the voice
+                emit("error", message=f"{type(error).__name__}: {error}"[:300])
             if sound is None:
                 self.finished()
             else:
-                self.sounds.put((generation, *sound))
+                self.sounds.put((generation, text, mood, *sound))
 
     def play(self):
         import sounddevice as sd
 
         voice_lock = OneVoice(HOME / "speaking.lock")
         stream = None
+        clicks = self.stage.clicks
 
-        def close(abort):
+        def close(abort, keep_turn=False):
             nonlocal stream
             if stream is not None:
                 stream.abort() if abort else stream.stop()
                 stream.close()
                 stream = None
+                self.stage.clear()
                 emit("idle")
-            voice_lock.release()
+            if not keep_turn:
+                voice_lock.release()
 
         while True:
             try:
-                generation, samples, rate = self.sounds.get(timeout=0.1)
+                generation, text, mood, samples, rate, letters, mouth = self.sounds.get(timeout=0.1)
             except queue.Empty:
                 if self.pending == 0:
-                    close(abort=False)
+                    close(abort=False, keep_turn=time.monotonic() - self.last_active < TURN_SECONDS)
                 continue
             try:
                 current = lambda: generation == self.generation
@@ -152,9 +197,16 @@ class Speaker:
                     if stream is None and current():
                         stream = sd.OutputStream(samplerate=rate, channels=1, dtype="float32", latency="low")
                         stream.start()
+                        clicks = self.stage.clicks
                         emit("speaking")
+                    if current():
+                        self.stage.show(text, letters, mouth, stream.latency, *mood)
                     size = int(rate * BLOCK_SECONDS)
                     for start in range(0, len(samples), size):
+                        if self.stage.clicks != clicks:  # the avatar was clicked: enough
+                            clicks = self.stage.clicks
+                            self.stop()
+                            emit("clicked")
                         if not current():
                             break
                         stream.write(samples[start:start + size].astype("float32").reshape(-1, 1))
@@ -192,6 +244,8 @@ def main():
                     speaker.say(message)
                 elif message.get("cmd") == "stop":
                     speaker.stop()
+                elif message.get("cmd") == "warm":
+                    speaker.warm(message.get("voice") or "af_heart")
                 elif message.get("cmd") == "log":
                     log(message.get("text", ""))
             except Exception as error:

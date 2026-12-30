@@ -10,6 +10,7 @@ class Child:
         self.p = subprocess.Popen([PY, SCRIPT, HOME, idle], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.q = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()
+        self.send(cmd="warm", voice="af_heart")
 
     def _read(self):
         for line in self.p.stdout:
@@ -43,11 +44,20 @@ a.wait("speaking"); time.sleep(0.8)
 s = a.send(cmd="stop"); t = a.wait("idle"); ok("stop is quick", t - s < 0.4, f"{(t - s) * 1000:.0f} ms")
 s = a.send(cmd="say", text="Speaking again.", voice="af_heart"); t = a.wait("speaking"); ok("speaks after a stop", True, f"{(t - s) * 1000:.0f} ms"); a.wait("idle")
 
+s = a.send(cmd="say", text="And this is how I bleep. Do you like it?", voice="bleep"); t = a.wait("speaking"); ok("bleeps", True, f"{(t - s) * 1000:.0f} ms"); a.wait("idle")
+
 b = Child(); b.wait("ready")
 a.send(cmd="say", text="The first session is talking now.", voice="af_heart"); a.wait("speaking")
 b.send(cmd="say", text="And the second one waited.", voice="bm_george")
 bt = b.wait("speaking"); at = a.wait("idle")
 ok("two sessions take turns", bt >= at - 0.15, f"gap {(bt - at) * 1000:.0f} ms"); b.wait("idle")
+
+a.send(cmd="say", text="This is my first sentence.", voice="bleep"); a.wait("speaking")
+b.send(cmd="say", text="May I speak now?", voice="bleep")
+a.wait("idle"); time.sleep(0.6)
+a.send(cmd="say", text="And my second one, a little later.", voice="bleep"); a.wait("speaking")
+at = a.wait("idle"); bt = b.wait("speaking")
+ok("a session finishes its whole answer first", bt > at, f"waited {bt - at:.1f} s more"); b.wait("idle")
 for c, n in ((a, "a"), (b, "b")):
     c.p.stdin.close()
     try: ok(f"exits when input closes ({n})", c.p.wait(5) == 0)
