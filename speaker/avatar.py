@@ -463,14 +463,14 @@ def log(home, text):
 def main():
     home = Path(sys.argv[1])
     if "--start" in sys.argv:
-        python = Path(sys.executable).with_name("pythonw.exe")
-        command = [str(python if python.exists() else sys.executable), __file__, str(home)]
+        command = [sys.executable, __file__, str(home)]
         quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "close_fds": True}
-        detached = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        # A hidden console, not none at all: the pythonw.exe of uv starts python.exe, which would open its own.
+        alone = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
         try:
-            subprocess.Popen(command, creationflags=detached | subprocess.CREATE_BREAKAWAY_FROM_JOB, **quiet)
+            subprocess.Popen(command, creationflags=alone | subprocess.CREATE_BREAKAWAY_FROM_JOB, **quiet)
         except OSError:  # not allowed to leave the job of the app that started us
-            subprocess.Popen(command, creationflags=detached, **quiet)
+            subprocess.Popen(command, creationflags=alone, **quiet)
         return
     lock = open(home / "avatar.lock", "a+b")
     try:
