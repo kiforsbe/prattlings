@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "Quill",
+  "nicknames": ["Professor Quill", "Hey Professor"],
   "about": "A scholarly owl who knits his own waistcoats.",
   "credit": "Generated pictures, turned into pixel art by tools/art/make-avatars.py",
   "voice": "bleep",

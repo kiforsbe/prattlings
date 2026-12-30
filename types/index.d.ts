@@ -25,6 +25,8 @@ export type Avatar = {
   name: string
   folder: string
   voice: string
+  /** What he comes to when he is called, besides his name. */
+  nicknames?: readonly string[]
   /** A Kokoro voice that suits him, and what his mumbling is called. */
   human?: string
   mumble?: string

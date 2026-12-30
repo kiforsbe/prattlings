@@ -127,7 +127,14 @@ or wait until you open it. With **When heard** on **Send** they go to Claude aft
 Switch on **Comes when called**, and you need no click: "Hey Baron Soot, run the tests again." The name also chooses the
 session. For this the microphone is open all the time, and Windows shows it. A tiny model on your computer looks for the
 names in what it hears, and the rest is forgotten at once. He misses his name now and then, and seldom comes for
-nothing; "Hey" helps, and long names work better than short ones.
+nothing; "Hey" helps. Each also comes to nicknames:
+
+| | Also comes to |
+|---|---|
+| Baron Soot | "Your Grumpiness", "Black Cat", "Hey Baron" |
+| Quill | "Professor Quill", "Hey Professor" |
+| Biscuit | "Kitty Cat", "Biscuit Cat", "Hey Cookie" |
+| Sprocket | "Little Robot", "Hey Robot", "Sprocky" |
 
 **Shift** and click teases him, as a click does while no model is chosen.
 

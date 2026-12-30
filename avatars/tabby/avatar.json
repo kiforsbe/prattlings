@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "Biscuit",
+  "nicknames": ["Kitty Cat", "Biscuit Cat", "Hey Cookie"],
   "about": "A cuddly tabby who loves you, naps and dinner.",
   "credit": "Generated pictures, cut out by tools/art/make-avatars.py",
   "voice": "bleep",

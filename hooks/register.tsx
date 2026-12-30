@@ -1131,7 +1131,8 @@ export const register: Register = (on, options) => {
                 onSelect={picked => askHost($, { cmd: 'choose', scope: 'all', comesWhenCalled: picked === 'on' })}
               />
               <Text size="footnote" dimColor>
-                {CALLED_ABOUT[listening.names ?? 'off'].replace('NAME', worn?.name ?? 'Baron Soot')}
+                {CALLED_ABOUT[listening.names ?? 'off'].replace('NAME', worn?.name ?? 'Baron Soot') +
+                  (worn?.nicknames?.length ? ` ${worn.name} also comes to ${worn.nicknames.map(name => `"${name}"`).join(' and ')}.` : '')}
               </Text>
             </Box>
           )}

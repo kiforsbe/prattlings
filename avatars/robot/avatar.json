@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "Sprocket",
+  "nicknames": ["Little Robot", "Hey Robot", "Sprocky"],
   "about": "A small handmade clay robot with a lamp on his head.",
   "credit": "Generated pictures, turned into pixel art by tools/art/make-avatars.py",
   "voice": "bleep",

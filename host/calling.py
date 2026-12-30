@@ -20,12 +20,12 @@ class Calling(Helper):
         return self.host.choices.of().get("comesWhenCalled") is True
 
     def who_can_come(self):
-        """Sessions that can be spoken to, by the name of their avatar; the one that did something last goes before the others."""
+        """Sessions that can be spoken to, by each name of their avatar; the one that did something last goes before the others."""
         found = {}
         if self.is_wanted and models.is_there(self.home, "names"):
             for session in sorted(self.host.sessions.values(), key=lambda one: one.since):
                 if session.connection and self.host.listening.can_hear(session):
-                    found[session.look.called] = session
+                    found.update(dict.fromkeys(session.look.names, session))
         return found
 
     def check(self, now):
@@ -63,7 +63,7 @@ class Calling(Helper):
             did = message.get("did")
             if did == "called":
                 session = self.who_can_come().get(message["name"])
-                if not session or not self.host.listening.called(session, message["name"]):
+                if not session or not self.host.listening.called(session):
                     self.enough()
             elif did == "sound":
                 self.host.listening.pass_on(message["data"])

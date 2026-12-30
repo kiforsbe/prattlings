@@ -22,7 +22,7 @@ const parseExamples = (examples: unknown) =>
 /** Avatars are folders with an avatar.json; see avatars/README.md. The host and the talking head read the rest. */
 export const parseAvatar = (id: string, folder: string, json: string): Avatar | undefined => {
   try {
-    const { format, name, voice, manner, lines, human, mumble, examples } = JSON.parse(json) as Record<string, unknown>
+    const { format, name, voice, manner, lines, human, mumble, examples, nicknames } = JSON.parse(json) as Record<string, unknown>
     if (format !== 1 || typeof name !== 'string' || !name.trim()) return undefined
     const own = lines as Record<string, unknown> | undefined
     const isVoice = typeof voice === 'string' && VOICE.test(voice)
@@ -34,6 +34,7 @@ export const parseAvatar = (id: string, folder: string, json: string): Avatar | 
       ...(typeof manner === 'string' && manner.trim() && { manner: manner.replace(/\s+/g, ' ').trim().slice(0, 400) }),
       lines: Object.fromEntries(LINES.map(when => [when, parseLines(own?.[when])])),
       examples: parseExamples(examples),
+      ...(Array.isArray(nicknames) && { nicknames: nicknames.filter(name => typeof name === 'string' && name.trim()).slice(0, 6) }),
       ...(typeof human === 'string' && VOICE.test(human) && { human }),
       ...(typeof mumble === 'string' && mumble.trim() && { mumble: mumble.trim().slice(0, 30) }),
     }

@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "Baron Soot",
+  "nicknames": ["Your Grumpiness", "Black Cat", "Hey Baron"],
   "about": "A sarcastic black cat with plans for world domination.",
   "credit": "Generated pictures, cut out by tools/art/make-avatars.py",
   "voice": "bleep",

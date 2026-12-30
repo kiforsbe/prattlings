@@ -105,13 +105,13 @@ class Listening(Helper):
         if self.can_hear(session):
             self.begin(session, {"do": "listen"})
 
-    def called(self, session, name):
+    def called(self, session):
         """The same, but he was called by name. Returns whether he listens now."""
         if self.is_open:
             return False
         if self.ear:
             self.decide(self.ear, bool(self.ear.session.confirms) or None)
-        self.begin(session, {"do": "listen", "name": name})
+        self.begin(session, {"do": "listen", "names": session.look.names})
         self.ear.was_called = True
         self.show(level=0, text="", was_called=True)
         return True

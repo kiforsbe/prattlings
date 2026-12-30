@@ -3,8 +3,8 @@
     python ears.py <speech folder> moonshine|parakeet
 
 In:  {"do": "listen"}   {"do": "finish"}   {"do": "forget"}
-     {"do": "listen", "name": "Baron Soot"}   he was called: the sound comes from names.py, not from the microphone, with
-         the name in it. That and what was said before it are taken out of the text
+     {"do": "listen", "names": ["Baron Soot", ...]}   he was called: the sound comes from names.py, not from the microphone, with
+         one of his names in it. That and what was said before it are taken out of the text
      {"do": "sound", "data": "..."}
 Out: {"did": "hearing", "level": 0.4, "text": "so far"}     now and then, while the microphone is open
      {"did": "heard", "text": "..."}   {"did": "nothing"}   {"did": "failed", "message": "..."}
@@ -87,8 +87,8 @@ class Moonshine:
         self.model = moonshine_voice.Transcriber(models.moonshine_files(home), moonshine_voice.ModelArch.SMALL_STREAMING)
         self.stream = None
 
-    def begin(self, name=None):
-        self.model.set_keyterms([name] if name else None)  # so that it is spelled as it should be
+    def begin(self, names=None):
+        self.model.set_keyterms(names)  # so that it is spelled as it should be
         self.stream = self.model.create_stream(update_interval=0.4)
         self.stream.start()
         self.lines = []
@@ -129,7 +129,7 @@ class Parakeet:
         folder = models.folder_of(home, "parakeet")
         self.model = onnx_asr.load_model("nemo-parakeet-tdt-0.6b-v3", folder, quantization="int8", providers=["CPUExecutionProvider"])
 
-    def begin(self, name=None):
+    def begin(self, names=None):
         pass
 
     def add(self, block):
@@ -208,11 +208,10 @@ class Wire:
         self.rest = sound[whole:]
 
 
-def after_name(text, name):
-    """What follows the name near the beginning of the text, however it was spelled there. The end of what was said before
-    he was called may stand in front of it."""
+def find_name(name, text):
+    """(how alike, where it begins, where it ends) near the beginning of the text, however it was spelled there; or None."""
     plain = lambda some: re.sub(r"[^a-z]", "", some.lower())
-    words, best, end = list(re.finditer(r"\S+", text)), 0.7 if " " in name else 0.85, 0  # a short name is like more words
+    words, best, found = list(re.finditer(r"\S+", text)), 0.7 if " " in name else 0.85, None  # a short name is like more words
     for first in range(min(8, len(words))):
         for last in range(first, min(first + 3, len(words))):
             some = text[words[first].start():words[last].end()]
@@ -221,7 +220,16 @@ def after_name(text, name):
             alike = difflib.SequenceMatcher(None, plain(some), plain(name)).ratio()
             alike += 0.15 * (last - first + 1 == len(name.split()))
             if alike > best:
-                best, end = alike, words[last].end()
+                best, found = alike, (alike, words[first].start(), words[last].end())
+    return found
+
+
+def after_names(text, names):
+    """What follows his names. The end of what was said before he was called may stand in front of them."""
+    found = [one for one in (find_name(name, text) for name in names) if one]
+    end = max(found)[2] if found else 0
+    # Of "Hey Baron Soot" both "Hey Baron" and "Baron Soot" are his; but only what hangs together is.
+    end = max([end, *(last for _, first, last in found if first <= end)])
     rest = text[end:].lstrip(" ,.!?;:-") if end else text
     return rest[:1].upper() + rest[1:]
 
@@ -238,16 +246,16 @@ class Ears:
         except queue.Empty:
             return None
 
-    def listen(self, wire=None, name=None):
+    def listen(self, wire=None, names=None):
         """Returns False when the host has gone."""
         sound, pause, told, text = [], Pause(), 0.0, None
-        clean = (lambda text: after_name(text, name)) if name else (lambda text: text)
+        clean = (lambda text: after_names(text, names)) if names else (lambda text: text)
         with wire or (Recording if "SPOKEN_REPLIES_MICROPHONE" in os.environ else Microphone)() as microphone:
             self.tell(did="hearing", level=0, text="")
             if not self.model:
                 self.is_speech, self.model = Silero(self.home), KINDS[self.kind](self.home)
             self.is_speech.forget()
-            self.model.begin(name)
+            self.model.begin(names)
             while True:
                 order = self.order()
                 if order == "finish":
@@ -266,11 +274,11 @@ class Ears:
                     self.model.forget()
                     self.tell(did="nothing")
                     return True
-                if over and name:
+                if over and names:
                     text = clean(self.model.finish(np.concatenate(sound)).strip())
                     if not text:  # only his name so far: the person waits for him to look up
                         pause = Pause()
-                        self.model.begin(name)
+                        self.model.begin(names)
                         continue
                 if over:
                     break
@@ -279,7 +287,7 @@ class Ears:
                     self.tell(did="hearing", level=round(min(1.0, float(np.sqrt((block ** 2).mean())) * 12), 2), text=clean(self.model.text))
         # The microphone is closed before the words are worked out.
         if text is None:
-            text = clean(self.model.finish(np.concatenate(sound)).strip()) if sound and (pause.speech or name) else ""
+            text = clean(self.model.finish(np.concatenate(sound)).strip()) if sound and (pause.speech or names) else ""
         self.tell(did="heard", text=text) if text else self.tell(did="nothing")
         return True
 
@@ -304,9 +312,9 @@ def main():
             if order["do"] == "sound":
                 if wire:
                     wire.put(order["data"])
-            elif order.get("name"):
+            elif order.get("names"):
                 wire = Wire()
-                orders.put(("listen", wire, order["name"]))
+                orders.put(("listen", wire, order["names"]))
             else:
                 orders.put(order["do"])
         orders.put("end")

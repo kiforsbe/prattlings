@@ -24,8 +24,9 @@ class Look:
         self.id, self.folder, self.name = folder.name, folder.as_posix(), found["name"].strip()[:20]
         voice = found.get("voice")
         self.voice = voice if voices.is_voice(voice) else voices.BLEEP
-        called = found.get("called")
-        self.called = called.strip()[:40] if isinstance(called, str) and called.strip() else self.name
+        nicknames = found.get("nicknames") if isinstance(found.get("nicknames"), list) else []
+        # What he comes to when he is called.
+        self.names = [self.name, *(name.strip()[:40] for name in nicknames[:6] if isinstance(name, str) and name.strip())]
         self.bleep = bleep_numbers(found.get("bleep"))
         self.manner, self.examples = str(found.get("manner") or ""), found.get("examples") or []
         self.lines = found.get("lines") if isinstance(found.get("lines"), dict) else {}

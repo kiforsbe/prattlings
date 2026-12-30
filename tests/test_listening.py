@@ -13,6 +13,7 @@ import numpy as np
 from test_host import ROOT, Program, Served, sessions
 
 import ears
+import looks
 import models
 import names
 
@@ -141,11 +142,11 @@ class Called(Talked):
     def test_he_is_called_by_name_and_hears_what_followed(self):
         self.me("open", avatar="cat", listens=True)
         self.host.calling.check(1000)
-        self.assertEqual(self.names, [{"do": "names", "names": ["Baron Soot"]}])
+        self.assertEqual(self.names, [{"do": "names", "names": sorted(looks.find_all(self.home)["cat"].names)}])
         sent = self.host.listening.send = mock.Mock()
         self.call("Baron Soot")
         self.host.calling.heard({"did": "sound", "data": "AAAA"})
-        self.assertEqual([c.args[0] for c in sent.call_args_list], [{"do": "listen", "name": "Baron Soot"}, {"do": "sound", "data": "AAAA"}])
+        self.assertEqual([c.args[0] for c in sent.call_args_list], [{"do": "listen", "names": looks.find_all(self.home)["cat"].names}, {"do": "sound", "data": "AAAA"}])
         self.assertTrue(self.ear()["was_called"])
         self.host.listening.heard({"did": "heard", "text": "Run the tests."})
         self.assertEqual(self.me.wait("heard")["text"], "Run the tests.")
@@ -162,7 +163,8 @@ class Called(Talked):
 
     def test_who_is_not_there_does_not_come(self):
         self.me("open", session="a", avatar="cat"), self.me("open", session="b", avatar="owl", listens=True)
-        self.assertEqual(list(self.host.calling.who_can_come()), ["Quill"])
+        self.assertEqual({one.key for one in self.host.calling.who_can_come().values()}, {"b"})
+        self.assertIn("Quill", self.host.calling.who_can_come())
         for name in ("Baron Soot", "Nobody"):
             self.call(name)
             self.assertEqual((self.ear(), self.names[-1]), ("never", {"do": "enough"}))
@@ -210,7 +212,10 @@ class Name(unittest.TestCase):
             ("So, Sprocket, what does Sprocket say?", "Sprocket", "What does Sprocket say?"),
             ("Bill tomorrow. Baron Soot, can you hear me?", "Baron Soot", "Can you hear me?"),
         ):
-            self.assertEqual(ears.after_name(text, name), rest, text)
+            self.assertEqual(ears.after_names(text, [name]), rest, text)
+        his = looks.find_all("none")["cat"].names
+        for text in ("Hey Baron Soot, can you hear me?", "Hey Baron, can you hear me?", "Your Grumpiness, can you hear me?", "Hey, black cat. Can you hear me?"):
+            self.assertEqual(ears.after_names(text, his), "Can you hear me?", text)
 
     def test_names_in_letters_the_model_knows(self):
         for name, plain in (("Baron Soot", "BARON SOOT"), ("Åke Öst-2", "AKE OST"), ("O'Malley", "O'MALLEY"), ("猫", ""), ("  a  b ", "A B")):
@@ -301,7 +306,7 @@ class Heard(unittest.TestCase):
             one = ears.Ears(Path(home), "none", queue.Queue(), lambda **what: told.append(what))
             one.model = mock.Mock(text="", finish=lambda sound: next(texts))
             one.is_speech = mock.Mock(side_effect=lambda block: float(np.abs(block).max() > 0.1))
-            self.assertTrue(one.listen(blocks, "Baron Soot"))
+            self.assertTrue(one.listen(blocks, ["Baron Soot"]))
         self.assertEqual(told[-1], {"did": "heard", "text": "Make it blue."})
 
     def test_how_it_ends(self):
