@@ -57,6 +57,14 @@ const SHOWS: { value: Show; label: string }[] = [
   { value: 'bubbles', label: 'Bubbles only' },
   { value: 'silent thoughts', label: 'Silent thoughts' },
 ]
+const HIDES = [
+  { value: '5', label: 'After 5 minutes' },
+  { value: '15', label: 'After 15 minutes' },
+  { value: '30', label: 'After 30 minutes' },
+  { value: '60', label: 'After an hour' },
+  { value: '0', label: 'Never' },
+]
+const HIDE_AFTER = 15
 const SPEEDS = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5]
 
 /** The settings panel. */
@@ -293,6 +301,7 @@ const act = async ($: EngineInterface, doing: Doing, worn?: Avatar, session?: st
       at: (await $.clock.now()) / 1000,
       folder: avatar.folder,
       pid: Number(pid) || undefined,
+      hideAfter: (await read($, controls)).hideAfter ?? HIDE_AFTER,
       label: (await $.session.cwd()).split(/[\\/]/).at(-1),
     }
     const id = session ?? (await $.session.id())
@@ -611,6 +620,7 @@ const pickAvatar = async ($: EngineInterface, picked: string, to: Scope = 'sessi
   if (!now) return say($, 'This is how I sound now.')
   if (now.folder === before?.folder) {
     await $.fs.write(`${await speechFolder($)}/avatar-hidden.json`, 'false').catch(() => {})
+    await act($, 'hello')
     await summon($)
   }
   const hello = await lineFor($, 'hello')
@@ -991,6 +1001,17 @@ export const register: Register = (on, options) => {
             <Box flexDirection="column" gap="xs">
               <Select key="show" label="Show" options={SHOWS} value={show} onSelect={picked => pickShow($, picked as Show, to)} />
               {about('Silent thoughts: answers are spoken, thoughts only appear in a bubble. Right-click the avatar for his size and place.', 'show')}
+              <Select
+                key="hide"
+                label="Hides"
+                options={HIDES}
+                value={String(now.hideAfter ?? HIDE_AFTER)}
+                onSelect={async picked => {
+                  await change($, { hideAfter: Number(picked) }, to)
+                  await act($, 'idle')
+                }}
+              />
+              {about('When nothing happens in the session. He comes back by himself when something does.', 'hideAfter')}
             </Box>
           )}
         </Box>

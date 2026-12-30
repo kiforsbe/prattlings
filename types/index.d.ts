@@ -46,6 +46,8 @@ export type Controls = {
   /** The models that word answers and judge thoughts; without them, Haiku. */
   answerModel?: string
   thoughtModel?: string
+  /** Minutes without anything happening until the avatar hides; 0 is never. */
+  hideAfter?: number
   /** Speaking speed; without it, the one in the plugin's settings. */
   speed?: number
 }

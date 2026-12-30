@@ -104,6 +104,34 @@ class Avatars(unittest.TestCase):
         self.assertLessEqual(columns, avatar.COLUMNS)
 
 
+class Sleep(unittest.TestCase):
+    def test_he_hides_when_nothing_happens_for_a_while(self):
+        idle = {"doing": "idle", "at": 1000, "hideAfter": 15}
+        self.assertFalse(avatar.should_hide(1000 + 890, idle, 0))
+        self.assertTrue(avatar.should_hide(1000 + 910, idle, 0))
+        self.assertFalse(avatar.should_hide(1000 + 910, idle, 1500))  # touched or heard since
+        self.assertFalse(avatar.should_hide(9e9, {**idle, "hideAfter": 0}, 0))
+
+    def test_he_stays_while_claude_works_or_waits_for_an_answer(self):
+        for doing in ("working", "curious"):
+            self.assertFalse(avatar.should_hide(1000 + 1200, {"doing": doing, "at": 1000, "hideAfter": 5}, 0))
+            self.assertTrue(avatar.should_hide(1000 + 1900, {"doing": doing, "at": 1000, "hideAfter": 5}, 0))
+
+    def test_every_way_out_starts_in_his_place_and_ends_past_the_edge(self):
+        for by in avatar.LEAVES:
+            self.assertEqual(avatar.way_out(by, 0, -500), (0, 0))
+            if by != "sink":
+                self.assertEqual(avatar.way_out(by, 1, -500)[0], -500)
+        for name in NAMES:
+            look = avatar.load_avatar(Avatars.FOLDER / name)
+            self.assertIn(look["leaves"]["face"], look["poses"])
+
+    def test_he_dozes_before_he_hides(self):
+        poses = {"idle": {}, "asleep": {}}
+        self.assertEqual(avatar.pose_for(1000 + 250, poses, None, {"doing": "idle", "at": 1000, "hideAfter": 5})[0], "asleep")
+        self.assertEqual(avatar.pose_for(1000 + 250, poses, None, {"doing": "idle", "at": 1000, "hideAfter": 15})[0], "idle")
+
+
 class Pokes(unittest.TestCase):
     ROUNDS = [[{"say": "a"}, {"say": "b", "show": "spin"}], [{"say": "c"}]]
 

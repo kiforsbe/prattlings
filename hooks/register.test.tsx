@@ -11,7 +11,7 @@ const world = (
   on: On,
   { answer = LONG, haiku = 'All fixed. Want me to ship it?', tools = 0, isMuted = false, avatar = 'none', ownAvatars = {} as Record<string, string>, isOpen = true as boolean | undefined, window = 'front', presence = 'critical', aloud = 'off', hasHaiku = true, hasReasons = true, thinking = '', canOpen = true } = {},
 ) => {
-  const seen = { models: [] as string[], room: 0, files: {} as Record<string, string>, isOpen: false, added: [] as string[], warmed: [] as string[], doing: [] as string[], started: 0, settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
+  const seen = { hideAfter: -1, models: [] as string[], room: 0, files: {} as Record<string, string>, isOpen: false, added: [] as string[], warmed: [] as string[], doing: [] as string[], started: 0, settings: '{\n  "model": "opus"\n}\n', asked: 0, systems: [] as string[], prompt: '', sent: [] as { cmd: string; text?: string; voice?: string; mood?: string; avatar?: string; kind?: string }[] }
   const clock = mock.clock(on)
   mock.store(on, { controls: { isMuted, aloud, presence, hasHaiku, hasReasons, avatar }, avatars: ownAvatars })
   on('session.id', () => ({ value: 's1' }))
@@ -39,7 +39,10 @@ const world = (
   on('fs.write', (_, e) => {
     const written = e as unknown as { path: string; content?: unknown; data?: unknown; text?: unknown }
     const text = String(written.content ?? written.data ?? written.text)
-    if (written.path.endsWith('avatar-now-s1.json')) seen.doing.push(JSON.parse(text).doing)
+    if (written.path.endsWith('avatar-now-s1.json')) {
+      seen.doing.push(JSON.parse(text).doing)
+      seen.hideAfter = JSON.parse(text).hideAfter
+    }
     else if (written.path.endsWith('settings.json')) seen.settings = text
     else {
       const name = /avatar-(usual|voices|show|own-s1)\.json$/.exec(written.path)?.[1]
@@ -535,6 +538,9 @@ test('the panel changes everything the row does not show', async ($, on) => {
   expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', text: 'Testing.', avatar: 'C:/mod/avatars/robot' })
   await ui.select({ key: 'speed', value: '1.2' })
   expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', speed: 1.2 })
+  expect(await value('hide')).toBe('15')
+  await ui.select({ key: 'hide', value: '5' })
+  expect([await value('hide'), seen.hideAfter]).toEqual(['5', 5])
   await ui.select({ key: 'show', value: 'bubbles' })
   expect(JSON.parse(seen.files['own-s1']!)).toEqual({ voices: { robot: 'am_puck' }, show: 'bubbles' })
   expect([seen.files.voices, seen.files.show, seen.files.usual]).toEqual([undefined, undefined, undefined])

@@ -17,6 +17,7 @@ Notable changes to Spoken replies are recorded here.
 - The settings panel can give answers and thoughts to another Claude model than Haiku, and says what each costs.
 - Every setting can be global or for one session, which can be reset to the global ones.
 - The avatars' characters are much stronger: Haiku gets examples of how each one talks, and words spoken as written get a few of his own in front.
+- An avatar dozes off and leaves when nothing happens in his session, each in his own way, and comes back when something does. The time is in the settings, and his right-click menu can send him to sleep at once.
 - Plain voices can be picked in the Avatar menu, for each session.
 - Avatars are dragged with Ctrl held down, so that a click never shifts them.
 

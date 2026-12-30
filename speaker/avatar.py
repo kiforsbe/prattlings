@@ -34,6 +34,8 @@ CLEAR = "#ff00ff"  # this colour is see-through, and clicks go through it
 PAPER, CLOUD, INK, EDGE = "#f8ecd0", "#e6f0f6", "#2a1712", "#2a1712"
 COLUMNS, LINES, LINGER = 34, 4, 2.5
 SLEEPY_AFTER, WORK_ENDS = 600, 1800
+HIDE_AFTER = 15  # minutes without anything happening until he goes, unless the settings say otherwise
+LEAVES = {"sink": 0.9, "fly": 1.7, "stroll": 2.8, "bounce": 2.2}  # how he can go, and come, and how many seconds that takes
 STEP, SHOWN = 46, 5  # how far each head in a stack looks out behind the one before him, and how many do
 USUAL = {"x": None, "y": None, "size": None, "on_top": True, "through": False, "mirrored": False, "hanging": False}
 FORMAT = 1
@@ -87,7 +89,9 @@ def load_avatar(folder):
         when: [line for line in some if isinstance(line, dict) and isinstance(line.get("say"), str)]
         for when, some in lines.items() if isinstance(some, list)
     }
-    return {**look, "image": str(image), "pokes": pokes, "lines": lines}
+    leaves = look.get("leaves") if isinstance(look.get("leaves"), dict) else {}
+    leaves = {**leaves, "by": leaves.get("by") if leaves.get("by") in LEAVES else "sink"}
+    return {**look, "image": str(image), "pokes": pokes, "lines": lines, "leaves": leaves}
 
 
 def next_poke(poked, now, pokes, pick=random.choice):
@@ -145,15 +149,42 @@ def motion(kind, age):
     return 0, 0
 
 
+def way_out(by, gone, out):
+    """How far from his place he is, (across, down), when he is `gone` from 0 to 1 and the edge is `out` away."""
+    if by == "fly":
+        return round(out * gone ** 1.6), round(-230 * gone - 13 * math.sin(gone * math.pi * 10))
+    if by == "stroll":
+        return round(out * gone), -round(3 * abs(math.sin(gone * math.pi * 12)))
+    if by == "bounce":
+        return round(out * gone), -round(48 * abs(math.sin(gone * math.pi * 6)))
+    return 0, 0
+
+
+def minutes_until_hidden(state):
+    """0 is never."""
+    minutes = (state or {}).get("hideAfter", HIDE_AFTER)
+    return minutes if isinstance(minutes, (int, float)) and minutes >= 0 else HIDE_AFTER
+
+
+def should_hide(now, state, active):
+    """Whether nothing happened in his session for so long that he goes. `active`: when he last spoke or was touched."""
+    doing, since = (state or {}).get("doing", "idle"), float((state or {}).get("at", 0))
+    if doing in ("working", "curious") and now - since < WORK_ENDS:
+        return False
+    minutes = minutes_until_hidden(state)
+    return minutes > 0 and now - max(since, active) > minutes * 60
+
+
 def pose_for(now, poses, speech, state):
     """(name of the pose, since when). `speech`: (mood, start, end) of the latest sentence, or None."""
     if speech and now < speech[2] + LINGER:
         name, since = speech[0] or "idle", speech[1]
         return (name if name in poses else "idle"), since
     doing, since = (state or {}).get("doing", "idle"), float((state or {}).get("at", 0))
-    if doing == "working" and now - since > WORK_ENDS:
+    if doing in ("working", "curious") and now - since > WORK_ENDS or doing in ("hello", "worried") and now - since > 60:
         doing = "idle"
-    if doing == "idle" and now - max(since, speech[2] if speech else 0) > SLEEPY_AFTER:
+    hides = minutes_until_hidden(state) * 60
+    if doing == "idle" and now - max(since, speech[2] if speech else 0) > min(SLEEPY_AFTER, hides * 2 / 3 or SLEEPY_AFTER):
         doing = "asleep"
     return (doing if doing in poses else "idle"), since
 
@@ -268,11 +299,15 @@ class Crowd:
         """The heads that share his place."""
         return [h for h in self.heads.values() if h.look] if self.stacked else [head]
 
+    def rank(self, head):
+        """How far back in the stack he stands; those who sleep out of sight take no place."""
+        return [s for s in self.order if s == head.session or not self.heads[s].away].index(head.session)
+
     def arrange(self, heads=None):
         """Puts them where they belong, those in front last so that they cover the others."""
         for session in reversed(self.order):
             head = self.heads.get(session)
-            if head and head.look and (heads is None or head in heads):
+            if head and head.look and not head.away and (heads is None or head in heads):
                 head.settle()
                 if not self.hidden:
                     head.appear()
@@ -446,6 +481,9 @@ class Head:
         self.shows = voices.show(self.home, session)
         self.poked = self.later = None  # (round, line, when), and the words still to come
         self.recent, self.lifted_at, self.things, self.thing = {}, 0, None, None
+        # gone: 1 is out of sight, as he is at first, so that he makes an entrance; 0 is in his place.
+        self.gone, self.goes, self.out, self.shift = 1, False, 0, (0, 0)
+        self.away, self.dismissed, self.touched, self.lived = False, None, time.time(), time.time()
         self.breath_from = random.uniform(0, 3)  # so that a stack does not breathe in step
         self.canvas.bind("<Button-1>", self.grab)
         self.canvas.bind("<B1-Motion>", self.drag)
@@ -478,6 +516,7 @@ class Head:
         things = Path(folder) / str(look.get("things", ""))
         self.things = tk.PhotoImage(file=str(things)) if things.suffix == ".png" and things.is_file() else None
         self.folder, self.look, self.sheet, self.cells, self.drawn, self.poked, self.recent = folder, look, sheet, {}, None, None, {}
+        self.gone = 1
 
     def cell(self, row, column, part, hanging, mirrored):
         """The part of a cell that breathes, or the still part below it."""
@@ -507,7 +546,7 @@ class Head:
             x, y = self.root.winfo_screenwidth() - wide - 40, self.root.winfo_screenheight() - high - 60
         spot["x"], spot["y"] = min(max(x, left), left + across - wide), min(max(y, top), top + down - high)
         # Those behind the first in a stack look out from behind him, towards the middle of the screen.
-        rank = min(self.crowd.order.index(self.session), SHOWN) if self.crowd.stacked else 0
+        rank = min(self.crowd.rank(self), SHOWN) if self.crowd.stacked else 0
         self.place = (
             spot["x"] + self.crowd.side(spot, self) * rank * STEP * self.size,
             spot["y"] + (1 if self.hanging else -1) * rank * 6 * self.size,
@@ -526,8 +565,28 @@ class Head:
         self.x = shift + self.margin
         self.y = (self.bubble_high if self.above else 0) + self.margin
         window = max(self.bubble_wide, wide) + 2 * self.margin, self.bubble_high + high + 2 * self.margin
-        self.root.geometry("{}x{}{:+d}{:+d}".format(*window, self.place[0] - self.x, self.place[1] - self.y))
+        self.out = self.way_to_edge(wide)
+        self.root.geometry("{}x{}".format(*window))
+        self.put()
         self.drawn = None
+
+    def way_to_edge(self, wide):
+        """How far he must go to be off the screen, to the nearer side with no other screen behind it; 0 without one."""
+        x0, _, x1, _ = self.work_area({**self.spot, "x": self.place[0], "y": self.place[1]})
+        user32 = ctypes.windll.user32
+        left, across = user32.GetSystemMetrics(76), user32.GetSystemMetrics(78)
+        ways = [x0 - self.place[0] - wide - self.margin] if x0 - left < 200 else []
+        ways += [x1 - self.place[0] + self.margin] if left + across - x1 < 200 else []
+        return min(ways, key=abs) if ways else 0
+
+    def leaves_by(self):
+        return self.look["leaves"]["by"] if self.out else "sink"
+
+    def put(self):
+        """The window where he stands, or as far from there as he has gone."""
+        across, down = way_out(self.leaves_by(), self.gone, self.out)
+        self.shift = across, down * self.size
+        self.root.geometry("{:+d}{:+d}".format(self.place[0] - self.x + self.shift[0], self.place[1] - self.y + self.shift[1]))
 
     def grab(self, event):
         self.grabbed = event.x_root, event.y_root, self.spot["x"], self.spot["y"], False
@@ -546,7 +605,7 @@ class Head:
                 self.spot["y"] += down
                 for head in self.crowd.together(self):
                     head.place = head.place[0] + across, head.place[1] + down
-                    head.window.geometry("{:+d}{:+d}".format(head.place[0] - head.x, head.place[1] - head.y))
+                    head.put()
 
     def release(self, _):
         if self.grabbed and self.grabbed[4]:
@@ -560,6 +619,7 @@ class Head:
 
     def poke(self, now):
         """He feels it at once, with a sound; then come the words."""
+        self.dismissed, self.touched = None, now
         if self.pose and self.pose[0] == "asleep" and self.remark("woken", now):
             return
         poked = next_poke(self.poked, now, self.look["pokes"], lambda rounds: self.pick("poke", rounds))
@@ -632,6 +692,7 @@ class Head:
         menu.add_command(label=" · ".join(filter(None, (self.look["name"], label))), state="disabled")
         menu.add_separator()
         menu.add_command(label="Stop talking", command=self.stage.click)
+        menu.add_command(label="Send to sleep", command=self.dismiss)
         self.stacked = tk.BooleanVar(self.root, self.crowd.stacked)
         menu.add_checkbutton(
             label="Stack the avatars", variable=self.stacked, command=lambda: self.crowd.restack(not self.crowd.stacked),
@@ -668,7 +729,7 @@ class Head:
             label="Make him the default", variable=self.is_usual,
             command=lambda: usual.write_text(json.dumps(Path(self.folder).name if self.is_usual.get() else "none")),
         )
-        menu.add_command(label="Hide", command=self.crowd.hide)
+        menu.add_command(label="Hide all avatars", command=self.crowd.hide)
         menu.tk_popup(event.x_root, event.y_root)
 
     def voice_menu(self):
@@ -745,6 +806,10 @@ class Head:
 
     def hear(self, content, now):
         """A sentence of his begins, or (None) the talking stops."""
+        if content and content.get("kind") != "poke":
+            self.dismissed = None
+        if content:
+            self.touched = max(now, content["at"])
         finished = self.speech and now >= self.speech[2] - 0.3
         if content or not finished:
             self.content = content
@@ -766,11 +831,41 @@ class Head:
             self.thing = None
         if self.lingers and now > self.lingers:
             self.content, self.lingers = None, 0
-        if not self.look or self.crowd.hidden:
+        if not self.look or self.crowd.hidden or not self.rest(now):
             return
         if self.through and self.reachable != bool(ctypes.windll.user32.GetAsyncKeyState(0x11) & 0x8000):
             self.dress()
         self.draw(now)
+
+    def rest(self, now):
+        """Goes when nothing happens, and comes again when something does. False while he is away."""
+        passed, self.lived = min(0.1, max(0, now - self.lived)), max(now, self.lived)
+        if self.dismissed and float((self.state or {}).get("at", 0)) > self.dismissed:
+            self.dismissed = None
+        said_until = self.speech[2] if self.speech else 0
+        goes = now > max(self.dismissed + 3, said_until + 0.8) if self.dismissed else should_hide(now, self.state, max(self.touched, said_until))
+        if goes and self.away:
+            return False
+        self.goes, before = goes, self.gone
+        self.gone = min(1, max(0, self.gone + (passed if goes else -passed) / LEAVES[self.leaves_by()]))
+        if goes and self.gone == 1:
+            self.away = True
+            self.window.withdraw()
+            self.crowd.arrange()  # the others close up
+            return False
+        if self.away:
+            self.away, self.drawn = False, None
+            self.crowd.arrange()
+        if self.gone != before:
+            self.put()
+        return True
+
+    def dismiss(self):
+        """Says good night and goes, until something happens in his session."""
+        self.stage.click()
+        self.crowd.saying = None
+        self.remark("goodnight", time.time())
+        self.dismissed = time.time()
 
     def appear(self):
         self.root.deiconify()
@@ -789,6 +884,12 @@ class Head:
     def draw(self, now):
         poses = self.look["poses"]
         name, since = pose_for(now, poses, self.speech, self.state)
+        if self.dismissed and "asleep" in poses and now > max(self.dismissed + 2.2, self.speech[2] if self.speech else 0):
+            name, since = "asleep", self.dismissed
+        moves = 0 < self.gone < 1
+        if moves and not (self.speech and now < self.speech[2]):  # on his way
+            face = self.look["leaves"].get("face", "asleep") if self.goes else "hello"
+            name, since = face if face in poses else "idle", 0
         if (name, since) != self.pose:
             self.pose, self.pose_since = (name, since), now
         pose, age = poses[name], now - self.pose_since
@@ -813,6 +914,10 @@ class Head:
         mirrored = self.mirrored != (show == "spin" and int(since_poke / 0.13) % 2 == 1)
         bits = poke.get("bits") if show and poke.get("bits") in BITS else None
         text = bubble_lines(self.content["text"], said) if self.content and said and self.shows != "voice" else None
+        if self.leaves_by() == "sink":
+            down += round(self.gone ** 2 * (self.look["cell"][1] + 14))
+        elif moves:  # he looks where he goes
+            mirrored = (self.out < 0) == self.goes
         frame = row, int(talking), breath, across, down, hanging, mirrored, bits and int(since_poke * 20), repr(text)
         if frame == self.drawn:
             return
