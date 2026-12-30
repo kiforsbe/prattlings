@@ -204,7 +204,7 @@ const start = async ($: EngineInterface): Promise<Child> => {
     argv: [`${folder}/venv/Scripts/python.exe`, '-u', `${root}/speaker/speaker.py`, folder],
   })
   child = token
-  void listen($, token)
+  aside($, listen($, token))
   return token
 }
 
@@ -227,6 +227,11 @@ const send = ($: EngineInterface, message: Record<string, unknown> | null) => {
     }
   })
   return sends
+}
+
+/** Work nobody waits for. It may still be going when the plugin is unloaded, and then fails: that goes to the log. */
+const aside = ($: EngineInterface, work: Promise<unknown>) => {
+  work.catch(error => note($, `aside: ${error}`))
 }
 
 /** The avatar this session uses, or none. */
@@ -423,7 +428,7 @@ const ponder = async ($: EngineInterface) => {
     note($, `no thought: ${error}`)
   } finally {
     isPondering = false
-    if (hasNote) void ponder($)
+    if (hasNote) aside($, ponder($))
   }
 }
 
@@ -493,7 +498,7 @@ export const register: Register = (on, options) => {
     await update($, controls, () => ({ ...DEFAULTS, ...saved, avatar }))
     await findAvatars($)
     await act($, 'hello')
-    void summon($)
+    aside($, summon($))
     const summaries = await $.settings.read({ key: 'showThinkingSummaries' })
     await update($, hasSummaries, () => summaries === true)
     return started
@@ -509,13 +514,13 @@ export const register: Register = (on, options) => {
     if (!e.isMeta) {
       lastMessage = e.text
       owesReply = true
-      void hush($)
+      aside($, hush($))
       // Load the voice while Claude is thinking, so that it is ready for the answer.
       if (!(await read($, controls)).isMuted) {
         const avatar = await wornAvatar($)
-        void send($, { cmd: 'warm', voice: await voiceOf($, avatar), avatar: avatar?.folder })
+        aside($, send($, { cmd: 'warm', voice: await voiceOf($, avatar), avatar: avatar?.folder }))
       }
-      void act($, 'working').then(() => summon($))
+      aside($, act($, 'working').then(() => summon($)))
     }
     return next(e)
   })
@@ -564,11 +569,11 @@ export const register: Register = (on, options) => {
         opening += chunk.text
       }
       wasThinking = chunk.kind === 'thinking'
-      if (chunk.kind === 'tool') void speakNote()
+      if (chunk.kind === 'tool') aside($, speakNote())
       if (chunk.kind === 'thinking') {
         thinking = (thinking + chunk.text).slice(-6000)
         fresh = (fresh + chunk.text).slice(-6000)
-        if (hasThinkingFeatures) void ponder($)
+        if (hasThinkingFeatures) aside($, ponder($))
         // Lines written between steps can arrive as thinking; real thinking arrives with no text.
         else opening += chunk.text
       }
@@ -577,40 +582,40 @@ export const register: Register = (on, options) => {
     const isAnswer = isMain && result.stopReason !== null && result.toolUses.length === 0
     if (isAnswer) {
       owesReply = false
-      void act($, 'idle')
+      aside($, act($, 'idle'))
     }
     if (isAnswer && result.answer.trim() && mine === round) {
       await update($, lastReply, () => result.answer)
-      void speakReply($, result.answer)
+      aside($, speakReply($, result.answer))
     } else if (isMain && result.toolUses.length > 0) {
-      void speakNote()
+      aside($, speakNote())
     }
     return result
   })
 
   on('turn.complete', ($, e, next) => {
-    if (e.agentId === undefined && e.isAborted) void hush($)
-    if (e.agentId === undefined && e.reason !== 'answer') void act($, e.isAborted ? 'idle' : 'worried')
+    if (e.agentId === undefined && e.isAborted) aside($, hush($))
+    if (e.agentId === undefined && e.reason !== 'answer') aside($, act($, e.isAborted ? 'idle' : 'worried'))
     return next(e)
   })
 
   // A question or a permission prompt always waits on the person, so it needs no judging.
   on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
-    if (e.agentId === undefined) void sayWaiting($, clean(e.questions.map(({ question }) => question).join('\n')))
+    if (e.agentId === undefined) aside($, sayWaiting($, clean(e.questions.map(({ question }) => question).join('\n'))))
     isAsking = true
-    if (e.agentId === undefined) void act($, 'curious')
+    if (e.agentId === undefined) aside($, act($, 'curious'))
     try {
       return await next(e)
     } finally {
       isAsking = false
-      if (e.agentId === undefined) void act($, 'working')
+      if (e.agentId === undefined) aside($, act($, 'working'))
     }
   })
 
   on('session.state', ($, e, next) => {
     if (e.waitingFor === 'permission prompt' && !isAsking) {
-      void act($, 'curious')
-      void sayWaiting($, 'I need your permission to continue.')
+      aside($, act($, 'curious'))
+      aside($, sayWaiting($, 'I need your permission to continue.'))
     }
     return next(e)
   })
