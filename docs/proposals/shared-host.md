@@ -1,0 +1,619 @@
+# Proposal: a shared host that any program can use
+
+> **Draft, nothing here is built.** It describes how [the architecture](../../ARCHITECTURE.md) would
+> look if programs other than Claude could show an avatar and speak. Parts marked **new**, **changed**
+> or **gone** are compared with version 0.3 and its unreleased changes.
+
+- [Why](#why)
+- [Overview](#overview)
+- [Clients and sessions](#clients-and-sessions)
+- [Who does what](#who-does-what)
+- [The web service](#the-web-service)
+- [The protocol](#the-protocol)
+- [Three clients](#three-clients)
+- [Listening](#listening)
+- [Inside the host](#inside-the-host)
+- [The life of a session](#the-life-of-a-session)
+- [Settings](#settings)
+- [Security](#security)
+- [When something fails](#when-something-fails)
+- [The way there](#the-way-there)
+- [Open questions](#open-questions)
+
+## Why
+
+| Today | With a host |
+|---|---|
+| Every session loads its own voice model: about 300 MB each with a human voice | One model, 300 MB in all |
+| Sessions take turns through a lock file, in no particular order | One queue, first come first served |
+| Four private channels: command lines, state files, shared memory and a lock | One protocol, the same for everybody |
+| Only a Claude Code session can have an avatar | Any program can open sessions, each with an avatar and settings of its own |
+| A client must know folders, file names and voices | A client knows the name of an avatar |
+| A crashed session is found by looking for its process | The connection breaks, and the avatar leaves |
+
+## Overview
+
+```mermaid
+flowchart TB
+    subgraph clients["Clients: what to say, and when"]
+        plugin["Claude Code session<br/>«plugin» register.tsx"]
+        tool["speak<br/>«command line» <b>new</b>"]
+        other["Any other program<br/>in any language <b>new</b>"]
+    end
+    model["Claude model"]
+    connect["«relay» connect.py <b>new</b><br/>one for each session"]
+    subgraph shared["Shared: how it sounds and looks"]
+        host["«program» host.py <b>new</b><br/>connections, turns, voice"]
+        avatar["«program» avatar.py <b>changed</b><br/>draws the characters"]
+        files[("~/.claude-speech<br/>choices and avatars")]
+    end
+    sound(["Sound"])
+    desk(["Desktop"])
+
+    plugin <-->|"words it"| model
+    plugin <-->|"JSON lines"| connect
+    connect <-->|"web service"| host
+    tool <-->|"web service"| host
+    other <-->|"web service"| host
+    host <-->|"JSON lines"| avatar
+    host <--> files
+    host --> sound
+    avatar --> desk
+```
+
+The host is the only one that plays sound and the only one that writes the shared choices. The avatar
+program stays separate, so that making speech never makes the pictures stutter, and a fault in one
+does not take the other along. The host starts it and talks to it directly, through its input and output,
+because it is the one program that sees the text of every session.
+
+The relay exists because a Claude Code plugin can start programs but not hold a connection open itself. It
+passes lines on, and starts the host when there is none.
+
+## Clients and sessions
+
+A **client** is a program that connects. A **session** is something it wants to be represented by: one
+avatar or voice, with its own settings, state and place in the queue. This is the host's own idea of a
+session; a Claude Code session is just one thing that can be represented by one.
+
+```mermaid
+flowchart LR
+    subgraph c1["Client: Claude Code"]
+        a1["website"]
+        a2["spokenreplies"]
+    end
+    subgraph c2["Client: backup tool"]
+        b1["nightly"]
+    end
+    subgraph c3["Client: agent runner"]
+        d1["researcher"]
+        d2["writer"]
+    end
+    subgraph host["Sessions in the host"]
+        h1["Quill, Hoot-talk<br/>working"]
+        h2["Baron Soot, human voice<br/>asleep"]
+        h3["Sprocket, bubbles only<br/>idle"]
+        h4["Biscuit<br/>waiting"]
+        h5["only a voice, no avatar<br/>speaking"]
+    end
+    a1 --> h1
+    a2 --> h2
+    b1 --> h3
+    d1 --> h4
+    d2 --> h5
+```
+
+- **One client, many sessions.** A program that runs several agents can give each its own avatar over
+  one connection. Most clients have one session.
+- **One name, several connections.** Every Claude Code session runs its own plugin, so each connects by
+  itself, all as `Claude Code`. To the host they are one client with several sessions.
+- **A session has a key**, chosen by the client: a Claude Code session's id, or simply `nightly`. Client
+  and key together name the session, so two programs can both have a `main`.
+- **A session is remembered.** What the person chose for it is found again when the same key is opened
+  another time. So the backup tool is Sprocket every night, once you made it so.
+- **A session outlives a short break.** When the connection breaks, it waits ten seconds for its client
+  to come back before the avatar leaves.
+
+| Belongs to | What |
+|---|---|
+| Client | Name, connection, whether it is muted |
+| Session, while it is open | Label, what is going on (`doing`), sentences waiting to be spoken |
+| Session, remembered | Avatar, voice, speed, show, hides, place when the stack is split |
+| All sessions | The global settings, and the stack |
+
+## Who does what
+
+| Task | Today | Proposed |
+|---|---|---|
+| Is this worth saying? How to word it? | plugin | the client |
+| Is the person looking? (When, In view) | plugin | the client |
+| Thoughts, notes, models, costs | plugin | plugin only |
+| Text to sound, mouth movements | each session's `speaker.py` | **host** |
+| Whose turn it is | `speaking.lock` | **host** |
+| Which voice an avatar has | files, read by three programs | **host** |
+| An avatar's own lines: hello, good night | plugin and `avatar.py` | **host** |
+| Drawing, stacking, dragging, pokes, menu | `avatar.py` | `avatar.py` |
+
+| Part | Change |
+|---|---|
+| `host/host.py` | **new**: accepts connections and ties the rest together |
+| `host/turns.py` | **new**: the queue |
+| `host/speech.py` | **changed**: today's `speaker.py`, with one queue instead of one process for each session |
+| `host/listen.py` | **new**: the microphone, and speech to text with Moonshine or Parakeet |
+| `host/avatars.py` | **changed**: finds avatars and picks their lines, now in the plugin and in `avatar.py` |
+| `host/web.py` | **new**: the web service, and who may use it |
+| `host/connect.py`, `host/speak.py` | **new**: the relay and the command line |
+| `bleep.py`, `voices.py`, `thing.py`, `window.py`, `avatars/` | as they are |
+| `stage.py`, `speaking.lock`, `avatar-now-*.json` | **gone**: the host tells `avatar.py` directly |
+
+## The web service
+
+Every client reaches the host the same way: through a small web service on this computer, at
+`http://127.0.0.1:47800/v1/`. Nearly every language can use it as it is, it can be tried with `curl`,
+and it is not tied to Windows. There is no key to copy and nothing to set up.
+
+| Request | Does |
+|---|---|
+| `POST /v1/say` | Everything in one: opens the session, speaks, and closes it after the last word |
+| `POST /v1/connect` | Takes a `hello`. The answer stays open and carries the host's events, one JSON object to a line. While it is open, the client is connected |
+| `POST /v1/messages` | One message of the protocol, or a list of them |
+| `GET /v1/avatars` | The installed avatars, with their characters |
+
+```powershell
+curl.exe http://127.0.0.1:47800/v1/say --json '{"client": "backup tool", "session": "nightly", "avatar": "robot", "text": "The backup is done."}'
+```
+
+A program that only announces things needs `say` and nothing else. One that wants to be present, show
+what it is doing and hear about clicks uses `connect` first. The first event is `welcome`, with a long
+random `connection`. The client sends it along with its `messages`, as `Authorization: Bearer …`. Only
+that connection can control the sessions it opened, and only it hears about them.
+
+Everything that does something is a `POST` with JSON, never a `GET`. [Security](#security) says why.
+
+### Finding the host
+
+The port is 47800. If that is taken, the host uses the next free one. It writes the one it got to
+`~/.claude-speech/host.json` and removes the file when it ends:
+
+```json
+{"protocol": 1, "port": 47800, "pid": 12345, "panel": "…"}
+```
+
+`panel` is for the settings panel only: see [Security](#security). The relay and `speak` read this file
+and start the host when there is none. A simple script can use the usual port and leave the file alone.
+
+## The protocol
+
+JSON objects in UTF-8, both ways. A client connects once, says who it is, and opens as many sessions as
+it needs.
+
+### From the client
+
+| Message | Fields | Meaning |
+|---|---|---|
+| `hello` | `protocol`, `client` | Always first, in `connect`: who is connecting |
+| `open` | `session`, `label`, `avatar`, `voice`, `show`, `listens`, … | Opens a session under this key. With `listens`, a click on the avatar starts [listening](#listening). The settings are suggestions: what the person chose for this session goes before them |
+| `state` | `session`, `doing` | `idle`, `working`, `background`, `waiting` or `failed` |
+| `say` | `session`, `id`, `text`, `mood`, `kind` | Joins the queue. `kind` is `speech` or `thought` |
+| `remark` | `session`, `occasion` | One of the avatar's own lines: `hello`, `start`, `permission`, `goodnight` |
+| `stop` | `session` | Drops everything this session has said or is saying |
+| `choose` | `session`, `scope`, and any of `avatar`, `voice`, `show`, `speed`, `hideAfter` | The person changed a setting in the client, for this session or for all. For all: the settings panel only |
+| `reset` | `session` | The session follows the global settings again |
+| `close` | `session` | The avatar says good night and goes. What was chosen is kept |
+| `allow`, `mute` | `site` or `client`, `on` | Lets a website in, or silences a program. The settings panel only |
+
+### From the host
+
+| Event | Fields | Meaning |
+|---|---|---|
+| `welcome` | `protocol`, `connection`, `avatars` | The client is known; these avatars are installed |
+| `opened` | `session`, `avatar`, `character`, `settings` | The session is there. `character` holds the avatar's `manner` and `examples`, for clients that word things with a model of their own |
+| `speaking` | `session`, `id` | This sentence begins |
+| `done` | `session`, `id`, `how` | `spoken`, `read` (bubble only), `stopped` or `failed` |
+| `clicked` | `session` | The person clicked the avatar to stop him |
+| `heard` | `session`, `text` | What the person said to this avatar. Only for sessions opened with `listens` |
+| `settings` | `session`, what changed, `character` | Something was changed in his menu or for all sessions. With another avatar comes another character |
+| `blocked` | `site` | A website was refused. The settings panel only |
+| `error` | `session`, `code`, `message` | The last message was refused, and why |
+
+A client with a single session may leave `session` out everywhere after `open`. A whole conversation
+can be this short, the first in `connect` and the rest in `messages`:
+
+```json
+{"cmd": "hello", "protocol": 1, "client": "backup tool"}
+{"cmd": "open", "session": "nightly", "label": "Nightly backup", "avatar": "robot"}
+{"cmd": "say", "id": 1, "text": "The backup is done.", "mood": "proud"}
+{"cmd": "close"}
+```
+
+Unknown fields are ignored and unknown messages answered with `error`, so that both sides can grow. A
+new `protocol` number is only for changes that break this.
+
+### How it maps to today
+
+| Today | Proposed |
+|---|---|
+| Start `speaker.py`; write `avatar-now-<session>.json` | `hello`, then `open` with the Code session's id as key |
+| Write that file again | `state` |
+| `say` with voice, bleep numbers and the avatar's folder | `say` with text and mood; the host knows the rest |
+| `warm` | not needed: `state: working` tells the host that speech is likely |
+| `log` | stays in the client |
+| `avatar-own-<session>.json`, and the plugin's store | The host's memory of the session |
+| Session gone when its process is | Session gone when the connection breaks, or on `close` |
+| `Stage.show()`, `Stage.click()` | host and `avatar.py`: `show` and `click`, between those two only |
+
+## Three clients
+
+### A script, with no model at all
+
+```powershell
+speak --session nightly --avatar robot --mood proud "The backup is done."
+```
+
+The command connects, opens the session, speaks and closes it. The next night `nightly` looks and
+sounds as you left it.
+
+### A program with a model of its own
+
+```mermaid
+sequenceDiagram
+    participant P as Program
+    participant L as Its own model
+    participant H as host.py
+    participant A as avatar.py
+
+    P->>H: hello (client: build watcher)
+    H-->>P: welcome
+    P->>H: open (session: main, avatar: owl)
+    H->>H: remembered choices, then suggestions, then global
+    H->>A: Quill appears
+    H-->>P: opened, with Quill's character
+    P->>H: state: working
+    H->>A: working
+    P->>L: result + Quill's character
+    L-->>P: "One gathers the build has passed."
+    P->>H: say (id 1, mood: proud)
+    H->>H: waits for its turn
+    H->>A: show: sentence, letters, mouth
+    H-->>P: speaking (id 1)
+    H-->>P: done (id 1, spoken)
+    P->>H: close
+    H->>A: good night, and off he goes
+```
+
+### Claude
+
+The plugin keeps everything that makes it more than a loudspeaker: the first line at once, notes and
+thoughts, When, the choice of models and the settings panel. Only its last step changes, from its own
+speech program to the relay. Each Code session is one client session, with the Code session's id as its
+key, so it keeps its avatar when you come back to it.
+
+```mermaid
+sequenceDiagram
+    participant C as Claude Code
+    participant R as register.tsx
+    participant M as Claude model
+    participant H as host.py
+
+    C->>R: prompt.submit
+    R->>H: stop, state: working
+    C->>R: turn.step
+    R->>R: note or answer? in view?
+    R->>M: answer + character from opened
+    M-->>R: [feeling] sentence, one by one
+    R->>H: say, for each sentence
+    C->>R: classic.Stop
+    R->>H: state: idle or background
+```
+
+## Listening
+
+Click an avatar and talk to him, and what you said lands in the message box of the session he belongs
+to. The host does the listening, so the microphone and the model are there once, whatever the client.
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant A as avatar.py
+    participant H as host.py
+    participant R as register.tsx
+    participant B as Message box
+
+    You->>A: click
+    A->>H: click
+    H->>H: all avatars fall silent
+    H->>A: listening
+    You->>H: speech, through the microphone
+    H->>H: a pause, or another click
+    H->>A: what he heard, in his bubble
+    H-->>R: heard, for this session only
+    R->>B: added after what is there
+    alt The box is not open
+        R->>R: keeps it until the session is
+    else You chose to send at once
+        R->>R: sends it as a prompt
+    end
+```
+
+### What a click does
+
+| Click | Avatar of a session that listens | Any other avatar |
+|---|---|---|
+| While he talks | Stops him, and starts listening | Stops him |
+| While he listens | Finishes | |
+| Otherwise | Starts listening | Teases him, as today |
+| **Shift** and click | Teases him | Teases him |
+
+He also finishes after a second and a half of silence, gives up when nothing is said for eight seconds,
+and never listens for more than two minutes. A right-click throws away what was said.
+
+### Two models
+
+| | Moonshine Small | Parakeet v3 |
+|---|---|---|
+| Languages | English | 25 European ones, Swedish among them |
+| Size | 123 million parameters | About 660 MB to download |
+| Errors in 100 words, by its makers | 7.8 | 15 in Swedish; about 7 in English on a public list |
+| Text appears | While you talk | When you have finished |
+| Runs with | `moonshine-voice`, 17 MB | `onnx-asr`, on the libraries the voice uses already |
+| License | MIT | CC-BY-4.0: NVIDIA must be named in the notices |
+
+Both sit behind one `Listener`, so the rest of the host does not know which one is at work. **Listens
+with** in the settings panel chooses between them, for all sessions; Moonshine is the default. A model is
+downloaded the first time it is chosen, after the panel has said how large it is. It is loaded at the
+first click, and let go after five quiet minutes like the voice. How much memory each takes, and how well
+each understands you, has to be measured before this is built.
+
+### Into the message box
+
+Every session runs its own plugin, and a plugin can only write in its own session's box. So the text
+cannot end up in the wrong one. What is there already stays, and the new text is added after it.
+
+| The app answers | What the plugin does |
+|---|---|
+| Filled | Nothing more. You read it, correct it and press Enter |
+| No box, or a question is in the way | Keeps the text and tries again when the session is opened or the question is gone. Until then the bubble says that it is waiting |
+| No answer | The text may have landed all the same, so it looks in the box before it tries again |
+
+**When heard** in the settings panel is **Fill in** by default. **Send** skips the box, for talking to
+Claude without changing windows; mistakes are then sent as well. What the app answers for a session in
+the background has not been tried yet.
+
+## Inside the host
+
+```mermaid
+classDiagram
+    direction LR
+    class Host {
+        +clients : Client[]
+        +accept()
+        +retire()
+    }
+    class WebService {
+        -port : int
+        -allowedSites : string[]
+        +may_enter(request) bool
+    }
+    class Client {
+        +name : string
+        -connection : string
+        +isPanel : bool
+        +isMuted : bool
+        +receive(message)
+        +send(event)
+    }
+    class Session {
+        +key : string
+        +label : string
+        +doing : string
+        +say(text, mood, kind)
+        +stop()
+        +close()
+    }
+    class Settings {
+        +avatar, voice : string
+        +speed, hideAfter : number
+        +show : string
+    }
+    class Memory {
+        +all : Settings
+        +of(client, key) Settings
+        +choose(session, scope, change)
+        +reset(session)
+    }
+    class Turns {
+        -waiting : Session[]
+        -holder : Session
+        +add(session, sentence)
+        +next() Sentence
+        +drop(session)
+    }
+    class Speech {
+        +make(sentence) Sound
+        +play(sound)
+    }
+    class Listener {
+        <<interface>>
+        +hear(sound) string
+    }
+    class Moonshine
+    class Parakeet
+    class Avatars {
+        +find(name) Avatar
+        +line(avatar, occasion) Line
+    }
+    class Screen {
+        +show(session, sentence)
+        +on_click(session)
+    }
+    Host *-- WebService : lets clients in
+    Host *-- "*" Client
+    Client *-- "*" Session
+    Session --> Settings : what counts
+    Memory *-- "*" Settings : one for all, one for each session
+    Host *-- Memory
+    Host *-- Turns
+    Host *-- Speech
+    Host *-- Listener
+    Listener <|.. Moonshine
+    Listener <|.. Parakeet
+    Host *-- Avatars
+    Host *-- Screen : avatar.py
+    Turns --> "*" Session : whose turn
+```
+
+- **Turns.** Sessions speak in the order they asked, whichever client they belong to. A session keeps
+  its turn for a moment between sentences, as today, so that an answer is not cut in two.
+- **Speech.** One sentence is played while the next one is made. The voice model is loaded when a
+  human voice is first needed, and let go after five quiet minutes.
+- **Lifetime.** The first client starts the host. It ends five minutes after the last one has gone.
+
+## The life of a session
+
+```mermaid
+stateDiagram-v2
+    [*] --> Open : open
+    state Open {
+        [*] --> Quiet
+        Quiet --> Queued : say
+        Queued --> Speaking : its turn
+        Speaking --> Queued : more to say
+        Speaking --> Quiet : done, clicked or stop
+        Queued --> Quiet : stop
+    }
+    Open --> Missing : the connection breaks
+    Missing --> Open : opened again within 10 seconds
+    Missing --> Remembered : too late, the avatar leaves
+    Open --> Remembered : close, he says good night
+    Remembered --> Open : open with the same key
+    Remembered --> [*] : not opened for 90 days
+```
+
+What the avatar shows while the session is open, from working to asleep, stays as it is today. A
+session whose avatar has wandered off is still open: he comes back when something happens.
+
+## Settings
+
+For each setting, the first of these that has one counts:
+
+1. what the person chose for this session, in the client or in the avatar's menu
+2. what the client suggested in `open`
+3. what the person chose for all sessions
+
+So a program can come with a fitting avatar, but never takes a choice away from you.
+
+| Setting | Kept by |
+|---|---|
+| Avatar, voice, speed, show, hides | host: for all, and for each session |
+| Listens with | host: for all |
+| Replies, Thoughts, When, When heard, models | plugin: they mean nothing to other programs |
+
+The plugin's settings panel looks the same. It sends `choose` and `reset` instead of writing files,
+and hears `settings` when something changes in an avatar's menu. Programs without a panel need none:
+the right-click menu has everything that belongs to a session.
+
+## Security
+
+The host can speak a text and show an avatar. The worst a stranger could do is make one say something
+silly, or cover a corner of the desktop. The rules are meant for that: programs just work, and what
+has no business here is kept out without asking you anything.
+
+| Who | What happens |
+|---|---|
+| Programs and scripts on this computer | They just work |
+| Websites | Refused, without a question. The settings panel lists the last ten, and you can allow one |
+| Other computers | They cannot connect: the host listens on `127.0.0.1` only |
+| A program that bothers you | **Mute this session** or **Mute this program**, in the avatar's menu |
+
+### Websites
+
+The browser runs on this computer, so a page you visit can make it send requests to the host. Three
+checks stop that:
+
+1. **Where it comes from.** A browser adds the site to such a request, as `Origin`. The host refuses any
+   request with one, `null` included, unless you allowed that site. It also refuses what the browser
+   marks as coming from another site in `Sec-Fetch-Site`.
+2. **What it asks for.** Browsers leave `Origin` out of some `GET` requests, such as for pictures. That
+   is why a `GET` never does anything here, and a `POST` must say it is `application/json`.
+3. **Which address it uses.** A site can make its own name point to this computer. The host answers only
+   to `127.0.0.1` and `localhost`, with its own port.
+
+An allowed site is shown by its address, whatever it calls itself, and can do no more than any other
+client. The browser may still ask for permission of its own, or refuse.
+
+### Clients among themselves
+
+- **Each has its own sessions.** The random `connection` keeps others from controlling them or hearing
+  their events. A session that is connected cannot be opened by another connection.
+- **The text goes to one place.** Only `avatar.py` is sent what is said, and the host starts it itself.
+- **Settings for all are for the settings panel.** So are `allow` and `mute`. The relay proves that it
+  speaks for the panel with `panel` from `host.json`, a random value made at each start. You never see
+  it.
+- **There are limits**: 8 open sessions to a client and 16 in all, 20 waiting sentences to a session,
+  30 `say` a minute to a client that only uses `/v1/say`, 2000 letters to a text and 64 KB to a request.
+- **Text is only spoken and shown.** The host has no model, opens no file a client names and runs
+  nothing it is sent.
+- **Nothing secret is logged**: neither `connection` nor `panel` is written to `speech.log`.
+
+### The microphone
+
+- **Only your click opens it.** There is no message that starts listening, so no program can do it
+  through the host.
+- **You can see it.** The avatar shows that he listens for as long as it is open, and Windows shows its
+  own microphone sign.
+- **The sound stays here.** It is turned into text on this computer, kept in memory only, and gone
+  afterwards. The text is not written to `speech.log`.
+- **The text goes to one session**, the one whose avatar you clicked. A website cannot open a session
+  that listens, even when it is allowed.
+
+### What this does not stop
+
+- **Any program on this computer can make an avatar speak**, and can give a false name. It could play
+  sounds and open windows anyway. With a false name it can find out which look and voice you gave that
+  program's session, nothing more.
+- **A program under your own account can read `host.json`**, and so change the settings for all. It
+  could change the files themselves too.
+- **On a shared computer, somebody else who is logged in can reach the host** as well. If the port is
+  free, they could even run something there that poses as the host. If that ever matters, a required key
+  can be added without changing the messages.
+
+## When something fails
+
+| Fault | What happens |
+|---|---|
+| The host ends | Relays start it again and open their sessions once more; sentences that were waiting are lost |
+| `avatar.py` ends | The host starts it again; the voice goes on |
+| A client crashes | Its sessions wait ten seconds, then their sentences are dropped and their avatars leave |
+| A client opens a key that is still connected | `error`. After a reload the old connection breaks at once, so the relay tries again for a few seconds and gets it |
+| A client is newer than the host | `error` with the versions known; the relay asks the host to retire, which it does after the sentence |
+| The port is taken | The host uses the next free one and writes it to `host.json` |
+| There is no microphone, or Windows does not allow it | The avatar says so, and which Windows setting it is |
+| Nothing was understood | He says so in his own way, and nothing is filled in |
+| The session ends with text still waiting | The text is lost, as an unsent draft would be; it was shown in the bubble |
+| `host.json` is left over from a host that crashed | Its `pid` is gone or nobody answers; the client starts the host again |
+| Two hosts start at once | A lock file lets one through; the other leaves. The port cannot decide this, since the second would just take the next one. The host also asks Windows for the port for itself alone, which Python's web server does not do by default |
+
+## The way there
+
+| Step | What | What you notice |
+|---|---|---|
+| 1 | `host.py` with clients and sessions, the web service with all its checks, `turns.py` and the relay; the plugin speaks through them. `avatar.py` keeps reading `Stage` and the state files, which the host now writes | Less memory, orderly turns |
+| 2 | The host talks to `avatar.py` directly; `stage.py` and the state files go | Nothing |
+| 3 | `/v1/say`, `speak`, a guide to the protocol, a small example in Python and one in Node, muting, and allowing websites. Until then every website is refused | Other programs have avatars |
+| 4 | Listening: measure both models, then `listen.py`, the click, `heard`, and the two settings | You can talk to Claude through his avatar |
+
+Each step can be released and undone by itself. The tests for today's behavior stay, and a set of
+recorded conversations tests the protocol from both sides.
+
+## Open questions
+
+1. **Can something urgent go first?** The draft says no: first come, first served. A client could mark
+   a sentence as urgent, but then everything is urgent before long.
+2. **May a client bring its own avatar?** The draft only allows avatars that are installed, so nobody
+   shows pictures you did not choose.
+3. **Should new programs be allowed at once, or ask first?** The draft allows them and lets you mute.
+4. **How many avatars are too many?** Many open sessions could fill the desktop. The draft counts on
+   idle ones leaving; a client could also open a session with only a voice.
+5. **Is this still "Spoken replies"?** The host would work without Claude, so it could become a
+   project of its own, with the plugin as its first client.
+6. **Is a click right for listening?** It takes the place of teasing for Claude's avatars. The draft moves
+   that to Shift and click; it could also be the other way around.
