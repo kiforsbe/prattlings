@@ -13,6 +13,7 @@ import numpy as np
 from test_host import ROOT, Program, Served, sessions
 
 import ears
+import listening  # noqa: E402
 import looks
 import models
 import names
@@ -147,7 +148,9 @@ class Called(Talked):
         self.call("Baron Soot")
         self.host.calling.heard({"did": "sound", "data": "AAAA"})
         self.assertEqual([c.args[0] for c in sent.call_args_list], [{"do": "listen", "names": looks.find_all(self.home)["cat"].names}, {"do": "sound", "data": "AAAA"}])
-        self.assertTrue(self.ear()["was_called"])
+        self.assertEqual(self.ear(), "never")  # not before it is certain
+        self.host.listening.heard({"did": "hearing", "level": 0.2, "text": "Run"})
+        self.assertTrue([m["ear"] for m in self.screen.told if m["do"] == "ear"][0]["was_called"])
         self.host.listening.heard({"did": "heard", "text": "Run the tests."})
         self.assertEqual(self.me.wait("heard")["text"], "Run the tests.")
         self.assertEqual(self.names[-1], {"do": "enough"})
@@ -159,7 +162,16 @@ class Called(Talked):
         self.call("Baron Soot")
         self.host.listening.heard({"did": "nothing"})
         time.sleep(0.3)
-        self.assertEqual((self.ear(), [m for m in self.screen.told if m["do"] == "words"]), (None, []))
+        self.assertEqual((self.ear(), [m for m in self.screen.told if m["do"] == "words"]), ("never", []))
+
+    def test_a_mistake_interrupts_nobody(self):
+        self.me("open", avatar="cat", listens=True)
+        self.me("say", id=1, text="This is a long story about a mouse. " * 4)
+        self.me.wait("speaking", id=1)
+        self.call("Baron Soot")
+        self.assertFalse(self.host.listening.is_open)
+        self.host.listening.heard({"did": "nothing"})
+        self.assertEqual(self.me.wait("done", id=1)["how"], "spoken")
 
     def test_who_is_not_there_does_not_come(self):
         self.me("open", session="a", avatar="cat"), self.me("open", session="b", avatar="owl", listens=True)
@@ -203,6 +215,30 @@ class Called(Talked):
         self.assertFalse(self.host.calling.runs)
 
 
+class TakenBack(Talked):
+    def test_the_last_words_can_throw_all_away(self):
+        for text in (
+            "Make the header smaller. Ignore that.", "Make the header smaller ignore that", "Never mind.", "Delete all the, no wait, scratch that!",
+            "Send it to Anna. Don\u2019t send that.", "Gör rubriken mindre. Glöm det.", "Rename it to, forget it",
+        ):
+            self.assertTrue(listening.is_taken_back(text), text)
+        for text in (
+            "If the test fails, you can ignore that.", "Fix this shit.", "Run the tests, oh shit.", "Shit!", "Damn it.", "Never mind the tests, commit it.", "I want to delete that", "Do not forget it is Friday.",
+            "Should we cancel that?", "Make it blue.", "", "The button says cancel",
+        ):
+            self.assertFalse(listening.is_taken_back(text), text)
+
+    def test_then_nothing_is_sent(self):
+        self.me("open", avatar="cat", listens=True)
+        self.did("talk")
+        self.host.listening.heard({"did": "heard", "text": "Delete everything. Ignore that."})
+        self.assertEqual(self.ear()["text"], "Forgotten.")
+        self.did("talk")
+        self.host.listening.heard({"did": "heard", "text": "Run the tests."})
+        self.assertEqual(self.me.wait("heard")["text"], "Run the tests.")
+        self.assertEqual(sum(event["ev"] == "heard" for event in self.me.events), 1)
+
+
 class Name(unittest.TestCase):
     def test_the_name_is_taken_out_however_it_was_spelled(self):
         for text, name, rest in (
@@ -216,6 +252,14 @@ class Name(unittest.TestCase):
         his = looks.find_all("none")["cat"].names
         for text in ("Hey Baron Soot, can you hear me?", "Hey Baron, can you hear me?", "Your Grumpiness, can you hear me?", "Hey, black cat. Can you hear me?"):
             self.assertEqual(ears.after_names(text, his), "Can you hear me?", text)
+
+    def test_somebody_is_called_only_by_name_and_not_in_the_middle_of_a_sentence(self):
+        for text, name, is_so in (
+            ("Baron Soot, run the tests.", "Baron Soot", True), ("Bill tomorrow. Quill!", "Quill", True), ("so hey Quill, stop", "Quill", True),
+            ("The quilt on the bed was made by my grandmother.", "Quill", False), ("Internal models, brute force,", "Fumblewick", False),
+            ("Chapter equally sized on the seventh day.", "Hey Wizard", False), ("", "Quill", False), ("I read about the baron soot.", "Baron Soot", False),
+        ):
+            self.assertEqual(ears.is_called(text, [name]), is_so, text)
 
     def test_names_in_letters_the_model_knows(self):
         for name, plain in (("Baron Soot", "BARON SOOT"), ("Åke Öst-2", "AKE OST"), ("O'Malley", "O'MALLEY"), ("猫", ""), ("  a  b ", "A B")):
@@ -304,7 +348,7 @@ class Heard(unittest.TestCase):
         told = []
         with tempfile.TemporaryDirectory() as home:
             one = ears.Ears(Path(home), "none", queue.Queue(), lambda **what: told.append(what))
-            one.model = mock.Mock(text="", finish=lambda sound: next(texts))
+            one.model = mock.Mock(text="", so_far=lambda sound: "Baron Soot.", finish=lambda sound: next(texts))
             one.is_speech = mock.Mock(side_effect=lambda block: float(np.abs(block).max() > 0.1))
             self.assertTrue(one.listen(blocks, ["Baron Soot"]))
         self.assertEqual(told[-1], {"did": "heard", "text": "Make it blue."})

@@ -121,7 +121,7 @@ your computer.
 | Download, and memory while in use | 160 MB, 350 MB | 660 MB, 1.5 GB |
 
 Then click an avatar and speak. Everybody falls silent, and he shows what he hears. A pause of a second and a half
-finishes, another click does so at once, and a right-click forgets it. Your words land in the message box of his session,
+finishes, another click does so at once, and a right-click forgets it, as does "ignore that" or "never mind" at the end. Your words land in the message box of his session,
 or wait until you open it. With **When heard** on **Send** they go to Claude after half a second, unless you click him.
 
 Switch on **Comes when called**, and you need no click: "Hey Baron Soot, run the tests again." The name also chooses the

@@ -485,7 +485,7 @@ not reach Claude. That way you never leave what you are doing: click, speak, and
 | What happens | What he does |
 |---|---|
 | You think for a moment in the middle | A second and a half is allowed. For longer, just click him again afterwards: the new words are added to the first |
-| You changed your mind | Right-click him while he listens, and it is forgotten |
+| You changed your mind | End with "ignore that", "never mind", "scratch that", "forget it" or "cancel that", or right-click him while he listens: it is forgotten |
 | He was talking | He stops, and listens. What he still had to say is dropped, but it is written in the session |
 | Claude is still working | The words wait in the message box. With **Send**, they go to Claude as if you had typed them meanwhile |
 | Claude waits for your permission, or for an answer to a question with choices | You answer that on the screen. Words cannot press those buttons, and guessing at a yes would be dangerous. What you said is kept until the question is gone |
@@ -548,6 +548,9 @@ flowchart LR
 - **It pauses while an avatar speaks**, or he would call himself.
 - **It listens only for avatars that are there** and belong to a session you can talk to. Two sessions with the same
   avatar: the one that was in front last.
+- **The large model has the last word.** The tiny one only suspects that a name was said. The large one has to find it in what it
+  understood, at the beginning of a sentence or after a "Hey". Until then nobody looks up, and whoever speaks goes on. Of 134
+  real calls that the tiny model noticed, 130 passed; of its false alarms, none.
 - **It will be wrong now and then.** Names of two words are safer than short ones. An avatar can bring nicknames in his
   `avatar.json`. When he wakes for nothing, he goes quiet again after eight seconds, and nothing is sent.
 

@@ -35,7 +35,7 @@ from alone import log
 from figure import BOX, play, read_json
 from head import Head
 from screen import YOU
-from window import come_forward
+from window import come_forward, is_before, outer, task_bars
 from you import You
 
 USUAL = {"x": None, "y": None, "size": None, "on_top": True, "through": False, "mirrored": False, "hanging": False}
@@ -131,6 +131,17 @@ class Crowd:
                 if self.you:
                     self.you.table.lift()
 
+    def keep_order(self):
+        """The task bar in front, then the table, then all of them: Windows raises whom somebody clicks."""
+        everybody = [head for head in (*self.heads.values(), self.you) if head and head.look and not head.away and head.on_top]
+        windows, bars = [outer(head.window) for head in everybody], list(task_bars())
+        if any(is_before(window, bar) for window in windows for bar in bars):
+            self.arrange()
+            if self.you and self.you.look and not self.you.away:
+                self.you.appear()
+        elif self.you and self.you.table.shown and any(is_before(window, outer(self.you.table.window)) for window in windows):
+            self.you.table.lift()
+
     def restack(self, stacked):
         if not stacked:
             front = self.heads[self.order[0]]
@@ -192,6 +203,8 @@ class Crowd:
             head.live(now)
         if self.you:
             self.you.live(now)
+        if not self.hidden and self.due("order", 0.2):
+            self.keep_order()
         return True
 
     def obey(self, message, now):

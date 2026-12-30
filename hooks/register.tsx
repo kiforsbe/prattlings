@@ -1167,7 +1167,7 @@ export const register: Register = (on, options) => {
                   : listening.status === 'failed'
                     ? `It could not be fetched: ${listening.message ?? 'choose it again to retry'}`
                     : listening.status === 'ready'
-                      ? `Click ${worn?.name ?? 'an avatar'} and speak. A pause finishes, a right-click forgets it, and Shift and click teases him.`
+                      ? `Click ${worn?.name ?? 'an avatar'} and speak. A pause finishes. End with "ignore that" or right-click him to throw it away. Shift and click teases him.`
                       : Object.values(LISTENS_ABOUT).join(' ')
               }`}
             </Text>

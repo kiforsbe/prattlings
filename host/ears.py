@@ -4,7 +4,8 @@
 
 In:  {"do": "listen"}   {"do": "finish"}   {"do": "forget"}
      {"do": "listen", "names": ["Baron Soot", ...]}   he was called: the sound comes from names.py, not from the microphone, with
-         one of his names in it. That and what was said before it are taken out of the text
+         one of his names in it. That and what was said before it are taken out of the text. Without the name in it, it was
+         a mistake: "nothing". Before the name is certain, nothing is said of what is heard
      {"do": "sound", "data": "..."}
 Out: {"did": "hearing", "level": 0.4, "text": "so far"}     now and then, while the microphone is open
      {"did": "heard", "text": "..."}   {"did": "nothing"}   {"did": "failed", "message": "..."}
@@ -30,6 +31,7 @@ import models
 
 RATE, BLOCK = 16_000, 512  # what all three models want
 TELL_EVERY = 0.1  # seconds
+CERTAIN = 4.5  # seconds of sound, some two of them from before he was noticed, in which his name has to be understood
 
 
 class Pause:
@@ -103,6 +105,9 @@ class Moonshine:
     def text(self):
         return " ".join(text.strip() for _, text in self.lines)
 
+    def so_far(self, sound):
+        return self.text
+
     def add(self, block):
         self.stream.add_audio(block.tolist(), RATE)
 
@@ -137,6 +142,8 @@ class Parakeet:
 
     def finish(self, sound):
         return self.model.recognize(sound, sample_rate=RATE)
+
+    so_far = finish
 
     def forget(self):
         pass
@@ -224,6 +231,12 @@ def find_name(name, text):
     return found
 
 
+def is_called(text, names):
+    """Whether one of the names is there, and as somebody is called: at the beginning, or after a pause or a "Hey"."""
+    found = [one for one in (find_name(name, text) for name in names) if one]
+    return any(re.search(r"(^|[.!?,;:…-]\s*|\b(hey|hi|hello|okay|ok|so|and|please|yes|no|now)\s+)$", text[:first], re.IGNORECASE) for _, first, _ in found)
+
+
 def after_names(text, names):
     """What follows his names. The end of what was said before he was called may stand in front of them."""
     found = [one for one in (find_name(name, text) for name in names) if one]
@@ -249,9 +262,11 @@ class Ears:
     def listen(self, wire=None, names=None):
         """Returns False when the host has gone."""
         sound, pause, told, text = [], Pause(), 0.0, None
+        is_certain, looked = not names, 0
         clean = (lambda text: after_names(text, names)) if names else (lambda text: text)
         with wire or (Recording if "SPOKEN_REPLIES_MICROPHONE" in os.environ else Microphone)() as microphone:
-            self.tell(did="hearing", level=0, text="")
+            if is_certain:
+                self.tell(did="hearing", level=0, text="")
             if not self.model:
                 self.is_speech, self.model = Silero(self.home), KINDS[self.kind](self.home)
             self.is_speech.forget()
@@ -270,6 +285,19 @@ class Ears:
                 sound.append(block)
                 self.model.add(block)
                 over = pause(self.is_speech(block), BLOCK / RATE)
+                if not is_certain and (over or len(sound) - looked >= RATE // BLOCK // 2):
+                    looked = len(sound)
+                    is_certain = is_called(self.model.so_far(np.concatenate(sound)), names)
+                    if not is_certain and (over or looked * BLOCK / RATE > CERTAIN):
+                        # All at once is understood better than bit by bit, which may also lag behind.
+                        is_certain = is_called(self.model.finish(np.concatenate(sound)), names)
+                        if not is_certain:
+                            self.model.forget()
+                            self.tell(did="nothing")
+                            return True
+                        self.model.begin(names)
+                        for one in sound:
+                            self.model.add(one)
                 if over == "nothing":
                     self.model.forget()
                     self.tell(did="nothing")
@@ -282,7 +310,7 @@ class Ears:
                         continue
                 if over:
                     break
-                if time.monotonic() - told > TELL_EVERY:
+                if is_certain and time.monotonic() - told > TELL_EVERY:
                     told = time.monotonic()
                     self.tell(did="hearing", level=round(min(1.0, float(np.sqrt((block ** 2).mean())) * 12), 2), text=clean(self.model.text))
         # The microphone is closed before the words are worked out.

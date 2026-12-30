@@ -1,6 +1,7 @@
 """Talking to an avatar: whose turn it is to be spoken to, and what becomes of the words. ears.py does the hearing."""
 import importlib
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -13,7 +14,21 @@ from helper import Helper
 
 EARS_REST = 300  # seconds
 TOO_LONG = 150  # something is wrong when it takes longer than ears.py allows itself
+# At the end, these throw away all that was said before them, unless they belong to it, as in "you can ignore that". Curses are
+# not among them: some people cannot say a sentence without one.
+TAKEN_BACK = (
+    r"(ignore|forget|scratch|cancel|delete|drop|discard|strike) (that|it|this|all that|all of that|everything|the message)|never ?mind( that| it)?"
+    r"|(do not|don't|dont) send( that| it| this)?|glöm (det|bort det)|strunta i det|skit i det|skicka inte( det)?"
+)
+BELONGS = r"\b(to|can|could|should|would|will|must|may|you|we|they|i|just|then|and|or|not|if|please|always|never|att|kan|ska|och|du)\s$"
 SHOWN = 3  # seconds that the bubble shows what was heard
+
+
+def is_taken_back(text):
+    """Whether somebody ends with "ignore that" or the like."""
+    plain = re.sub(r"[\s.!?…]+$", "", text.lower().replace("\u2019", "'"))
+    found = re.search(rf"(^|[\s,;:.!?…-])({TAKEN_BACK})$", plain)
+    return found is not None and not re.search(BELONGS, plain[:found.start(2)])
 
 
 class Ear:
@@ -22,7 +37,8 @@ class Ear:
     def __init__(self, session):
         self.session, self.began = session, time.monotonic()
         self.is_open = True  # the microphone is
-        self.was_called = False
+        self.was_called = False  # by name: until that is certain, nobody notices
+        self.is_certain = True
         self.is_decided = False
 
 
@@ -89,7 +105,8 @@ class Listening(Helper):
 
     @property
     def is_open(self):
-        return self.ear is not None and self.ear.is_open
+        """Somebody is listened to, and that for certain."""
+        return self.ear is not None and self.ear.is_open and self.ear.is_certain
 
     def click(self, session):
         """Begins, or finishes; or, while the words are shown before they are sent, keeps them from being sent."""
@@ -107,17 +124,22 @@ class Listening(Helper):
 
     def called(self, session):
         """The same, but he was called by name. Returns whether he listens now."""
-        if self.is_open:
+        if self.ear and self.ear.is_open:
             return False
         if self.ear:
             self.decide(self.ear, bool(self.ear.session.confirms) or None)
-        self.begin(session, {"do": "listen", "names": session.look.names})
-        self.ear.was_called = True
-        self.show(level=0, text="", was_called=True)
+        self.begin(session, {"do": "listen", "names": session.look.names}, is_certain=False)
         return True
 
+    def was_right(self, ear):
+        """The model that understands more has heard his name too."""
+        ear.is_certain = True
+        self.host.stop(ear.session)
+        self.host.quiet(ear.session)
+        self.show(level=0, text="", was_called=True)
+
     def pass_on(self, data):
-        if self.is_open and self.ear.was_called:
+        if self.ear and self.ear.is_open and self.ear.was_called:
             self.send({"do": "sound", "data": data})
 
     def close(self, ear):
@@ -126,15 +148,18 @@ class Listening(Helper):
         if ear.was_called:
             self.host.calling.enough()
 
-    def begin(self, session, order):
-        self.host.stop(session)
-        self.host.quiet(session)
+    def begin(self, session, order, is_certain=True):
+        if is_certain:
+            self.host.stop(session)
+            self.host.quiet(session)
         self.ear, self.last = Ear(session), time.monotonic()
+        self.ear.is_certain, self.ear.was_called = is_certain, not is_certain
         if not self.runs or self.kind != self.chosen:
             self.end()
             self.kind = self.chosen
             self.start(self.kind)
-        self.show(level=0, text="")
+        if is_certain:
+            self.show(level=0, text="")
         self.send(order)
 
     def forget(self, session=None):
@@ -157,10 +182,17 @@ class Listening(Helper):
             if not ear or not ear.is_open:
                 return
             self.last = time.monotonic()
+            if did in ("hearing", "heard") and not ear.is_certain:
+                self.was_right(ear)
             if did == "hearing":
                 self.show(level=message["level"], text=message["text"])
                 return
             self.close(ear)
+            if did == "heard" and is_taken_back(message["text"]):
+                ear.is_decided = True
+                self.show(text="Forgotten.", seconds=1.2)
+                self.ear = None
+                return
             if did == "heard":
                 wait = ear.session.confirms
                 self.show(text=message["text"], seconds=wait or SHOWN, is_asking=bool(wait))
@@ -170,7 +202,10 @@ class Listening(Helper):
                 else:
                     self.decide(ear, None)
                 return
-            self.show(None)
+            if ear.is_certain:
+                self.show(None)
+            elif did == "nothing":
+                log(self.home, f"ears: somebody seemed to call {ear.session.look.name}, but his name was not in it")
             self.ear = None
             if did == "failed":
                 log(self.home, f"ears: {message.get('message')}")
@@ -193,7 +228,7 @@ class Listening(Helper):
                 self.ear = None
 
     def ended(self, process):
-        if self.process is process and self.is_open:
+        if self.process is process and self.ear and self.ear.is_open:
             self.heard({"did": "failed", "message": "ears.py ended"})
 
     def check(self, now):
