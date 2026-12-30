@@ -68,5 +68,9 @@ click brings its next line. After nine quiet seconds, or at the end, another rou
 is a pose. `show` is a special reaction, `tumble` (upside down) or `spin`, and `bits` is what flies
 off him meanwhile: `hearts`, `stars`, `sparks` or `feathers`.
 
+`sound` is played first: a `.wav` in the avatar's folder, or one from `speaker/sounds`, named without
+the ending: `giggle`, `laugh`, `hoots`, `hmph`, `boing`, `pop`, `squeak`, `honk`, `flutter`, `tumble`,
+`whirl`, `clatter`, `sparkle`, `feathers`. `tools/make-sounds.py` makes them.
+
 How the two characters here were drawn: `tools/art/make-avatars.py` and the prompts beside its
 pictures in `tools/art/source`.

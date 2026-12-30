@@ -19,6 +19,7 @@ Claude's reply ─► hooks/register.tsx ─► Haiku (Smart only) ─► speake
 | `speaker/voices.py` | What was chosen in the avatar's menu: his voice (`avatar-voices.json`), and voice, bubbles or both (`avatar-show.json`) |
 | `speaker/stage.py` | Shared memory: what is being said right now |
 | `hooks/avatars.ts`, `avatars/` | Finds avatars; the avatars themselves |
+| `speaker/sounds/`, `tools/make-sounds.py` | Sound effects for poked avatars, and the program that makes them |
 | `tools/art/` | Turns generated pictures into the avatars' sheets |
 | `speaker/window.py` | Is the Claude window in front, visible, covered or minimized? |
 

@@ -11,22 +11,22 @@
   "head": [104, 50],
   "pokes": [
     [
-      { "say": "Hoo hoo! That tickles!", "mood": "happy" },
-      { "say": "Not under the wing!", "mood": "surprised" },
-      { "say": "Hoo hoo hoo! I can't breathe!", "mood": "happy" },
-      { "say": "Hooooo! There I go!", "mood": "happy", "show": "tumble", "bits": "feathers" }
+      { "say": "Hoo hoo! That tickles!", "mood": "happy", "sound": "hoots" },
+      { "say": "Not under the wing!", "mood": "surprised", "sound": "squeak" },
+      { "say": "Hoo hoo hoo! I can't breathe!", "mood": "happy", "sound": "hoots" },
+      { "say": "Hooooo! There I go!", "mood": "happy", "sound": "tumble", "show": "tumble", "bits": "feathers" }
     ],
     [
-      { "say": "Hoo did that?", "mood": "surprised" },
-      { "say": "Mind the feathers, please.", "mood": "worried" },
-      { "say": "I have claws, you know.", "mood": "determined" },
-      { "say": "Now look what you did!", "mood": "worried", "show": "spin", "bits": "feathers" }
+      { "say": "Hoo did that?", "mood": "surprised", "sound": "boing" },
+      { "say": "Mind the feathers, please.", "mood": "worried", "sound": "flutter" },
+      { "say": "I have claws, you know.", "mood": "determined", "sound": "hmph" },
+      { "say": "Now look what you did!", "mood": "worried", "sound": "feathers", "show": "spin", "bits": "feathers" }
     ],
     [
-      { "say": "Were you looking for me?", "mood": "curious" },
-      { "say": "A little to the left. Yes, there.", "mood": "happy" },
-      { "say": "You are rather good at this.", "mood": "sheepish" },
-      { "say": "Wise owls love a good scratch!", "mood": "proud", "show": "spin", "bits": "hearts" }
+      { "say": "Were you looking for me?", "mood": "curious", "sound": "pop" },
+      { "say": "A little to the left. Yes, there.", "mood": "happy", "sound": "hoots" },
+      { "say": "You are rather good at this.", "mood": "sheepish", "sound": "squeak" },
+      { "say": "Wise owls love a good scratch!", "mood": "proud", "sound": "sparkle", "show": "spin", "bits": "hearts" }
     ]
   ],
   "poses": {

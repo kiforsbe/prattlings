@@ -15,11 +15,14 @@ import math
 import msvcrt
 import os
 import random
+import re
 import subprocess
 import sys
 import textwrap
 import time
 import tkinter as tk
+import wave
+import winsound
 from ctypes import wintypes
 from pathlib import Path
 
@@ -95,6 +98,28 @@ def next_poke(poked, now, pokes, pick=random.choice):
             return temper, line + 1, now
     others = [index for index in range(len(pokes)) if len(pokes) == 1 or not poked or index != poked[0]]
     return pick(others), 0, now
+
+
+def sound_file(folder, name):
+    """The avatar's own <name>.wav, or the one that comes with the plugin; None when there is neither."""
+    if isinstance(name, str) and re.fullmatch(r"[\w-]+", name):
+        for place in (Path(folder), Path(__file__).parent / "sounds"):
+            if (place / f"{name}.wav").is_file():
+                return place / f"{name}.wav"
+    return None
+
+
+def play(path):
+    """Starts a sound and returns how long it lasts, in seconds; None is silence."""
+    if not path:
+        return 0
+    try:
+        with wave.open(str(path)) as file:
+            seconds = file.getnframes() / file.getframerate()
+        winsound.PlaySound(str(path), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+        return seconds
+    except (OSError, EOFError, wave.Error, RuntimeError, ZeroDivisionError):
+        return 0
 
 
 def motion(kind, age):
@@ -387,6 +412,8 @@ class Crowd:
             except OSError:  # it was just leaving
                 self.speaker = None
 
+    play = staticmethod(play)
+
     def hide(self):
         (self.home / "avatar-hidden.json").write_text("true")
 
@@ -409,7 +436,7 @@ class Head:
         self.reachable, self.refused, self.cells = True, set(), {}
         self.folder = self.look = self.speech = self.content = self.state = self.drawn = self.grabbed = None
         self.pose, self.pose_since, self.blink_at, self.lingers = None, 0, time.time() + random.uniform(1, 4), 0
-        self.poked = None  # (round, line, when)
+        self.poked = self.later = None  # (round, line, when), and the words still to come
         self.breath_from = random.uniform(0, 3)  # so that a stack does not breathe in step
         self.canvas.bind("<Button-1>", self.grab)
         self.canvas.bind("<B1-Motion>", self.drag)
@@ -511,7 +538,7 @@ class Head:
         self.grabbed = None
 
     def poke(self, now):
-        """He feels it at once; the words follow as soon as the speech program is there."""
+        """He feels it at once, with a sound; then come the words."""
         poked = next_poke(self.poked, now, self.look["pokes"])
         if not poked:
             return
@@ -520,7 +547,13 @@ class Head:
         mood = line.get("mood", "surprised")
         self.content, self.speech = None, (mood, now, now + 1)
         self.crowd.to_front(self)
-        self.crowd.speak({**self.line_of_his(line["say"][:200], mood), "kind": "poke"})
+        words = {**self.line_of_his(line["say"][:200], mood), "kind": "poke"}
+        silent = self.crowd.shows == "bubbles"
+        sound = 0 if silent else self.crowd.play(sound_file(self.folder, line.get("sound")))
+        if self.later:
+            self.root.after_cancel(self.later)
+        # The words come when the sound is over; a long one goes on under them.
+        self.later = self.root.after(int(1000 * min(sound, 1.0)), lambda: self.crowd.speak(words))
 
     def line_of_his(self, text, mood):
         return {

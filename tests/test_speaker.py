@@ -116,6 +116,11 @@ class Pokes(unittest.TestCase):
                 self.assertIn(line["mood"], look["poses"])
                 self.assertIn(line.get("show"), (None, "tumble", "spin"))
                 self.assertIn(line.get("bits"), (None, *avatar.BITS))
+                self.assertIsNotNone(avatar.sound_file(Avatars.FOLDER / name, line["sound"]))
+
+    def test_a_sound_is_only_ever_a_name(self):
+        for name in (None, 3, "", "../sounds/pop", "nothing"):
+            self.assertIsNone(avatar.sound_file(Avatars.FOLDER / "owl", name))
 
 
 class Voices(unittest.TestCase):
