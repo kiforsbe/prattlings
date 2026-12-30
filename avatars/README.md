@@ -19,8 +19,11 @@ avatars/
 | `format` | Always `1`. |
 | `name` | As shown in the menu, up to 20 letters. |
 | `voice` | `"bleep"`, or a Kokoro voice such as `"af_heart"` or `"bm_george"`. The full list is in the plugin's settings. |
-| `bleep` | Only for the bleep voice, all optional: `pitch` in Hz (50 to 600), `letter` and `grunt` in seconds for each letter and syllable, `mouth` (0.4 to 2.5, higher sounds smaller). |
+| `mumble` | What his mumbling is called in his Voice menu, such as `Hoot-talk`. |
+| `human` | His human voice, a Kokoro one that suits him. It stands beside his mumbling at the top of his Voice menu. |
+| `bleep` | Only for the bleep voice, all optional: `pitch` in Hz (50 to 600), `letter` and `grunt` in seconds for each letter and syllable, `mouth` (0.4 to 2.5, higher sounds smaller), and for cats `meow` and `purr` (0 to 1). |
 | `image` | The picture sheet: PNG with fully solid or fully clear pixels. |
+| `things` | Optional, for `knock`: a PNG with a row for each thing he may break, in eight square pictures that turn it clockwise. |
 | `cell` | `[width, height]` of one picture in the sheet. |
 | `still` | Rows at the bottom that stay put while the rest breathes. |
 | `head` | `[x, y]` in the cell where the speech bubble points. |
@@ -67,7 +70,8 @@ back to it.
 
 A list of rounds, each one temper: ticklish, grumpy, flattered. One is picked by chance, and each
 click brings its next line. After nine quiet seconds, or at the end, another round begins. `mood`
-is a pose. `show` is a special reaction, `tumble` (upside down) or `spin`, and `bits` is what flies
+is a pose. `show` is a special reaction, `tumble` (upside down), `spin`, or `knock` (he pushes one of his `things` off the edge, with the pose in
+`push` on his face, and speaks when it breaks), and `bits` is what flies
 off him meanwhile: `hearts`, `stars`, `sparks` or `feathers`.
 
 ## Lines
@@ -85,7 +89,7 @@ and `woken` (clicked while asleep). Give each at least six; those he used lately
 
 `sound` is played first: a `.wav` in the avatar's folder, or one from `speaker/sounds`, named without
 the ending: `beeps`, `whirr`, `screech`, `giggle`, `laugh`, `hoots`, `hmph`, `boing`, `pop`, `squeak`, `honk`, `flutter`, `tumble`,
-`whirl`, `clatter`, `sparkle`, `feathers`. `tools/make-sounds.py` makes them.
+`whirl`, `clatter`, `sparkle`, `feathers`, and for cats `meow`, `mrow`, `mrrp`, `mrrps`, `purr`, `hiss`, `scrape`, `smash`. `tools/make-sounds.py` makes them.
 
 How the two characters here were drawn: `tools/art/make-avatars.py` and the prompts beside its
 pictures in `tools/art/source`.

@@ -25,7 +25,7 @@ from stage import Stage
 
 HOME = Path(sys.argv[1])
 BLEEP = voices.BLEEP
-BLEEP_LIMITS = {"letter": (0.01, 0.1), "grunt": (0.03, 0.3), "pitch": (50, 600), "mouth": (0.4, 2.5)}
+BLEEP_LIMITS = {"letter": (0.01, 0.1), "grunt": (0.03, 0.3), "pitch": (50, 600), "mouth": (0.4, 2.5), "meow": (0, 1), "purr": (0, 1)}
 IDLE_EXIT = float(sys.argv[2]) if len(sys.argv) > 2 else 300.0
 BLOCK_SECONDS = 0.04
 READ_SECONDS = 0.9  # words that are only read stay this much longer

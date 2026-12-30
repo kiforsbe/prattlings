@@ -74,15 +74,37 @@ def filtered(samples, shape):
     return out
 
 
-def create(text, speed=1.0, **voice):
-    """(samples, rate, when each letter is said, [(mouth opens, mouth closes)])"""
+def meowed(time, length, pitch, bend, resonance, meow):
+    """A syllable as a cat would say it: the tune arches, and the mouth goes from "mi" over "a" to "ow"."""
+    through = time / length
+    arch = 1 + meow * (0.45 * np.sin(math.pi * through ** 0.8) - 0.12 + (bend - 1) * through)
+    turns = np.cumsum(pitch * arch) / RATE
+    buzz = 2 * (turns % 1) - 1
+    buzz = 0.6 * buzz + 0.4 * np.sin(2 * math.pi * turns)
+    sound = np.zeros(len(time))
+    for middle, mouth in ((0, 0.65), (0.45, 1.7), (1, 0.6)):
+        near = np.clip(1 - abs(through - middle) / 0.5, 0, 1)
+        sound += filtered(buzz, band_pass(resonance * (1 + meow * (mouth - 1)), 3)) * near
+    return sound
+
+
+def create(text, speed=1.0, meow=0.0, purr=0.0, **voice):
+    """(samples, rate, when each letter is said, [(mouth opens, mouth closes)])
+
+    `meow` and `purr`, from 0 to 1, make a cat of him.
+    """
     grunts, letters, seconds = plan(text, speed, **voice)
     sound = np.zeros(int((seconds + 0.12) * RATE), np.float32)
     for at, length, pitch, bend, resonance in grunts:
         time = np.arange(int(length * RATE)) / RATE
-        turns = np.cumsum(pitch * (1 + (bend - 1) * time / length)) / RATE
-        buzz = filtered(2 * (turns % 1) - 1, band_pass(resonance, 3.5))  # throat, then mouth
-        buzz = filtered(buzz, low_pass(900, 0.7))  # and nose
+        if meow:
+            buzz = filtered(meowed(time, length, pitch, bend, resonance, meow), low_pass(2200, 0.7))
+        else:
+            turns = np.cumsum(pitch * (1 + (bend - 1) * time / length)) / RATE
+            buzz = filtered(2 * (turns % 1) - 1, band_pass(resonance, 3.5))  # throat, then mouth
+            buzz = filtered(buzz, low_pass(900, 0.7))  # and nose
+        if purr:
+            buzz *= 1 - purr * 0.8 * (0.5 + 0.5 * np.sin(2 * math.pi * 27 * (at + time)))
         buzz *= np.minimum(time / 0.018, 1) * np.clip((length - time) / (length - 0.018), 0, 1)
         start = int(at * RATE)
         sound[start:start + len(buzz)] += buzz[:len(sound) - start]

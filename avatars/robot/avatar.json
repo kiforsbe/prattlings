@@ -1,9 +1,11 @@
 {
   "format": 1,
-  "name": "Robot",
+  "name": "Sprocket",
   "about": "A small handmade clay robot with a lamp on his head.",
   "credit": "Generated pictures, turned into pixel art by tools/art/make-avatars.py",
   "voice": "bleep",
+  "mumble": "Beep-speak",
+  "human": "am_puck",
   "bleep": { "pitch": 172, "letter": 0.03, "grunt": 0.085, "mouth": 1.2 },
   "image": "sheet.png",
   "cell": [240, 240],
@@ -12,7 +14,7 @@
   "manner": "A small, eager helper robot. Clipped, bouncy sentences like status reports, often without a verb: 'Bug: fixed. Tests: all green!' Pure delight when things work: 'Beep! It works!' Sees the world as a machine: cold is bad for the joints, speed is good for the gears, a pick is a calculation.",
   "lines": {
     "hello": [
-      { "say": "Beep! Robot, reporting for duty.", "mood": "happy" },
+      { "say": "Beep! Sprocket, reporting for duty.", "mood": "happy" },
       { "say": "Lamp on. Gears turning. Hello!", "mood": "hello" },
       { "say": "Oh good, you picked me!", "mood": "proud" },
       { "say": "All my bolts are tight. Let's go!", "mood": "happy" },
@@ -37,7 +39,7 @@
       { "say": "Testing, testing. Do I sound like this now?", "mood": "curious" },
       { "say": "New voice installed. Beep!", "mood": "happy" },
       { "say": "Oh! Is that me?", "mood": "surprised" },
-      { "say": "This one fits my speaker nicely.", "mood": "proud" },
+      { "say": "This one fits Sprocket nicely.", "mood": "proud" },
       { "say": "One, two, three. Is this thing on?", "mood": "curious" },
       { "say": "I like it. My bolts are humming.", "mood": "happy" }
     ],

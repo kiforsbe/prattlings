@@ -6,7 +6,7 @@ saying and shortens it, and the voice says less when you are looking at somethin
 If you like, a small character on your desktop says it, with feeling.
 
 <p align="center">
-  <img src="docs/images/avatars.png" alt="The clay robot and the owl, talking, thinking and hanging upside down" width="700" />
+  <img src="docs/images/avatars.png" alt="Sprocket the robot, Quill the owl, Baron Soot the black cat and Biscuit the tabby" width="700" />
 </p>
 
 Made for the Code tab of the Claude desktop app. Not affiliated with Anthropic.
@@ -45,8 +45,16 @@ Speaking speed and the voice used until you pick one are in the plugin's setting
 
 ## Avatars
 
-The robot and the owl mumble in bleeps, one for each syllable, and show the words in a bubble that
-fits them: a speech bubble for answers, a thought bubble for the lines between steps. With **Smart**,
+| | Character | Mumbles in | Human voice |
+|---|---|---|---|
+| **Sprocket** | An eager little robot who sees the world as a machine | Beep-speak | Puck |
+| **Quill** | A scholarly owl with dry wit and good manners | Hoot-talk | George |
+| **Baron Soot** | A sarcastic black cat with stalled plans for world domination | Sinister purring | Onyx |
+| **Biscuit** | A cuddly tabby who loves you, naps and dinner | Mrrps and meows | Bella |
+
+Each has his own lines, noises and gestures, and Haiku words your summaries the way he would talk.
+They mumble, one sound for each syllable, until you give them their human voice in the right-click
+menu. The words appear in a bubble that fits them: a speech bubble for answers, a thought bubble for the lines between steps. With **Smart**,
 Haiku also picks a feeling for every sentence: happy, surprised, sorry, proud, curious, sheepish,
 determined, worried or calm.
 

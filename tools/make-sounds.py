@@ -10,7 +10,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "speaker"))
-from bleep import RATE, band_pass, filtered  # noqa: E402
+from bleep import RATE, band_pass, filtered, meowed  # noqa: E402
 
 chance = np.random.default_rng(7)
 
@@ -118,7 +118,52 @@ def screech():
     return (cry + 0.5 * filtered(chance.normal(size=len(t)), band_pass(2600, 2))) * np.sin(np.pi * t / 0.38) ** 0.6
 
 
+def meow(pitch, seconds, bend=0.75, vowel=900):
+    t = clock(seconds)
+    return meowed(t, seconds, pitch * (1 + 0.012 * np.sin(2 * np.pi * 6 * t)), bend, vowel, 1) * fade(t, 0.03, seconds) * np.minimum((seconds - t) / 0.12, 1)
+
+
+def rolled(pitch, seconds):
+    """The "mrrp" of a cat that says hello."""
+    t = clock(seconds)
+    glide = pitch * (0.8 + 0.75 * (t / seconds) ** 1.5)
+    trill = 0.55 + 0.45 * np.sin(2 * np.pi * 32 * t) * (1 - t / seconds)
+    return filtered(tone(glide, "saw"), band_pass(1100, 1.5)) * trill * np.minimum(np.minimum(t / 0.02, (seconds - t) / 0.05), 1)
+
+
+def purring(seconds=1.3):
+    t = clock(seconds)
+    beat = np.maximum(np.sin(2 * np.pi * 26 * t), 0) ** 2
+    rumble = filtered(chance.normal(size=len(t)), band_pass(170, 1.2)) + 0.5 * filtered(chance.normal(size=len(t)), band_pass(420, 1.5))
+    breath = 0.65 + 0.35 * np.sin(2 * np.pi * t / 1.3)
+    return rumble * beat * breath * np.minimum(np.minimum(t, seconds - t) / 0.12, 1)
+
+
+def hiss():
+    t = clock(0.55)
+    return filtered(chance.normal(size=len(t)), band_pass(4200, 0.8)) * np.minimum(t / 0.05, 1) * np.exp(-np.maximum(t - 0.15, 0) / 0.14)
+
+
+def scrape():
+    t = clock(0.5)
+    grip = 0.4 + 0.6 * (np.sin(2 * np.pi * (24 + 20 * t) * t) > 0)
+    return filtered(chance.normal(size=len(t)), band_pass(900, 2)) * grip * np.minimum(np.minimum(t, 0.5 - t) / 0.05, 1)
+
+
+def smash():
+    pieces = [(0.02 + 0.5 * chance.random() ** 2, bell(1800 + 3200 * chance.random(), 0.22) * (0.2 + 0.5 * chance.random())) for _ in range(18)]
+    return mix((0, noise(0.3, 2600, 0.6, 0.05) * 1.6), (0, thud()), *pieces)
+
+
 SOUNDS = {
+    "meow": lambda: meow(520, 0.6),
+    "mrow": lambda: meow(210, 0.7, 0.6, 700),
+    "mrrp": lambda: rolled(420, 0.28),
+    "mrrps": lambda: mix((0, rolled(400, 0.2)), (0.24, rolled(480, 0.3))),
+    "purr": purring,
+    "hiss": hiss,
+    "scrape": scrape,
+    "smash": smash,
     "beeps": beeps,
     "whirr": whirr,
     "screech": screech,

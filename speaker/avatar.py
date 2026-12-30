@@ -28,6 +28,7 @@ from pathlib import Path
 
 import voices
 from stage import Stage
+from thing import TURNS, Thing
 
 CLEAR = "#ff00ff"  # this colour is see-through, and clicks go through it
 PAPER, CLOUD, INK, EDGE = "#f8ecd0", "#e6f0f6", "#2a1712", "#2a1712"
@@ -371,7 +372,7 @@ class Crowd:
             else:
                 found[path.stem.removeprefix("avatar-now-")] = state
         for session in [s for s in self.heads if s not in found]:
-            self.heads.pop(session).window.destroy()
+            self.heads.pop(session).leave()
             self.order.remove(session)
             if self.talker and self.talker.session == session:
                 self.talker = None
@@ -442,7 +443,7 @@ class Head:
         self.folder = self.look = self.speech = self.content = self.state = self.drawn = self.grabbed = None
         self.pose, self.pose_since, self.blink_at, self.lingers = None, 0, time.time() + random.uniform(1, 4), 0
         self.poked = self.later = None  # (round, line, when), and the words still to come
-        self.recent, self.lifted_at = {}, 0
+        self.recent, self.lifted_at, self.things, self.thing = {}, 0, None, None
         self.breath_from = random.uniform(0, 3)  # so that a stack does not breathe in step
         self.canvas.bind("<Button-1>", self.grab)
         self.canvas.bind("<B1-Motion>", self.drag)
@@ -453,6 +454,13 @@ class Head:
     size, on_top, through, mirrored, hanging = (
         property(lambda self, name=name: self.spot[name]) for name in ("size", "on_top", "through", "mirrored", "hanging")
     )
+
+    def leave(self):
+        if self.later:
+            self.window.after_cancel(self.later)
+        if self.thing:
+            self.thing.window.destroy()
+        self.window.destroy()
 
     # --- pictures and place
 
@@ -465,6 +473,8 @@ class Head:
         for name, pose in look["poses"].items():
             if max([*pose["rows"], *pose.get("blink", [])]) >= rows:
                 raise ValueError(f'pose "{name}" uses a row the picture does not have')
+        things = Path(folder) / str(look.get("things", ""))
+        self.things = tk.PhotoImage(file=str(things)) if things.suffix == ".png" and things.is_file() else None
         self.folder, self.look, self.sheet, self.cells, self.drawn, self.poked, self.recent = folder, look, sheet, {}, None, None, {}
 
     def cell(self, row, column, part, hanging, mirrored):
@@ -577,11 +587,36 @@ class Head:
         self.crowd.to_front(self)
         words = {**self.line_of_his(line["say"][:200], mood), "kind": "poke"}
         silent = self.crowd.shows == "bubbles"
-        sound = 0 if silent else self.crowd.play(sound_file(self.folder, line.get("sound")))
         if self.later:
             self.root.after_cancel(self.later)
+            self.later = None
+        if line.get("show") == "knock" and self.things and not self.thing:
+            self.knock(words, silent, line.get("push", "curious"))
+            return
+        sound = 0 if silent else self.crowd.play(sound_file(self.folder, line.get("sound")))
         # The words come when the sound is over; a long one goes on under them.
         self.later = self.root.after(int(1000 * min(sound, 1.0)), lambda: self.crowd.speak(words))
+
+    def knock(self, words, silent, face):
+        """Pushes something off the edge, looks after it, and only then says something."""
+        noise = lambda name: 0 if silent else self.crowd.play(sound_file(self.folder, name))
+        side = self.things.width() // TURNS
+        wide, high = (n * self.size for n in self.look["cell"])
+        way = -1 if self.mirrored else 1
+        now = time.time()
+        self.speech = face, now, now + 3
+
+        def broken():
+            noise("smash")
+            self.thing = None
+            self.later = self.root.after(650, lambda: self.crowd.speak(words))
+
+        self.thing = Thing(
+            self.crowd.root, self.things, self.pick("thing", range(self.things.height() // side)), self.size,
+            (self.place[0] + wide // 2 + way * (wide // 2 - 6 * self.size), self.place[1] + high), way,
+            sum(ctypes.windll.user32.GetSystemMetrics(n) for n in (77, 79)),
+            os.environ.get("SPOKEN_REPLIES_BACKDROP"), CLEAR, lambda: noise("scrape"), broken,
+        )
 
     def line_of_his(self, text, mood):
         return {
@@ -629,22 +664,29 @@ class Head:
         menu.tk_popup(event.x_root, event.y_root)
 
     def voice_menu(self):
-        own = self.look.get("voice", voices.BLEEP)
-        named = lambda voice: "Bleep" if voice == voices.BLEEP else voice.partition("_")[2].capitalize()
+        """First the two of his own, his mumbling and a human one, then all others."""
+        own, human = self.look.get("voice", voices.BLEEP), self.look.get("human")
+        mumble = str(self.look.get("mumble") or "Mumbling")[:30]
+        named = lambda voice: mumble if voice == voices.BLEEP else voice.partition("_")[2].capitalize()
         self.voice = tk.StringVar(self.root, voices.chosen(self.home, self.folder, ""))
         menu = tk.Menu(self.root, tearoff=0)
 
         def add(place, label, voice):
             place.add_radiobutton(label=label, variable=self.voice, value=voice, command=lambda: self.speak_as(voice))
 
-        add(menu, f"His own ({named(own)})", "")
+        add(menu, named(own), "")
         if own != voices.BLEEP:
-            add(menu, "Bleep", voices.BLEEP)
+            add(menu, mumble, voices.BLEEP)
+        if isinstance(human, str) and voices.VOICE.fullmatch(human) and human != own:
+            add(menu, f"Human ({named(human)})", human)
+        menu.add_separator()
+        others = tk.Menu(menu, tearoff=0)
         for kind, names in voices.english_voices(self.home).items():
-            group = tk.Menu(menu, tearoff=0)
+            group = tk.Menu(others, tearoff=0)
             for name in names:
                 add(group, named(name), name)
-            menu.add_cascade(label=kind, menu=group)
+            others.add_cascade(label=kind, menu=group)
+        menu.add_cascade(label="Other voices", menu=others)
         return menu
 
     def keep_show(self):
@@ -710,6 +752,8 @@ class Head:
             self.speech = *self.speech[:2], now  # cut off
 
     def live(self, now):
+        if self.thing and not self.thing.live(now):
+            self.thing = None
         if self.lingers and now > self.lingers:
             self.content, self.lingers = None, 0
         if not self.look or self.crowd.hidden:

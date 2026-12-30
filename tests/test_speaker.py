@@ -15,6 +15,9 @@ import voices  # noqa: E402
 from stage import Stage  # noqa: E402
 
 
+NAMES = sorted(folder.name for folder in (Path(__file__).resolve().parent.parent / "avatars").iterdir() if folder.is_dir())
+
+
 class Bleep(unittest.TestCase):
     def test_one_grunt_for_each_syllable(self):
         self.assertEqual(len(bleep.plan("the open settings")[0]), 5)
@@ -31,6 +34,13 @@ class Bleep(unittest.TestCase):
         self.assertEqual(letters, sorted(letters))
         self.assertLessEqual(mouth[-1][1], len(sound) / rate)
         self.assertLessEqual(float(np.abs(sound).max()), 0.36)
+
+    def test_a_cat_keeps_the_time_of_the_others(self):
+        text = "Is it dinner yet?"
+        plain, cat = bleep.create(text, pitch=300), bleep.create(text, pitch=300, meow=1, purr=1)
+        self.assertEqual((len(plain[0]), *plain[1:]), (len(cat[0]), *cat[1:]))
+        self.assertTrue(np.isfinite(cat[0]).all())
+        self.assertLessEqual(float(np.abs(cat[0]).max()), 0.36)
 
     def test_text_without_vowels_is_silent_and_safe(self):
         for text in ("...", "42", "Åäö", " "):
@@ -58,7 +68,7 @@ class Avatars(unittest.TestCase):
     FOLDER = Path(__file__).resolve().parent.parent / "avatars"
 
     def test_the_avatars_here_are_complete(self):
-        for name in ("robot", "owl"):
+        for name in NAMES:
             look = avatar.load_avatar(self.FOLDER / name)
             self.assertLessEqual({
                 "idle", "hello", "working", "happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined",
@@ -110,20 +120,21 @@ class Pokes(unittest.TestCase):
         self.assertEqual(avatar.next_poke((0, 0, 100), 120, self.ROUNDS[:1], min), (0, 0, 120))
 
     def test_the_avatars_use_only_faces_and_shows_that_exist(self):
-        for name in ("robot", "owl"):
+        for name in NAMES:
             look = avatar.load_avatar(Avatars.FOLDER / name)
             for line in (line for lines in (*look["pokes"], *look["lines"].values()) for line in lines):
                 self.assertIn(line["mood"], look["poses"])
-                self.assertIn(line.get("show"), (None, "tumble", "spin"))
+                self.assertIn(line.get("show"), (None, "tumble", "spin", "knock"))
                 self.assertIn(line.get("bits"), (None, *avatar.BITS))
                 if "sound" in line:
                     self.assertIsNotNone(avatar.sound_file(Avatars.FOLDER / name, line["sound"]))
 
     def test_the_avatars_share_no_lines_and_have_enough(self):
         said = []
-        for name in ("robot", "owl"):
+        for name in NAMES:
             look = avatar.load_avatar(Avatars.FOLDER / name)
             self.assertGreaterEqual(min(map(len, look["lines"].values())), 6)
+            self.assertRegex(look["human"], "[ab][fm]_[a-z]+")
             said += [line["say"] for lines in (*look["pokes"], *look["lines"].values()) for line in lines]
         self.assertEqual(len(said), len(set(said)))
 
