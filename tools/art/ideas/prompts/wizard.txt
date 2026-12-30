@@ -1,0 +1,7 @@
+Use the built-in image_gen tool exactly once. Do not run shell commands or edit files.
+Asset type: one single original character, a friendly talking head that will sit in the corner of a computer desktop at about 240 pixels high. It must read clearly at that small size: bold shapes, big expressive eyes, a mouth large enough to be animated later.
+Primary request: A tiny pompous wizard: a huge pointed hat with gold stars that nearly covers his eyes, an enormous white beard, a round nose, bushy eyebrows, a purple robe with gold trim.
+ART STYLE, follow it strictly, it must look nothing like clay or like a rust-orange pixel robot: authentic 16-bit console game portrait in chunky pixel art: clearly visible large even square pixels, about 90 pixels high in all, near-black outline, royal purple, gold and white, three shades per colour, no anti-aliasing.
+Pose: turned slightly to the right, looking at the viewer, mouth closed, calm and friendly in the character's own way. One hand at the right holds up a short crooked wand with a gold star. The figure fills most of the square picture with clear space above and beside. Head and shoulders. The bottom is cut off flat by a straight horizontal edge.
+Constraints: crisp hard outer edge, no glow, haze, shadow or half transparent parts outside the outline, nothing else in the picture, no text or letters, no logo. An original design that copies no existing character. No green in the figure.
+Background: one flat solid green #00FF00 everywhere.

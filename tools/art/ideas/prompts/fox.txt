@@ -1,0 +1,7 @@
+Use the built-in image_gen tool exactly once. Do not run shell commands or edit files.
+Asset type: one single original character, a friendly talking head that will sit in the corner of a computer desktop at about 240 pixels high. It must read clearly at that small size: bold shapes, big expressive eyes, a mouth large enough to be animated later.
+Primary request: A clever little fox folded from paper: sharp triangular ears and muzzle, sly half-closed eyes made of cut dark paper, a folded paper tail visible behind.
+ART STYLE, follow it strictly, it must look nothing like clay or like a rust-orange pixel robot: folded origami papercraft: crisp facets in white, pale grey and teal with one coral accent, each facet one flat tone with fine paper grain, sharp creases, no outlines, light from the top left.
+Pose: turned slightly to the right, looking at the viewer, mouth closed, calm and friendly in the character's own way. One folded paper paw is raised at the right. The figure fills most of the square picture with clear space above and beside. Sitting figure from the chest up. The bottom is cut off flat by a straight horizontal edge.
+Constraints: crisp hard outer edge, no glow, haze, shadow or half transparent parts outside the outline, nothing else in the picture, no text or letters, no logo. An original design that copies no existing character. No magenta or pink in the figure.
+Background: one flat solid magenta #FF00FF everywhere.

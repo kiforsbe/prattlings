@@ -1,0 +1,7 @@
+Use the built-in image_gen tool exactly once. Do not run shell commands or edit files.
+Asset type: one single original character, a friendly talking head that will sit in the corner of a computer desktop at about 240 pixels high. It must read clearly at that small size: bold shapes, big expressive eyes, a mouth large enough to be animated later.
+Primary request: A cheerful slime: a glossy wobbly dome of lime-green jelly with two big round shiny eyes placed a little too far apart, a huge simple smile, a few bubbles and one small leaf caught inside.
+ART STYLE, follow it strictly, it must look nothing like clay or like a rust-orange pixel robot: bright glossy 3D toy render, like candy jelly: saturated lime and yellow-green, strong white highlights, light seeming to shine through the body, although it is painted fully opaque; no outline.
+Pose: turned slightly to the right, looking at the viewer, mouth closed, calm and friendly in the character's own way. A blob of jelly rises at the right like a waving hand. The figure fills most of the square picture with clear space above and beside. It rests on a flat puddle-shaped base at the bottom.
+Constraints: crisp hard outer edge, no glow, haze, shadow or half transparent parts outside the outline, nothing else in the picture, no text or letters, no logo. An original design that copies no existing character. No magenta or pink in the figure.
+Background: one flat solid magenta #FF00FF everywhere.

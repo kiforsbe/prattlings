@@ -1,0 +1,7 @@
+Use the built-in image_gen tool exactly once. Do not run shell commands or edit files.
+Asset type: one single original character, a friendly talking head that will sit in the corner of a computer desktop at about 240 pixels high. It must read clearly at that small size: bold shapes, big expressive eyes, a mouth large enough to be animated later.
+Primary request: A sleek black cat with narrow yellow eyes, one torn ear, long white whiskers and a look of bored superiority.
+ART STYLE, follow it strictly, it must look nothing like clay or like a rust-orange pixel robot: loose hand-painted ink and watercolour: blue-black washes with visible brush texture and paper-white highlights inside the figure, sketchy broken ink lines, yellow only in the eyes. The outer silhouette is still a clean, closed, hard edge.
+Pose: turned slightly to the right, looking at the viewer, mouth closed, calm and friendly in the character's own way. One front paw is lifted lazily at the right. The figure fills most of the square picture with clear space above and beside. Head, shoulders and front paws. The bottom is cut off flat by a straight horizontal edge.
+Constraints: crisp hard outer edge, no glow, haze, shadow or half transparent parts outside the outline, nothing else in the picture, no text or letters, no logo. An original design that copies no existing character. No magenta or pink in the figure.
+Background: one flat solid magenta #FF00FF everywhere.

@@ -1,0 +1,7 @@
+Use the built-in image_gen tool exactly once. Do not run shell commands or edit files.
+Asset type: one single original character, a friendly talking head that will sit in the corner of a computer desktop at about 240 pixels high. It must read clearly at that small size: bold shapes, big expressive eyes, a mouth large enough to be animated later.
+Primary request: An old beige 1980s desktop computer with a personality: a chunky monitor with a dark curved screen, on the screen a simple face of glowing phosphor-green square pixels, vents, one disk slot, one red power light, a coiled cable as an arm.
+ART STYLE, follow it strictly, it must look nothing like clay or like a rust-orange pixel robot: precise isometric-feeling retro product illustration: flat vector planes, beige, putty and dark olive, thin dark-brown outlines, clean geometric highlights; only the face on the screen is made of pixels.
+Pose: turned slightly to the right, looking at the viewer, mouth closed, calm and friendly in the character's own way. The coiled cable arm ends in a plug that is raised at the right like a waving hand. The figure fills most of the square picture with clear space above and beside. It stands on its own flat base at the bottom.
+Constraints: crisp hard outer edge, no glow, haze, shadow or half transparent parts outside the outline, nothing else in the picture, no text or letters, no logo. An original design that copies no existing character. No magenta or pink in the figure.
+Background: one flat solid magenta #FF00FF everywhere.
