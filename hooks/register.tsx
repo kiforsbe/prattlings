@@ -81,7 +81,7 @@ const WHEN_HEARD: { value: WhenHeard; label: string }[] = [
   { value: 'send', label: 'Send' },
 ]
 /** Seconds to stop what was heard from being sent. */
-const THINK_AGAIN = 1
+const THINK_AGAIN = 0.5
 const SPEEDS = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5]
 
 /** The settings panel. */
@@ -1123,7 +1123,7 @@ export const register: Register = (on, options) => {
                   await act($, 'idle')
                 }}
               />
-              {about('Fill in: your words go into the message box. Send: they go to Claude after a second, unless you click him.', 'whenHeard')}
+              {about('Fill in: your words go into the message box. Send: they go to Claude after half a second, unless you click him.', 'whenHeard')}
             </Box>
           )}
         </Box>

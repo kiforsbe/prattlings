@@ -344,7 +344,7 @@ sequenceDiagram
     end
     E-->>H: heard, after a pause or a second click
     opt When heard on Send
-        H->>H: waits a second for a click
+        H->>H: waits half a second for a click
     end
     H-->>R: heard, with isSure
     R->>R: takeIn(): message box, or prompt

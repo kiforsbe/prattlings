@@ -785,7 +785,7 @@ test('with Send the words go to Claude, unless the person stopped them', async (
   await settle($)
   const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' } as never)
   await ui.select({ key: 'when-heard', value: 'send' })
-  expect(seen.opened?.confirm).toBe(1)
+  expect(seen.opened?.confirm).toBe(0.5)
   seen.tell({ ev: 'heard', text: 'Run the tests.', isSure: true })
   await settle($)
   expect([seen.submitted.at(-1), seen.asUser]).toEqual(['Run the tests.', true])
