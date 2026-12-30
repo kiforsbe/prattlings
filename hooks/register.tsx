@@ -1,8 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
-import type { Aloud, Avatar, Controls, Line, Presence } from '../types'
-import { parseAvatar } from './avatars'
+import type { Aloud, Avatar, Controls, Line, Presence, Shared, Show } from '../types'
+import { BLEEP, parseAvatar } from './avatars'
 import { ACTING, ask, askAloud, AWAY, feeling, inManner, MODEL, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
 import { isSelected } from './layout'
 import { withSummaries } from './settings'
@@ -26,8 +26,8 @@ const THOUGHT_FIRST = 6_000
 /** Fewer new characters than this are not worth a Haiku call. */
 const THOUGHT_CHARS = 200
 
-const WORDS = { replies: 'Replies', aloud: 'Thoughts', presence: 'When', avatar: 'Avatar', read: 'Read all', stop: 'Stop' }
-const EMOJIS = { replies: '💬', aloud: '💭', presence: '🪟', avatar: '🤖', read: '📖', stop: '⏹️' }
+const WORDS = { replies: 'Replies', aloud: 'Thoughts', presence: 'When', avatar: 'Avatar', settings: 'Settings', read: 'Read all', stop: 'Stop' }
+const EMOJIS = { replies: '💬', aloud: '💭', presence: '🪟', avatar: '🤖', settings: '⚙️', read: '📖', stop: '⏹️' }
 /** The labels of the menus and the button: WORDS, or EMOJIS. */
 const LABELS: typeof WORDS = WORDS
 
@@ -49,6 +49,17 @@ const PRESENCE: { value: Presence; label: string }[] = [
   { value: 'background', label: 'Away' },
   { value: 'front', label: 'Front' },
 ]
+
+const SHOWS: { value: Show; label: string }[] = [
+  { value: 'both', label: 'Voice and bubbles' },
+  { value: 'voice', label: 'Voice only' },
+  { value: 'bubbles', label: 'Bubbles only' },
+  { value: 'silent thoughts', label: 'Silent thoughts' },
+]
+const SPEEDS = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5]
+
+/** The settings panel. */
+const PANE = 'spoken-replies-settings'
 
 /** An 'avatar' of this kind is a plain voice without a head. */
 const PLAIN = 'voice:'
@@ -91,6 +102,7 @@ const hasSummaries = atom({ plugin: 'spoken-replies', key: 'hasSummaries' } as c
 const avatars = atom({ plugin: 'spoken-replies', key: 'avatars' } as const, [] as Avatar[])
 /** The avatar of new sessions; this session's own is in `controls`. */
 const usualAvatar = atom({ plugin: 'spoken-replies', key: 'usualAvatar' } as const, 'none')
+const shared = atom({ plugin: 'spoken-replies', key: 'shared' } as const, { show: 'both', voices: {} } as Shared)
 const lastReply = atom({ plugin: 'spoken-replies', key: 'lastReply' } as const, '')
 
 let speed = 1
@@ -310,7 +322,7 @@ const say = async ($: EngineInterface, text: string, spokenRound = round, mood?:
     cmd: 'say',
     text,
     voice: await voiceOf($, avatar),
-    speed,
+    speed: (await read($, controls)).speed ?? speed,
     ...(avatar && { mood, kind, session: await $.session.id(), avatar: avatar.folder, bleep: avatar.bleep }),
   })
 }
@@ -324,7 +336,7 @@ const sayWaiting = async ($: EngineInterface, text: string) => {
 let usedLines: string[] = []
 
 /** One of the avatar's own lines for an occasion, and not one that was said lately. */
-const lineFor = async ($: EngineInterface, when: 'hello' | 'permission'): Promise<Line | undefined> => {
+const lineFor = async ($: EngineInterface, when: 'hello' | 'permission' | 'voice'): Promise<Line | undefined> => {
   const lines = (await wornAvatar($))?.lines?.[when] ?? []
   const unused = lines.filter(({ say }) => !usedLines.includes(say))
   const choices = unused.length ? unused : lines
@@ -478,26 +490,68 @@ const change = async ($: EngineInterface, part: Partial<Controls>) => {
   await remember($, next)
 }
 
-/** An entry of the Avatar menu that is no avatar: new sessions start with this session's one. */
-const FOR_NEW = 'for-new-sessions'
-
-/** The avatar for new sessions is in a file, because his own right-click menu can set it too. */
-const usualFile = async ($: EngineInterface) => `${await speechFolder($)}/avatar-usual.json`
-
-const readUsual = async ($: EngineInterface): Promise<string | undefined> => {
+const readFile = async ($: EngineInterface, name: string): Promise<unknown> => {
   try {
-    const id: unknown = JSON.parse(String(await $.fs.read(await usualFile($))))
-    return typeof id === 'string' && id ? id : undefined
+    return JSON.parse(String(await $.fs.read(`${await speechFolder($)}/${name}.json`)))
   } catch {
     return undefined
   }
 }
 
-const makeDefault = async ($: EngineInterface) => {
-  const next = { ...DEFAULTS, ...(await read($, controls)) }
-  await update($, usualAvatar, () => next.avatar)
-  await $.fs.write(await usualFile($), JSON.stringify(next.avatar))
-  await remember($, next)
+const writeFile = async ($: EngineInterface, name: string, value: unknown) =>
+  $.fs.write(`${await speechFolder($)}/${name}.json`, JSON.stringify(value))
+
+const readUsual = async ($: EngineInterface): Promise<string | undefined> => {
+  const id = await readFile($, 'avatar-usual')
+  return typeof id === 'string' && id ? id : undefined
+}
+
+/** The avatar, or plain voice, that new sessions start with. */
+const makeUsual = async ($: EngineInterface, id: string) => {
+  await update($, usualAvatar, () => id)
+  await writeFile($, 'avatar-usual', id)
+  await remember($, { ...DEFAULTS, ...(await read($, controls)) })
+}
+
+const readVoices = async ($: EngineInterface): Promise<Record<string, string>> => {
+  const found = await readFile($, 'avatar-voices')
+  return found && typeof found === 'object' ? (found as Record<string, string>) : {}
+}
+
+const readShared = async ($: EngineInterface) => {
+  const show = await readFile($, 'avatar-show')
+  const voices = await readVoices($)
+  await update($, shared, () => ({ show: SHOWS.find(({ value }) => value === show)?.value ?? 'both', voices }))
+}
+
+const pickShow = async ($: EngineInterface, show: Show) => {
+  await writeFile($, 'avatar-show', show)
+  await update($, shared, now => ({ ...now, show }))
+}
+
+/** Another voice for this session's avatar, who tries it at once; '' is his own. */
+const pickVoice = async ($: EngineInterface, voice: string) => {
+  const avatar = await wornAvatar($)
+  if (!avatar) return
+  const { [avatar.id]: _, ...others } = await readVoices($)
+  const voices = voice ? { ...others, [avatar.id]: voice } : others
+  await writeFile($, 'avatar-voices', voices)
+  await update($, shared, now => ({ ...now, voices }))
+  await tryVoice($)
+}
+
+const tryVoice = async ($: EngineInterface) => {
+  await hush($)
+  const line = await lineFor($, 'voice')
+  await say($, line?.say ?? 'This is how I sound now.', round, line?.mood)
+}
+
+const toggleSettings = async ($: EngineInterface) => {
+  if ((await $.ui.panes()).some(({ id }) => id === PANE)) return $.ui.close({ id: PANE })
+  await readShared($)
+  const usual = await readUsual($)
+  if (usual) await update($, usualAvatar, () => usual)
+  await $.ui.open({ id: PANE, title: 'Spoken replies', focus: true, closeOnEscape: true })
 }
 
 const pickAvatar = async ($: EngineInterface, picked: string) => {
@@ -513,6 +567,25 @@ const pickAvatar = async ($: EngineInterface, picked: string) => {
   await summon($)
   const hello = await lineFor($, 'hello')
   if (hello) await say($, hello.say, round, hello.mood)
+}
+
+const pickMode = async ($: EngineInterface, mode: string) => {
+  await hush($)
+  await change($, { isMuted: mode === 'off', ...(mode !== 'off' && { hasHaiku: mode === 'haiku' }) })
+}
+
+/** An avatar's own voices first, then all others. */
+const voicesOf = ({ voice, human, mumble = 'Mumbling' }: Avatar) => {
+  const named = (id: string) => PLAIN_VOICES.find(({ value }) => value === `${PLAIN}${id}`)?.label.replace('Voice: ', '') ?? id
+  const own = voice === BLEEP ? mumble : named(voice)
+  return [
+    { value: '', label: own },
+    ...(voice === BLEEP ? [] : [{ value: BLEEP, label: mumble }]),
+    ...(human && human !== voice ? [{ value: human, label: `Human: ${named(human)}` }] : []),
+    ...PLAIN_VOICES.map(({ value }) => value.slice(PLAIN.length))
+      .filter(id => ![BLEEP, voice, human].includes(id))
+      .map(id => ({ value: id, label: named(id) })),
+  ]
 }
 
 export const register: Register = (on, options) => {
@@ -661,12 +734,10 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
-    const { isMuted, hasHaiku, hasReasons, aloud, presence, avatar } = { ...DEFAULTS, ...(await read($, controls)) }
+    const { isMuted, hasHaiku, avatar } = { ...DEFAULTS, ...(await read($, controls)) }
     const speaking = await read($, isSpeaking)
-    const summaries = await read($, hasSummaries)
     const reply = await read($, lastReply)
     const known = await read($, avatars)
-    const usual = await read($, usualAvatar)
     const { Box, Button, Select } = $.ui.resolve(e)
 
     return (
@@ -679,53 +750,18 @@ export const register: Register = (on, options) => {
               label={LABELS.replies}
               options={MODES}
               value={isMuted ? 'off' : hasHaiku ? 'haiku' : 'voice'}
-              onSelect={async mode => {
-                await hush($)
-                await change($, { isMuted: mode === 'off', ...(mode !== 'off' && { hasHaiku: mode === 'haiku' }) })
-              }}
+              onSelect={mode => pickMode($, mode)}
             />
-            {!isMuted && (
-              <Select
-                key="aloud"
-                label={LABELS.aloud}
-                options={hasHaiku ? ALOUD : ALOUD.filter(({ value }) => value !== 'haiku')}
-                value={aloud === 'haiku' && !hasHaiku ? 'off' : aloud}
-                onSelect={async picked => {
-                  thought.abort()
-                  await change($, { aloud: picked as Aloud })
-                }}
-              />
-            )}
-            {!isMuted && (
-              <Select
-                key="presence"
-                label={LABELS.presence}
-                options={hasHaiku ? PRESENCE : PRESENCE.filter(({ value }) => value !== 'critical')}
-                value={presence === 'critical' && !hasHaiku ? 'always' : presence}
-                onSelect={picked => change($, { presence: picked as Presence })}
-              />
-            )}
             <Select
               key="avatar"
               label={LABELS.avatar}
-              options={[...known.map(({ id, name }) => ({ value: id, label: name })), ...PLAIN_VOICES, ...(avatar === usual ? [] : [{ value: FOR_NEW, label: 'Use for new sessions' }])]}
+              options={[...known.map(({ id, name }) => ({ value: id, label: name })), ...PLAIN_VOICES]}
               value={known.some(({ id }) => id === avatar) || avatar.startsWith(PLAIN) ? avatar : `${PLAIN}${plainVoice}`}
-              onSelect={picked => (picked === FOR_NEW ? makeDefault($) : pickAvatar($, picked))}
+              onSelect={picked => pickAvatar($, picked)}
             />
-            {hasThinkingFeatures && !isMuted && hasHaiku && (
-              <Button
-                key="reasons"
-                label={hasReasons ? 'Reasons: on' : 'Reasons: off'}
-                onPress={() => change($, { hasReasons: !hasReasons })}
-              />
-            )}
-            {hasThinkingFeatures && !isMuted && hasHaiku && (
-              <Button
-                key="summaries"
-                label={summaries ? 'Thinking text: on' : 'Thinking text: off'}
-                onPress={() => toggleSummaries($)}
-              />
-            )}
+            <Button key="settings" label={WORDS.settings} onPress={() => toggleSettings($)}>
+              {LABELS.settings}
+            </Button>
           </Box>
           {speaking ? (
             <Button key="stop" label={WORDS.stop} onPress={() => hush($)}>
@@ -738,6 +774,150 @@ export const register: Register = (on, options) => {
               </Button>
             )
           )}
+        </Box>
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const now = { ...DEFAULTS, ...(await read($, controls)) }
+    const { isMuted, hasHaiku, hasReasons, aloud, presence, avatar } = now
+    const known = await read($, avatars)
+    const usual = await read($, usualAvatar)
+    const { show, voices } = await read($, shared)
+    const summaries = await read($, hasSummaries)
+    const worn = known.find(({ id }) => id === avatar)
+    const rate = now.speed ?? speed
+    const rates = SPEEDS.includes(rate) ? SPEEDS : [...SPEEDS, rate].sort((a, b) => a - b)
+    const characters = known.map(({ id, name }) => ({ value: id, label: name }))
+    const plain = `${PLAIN}${plainVoice}`
+    const { Box, Button, Select, Text } = $.ui.resolve(e)
+
+    const heading = (text: string) => (
+      <Text size="heading" weight="semibold">
+        {text}
+      </Text>
+    )
+    const about = (text: string) => (
+      <Text size="footnote" dimColor>
+        {text}
+      </Text>
+    )
+
+    return (
+      <Box flexDirection="column" gap="lg" padding="md">
+        <Box flexDirection="column" gap="md">
+          {heading('What you hear')}
+          <Box flexDirection="column" gap="xs">
+            <Select
+              key="mode"
+              label={WORDS.replies}
+              options={MODES}
+              value={isMuted ? 'off' : hasHaiku ? 'haiku' : 'voice'}
+              onSelect={mode => pickMode($, mode)}
+            />
+            {about('Smart: Haiku shortens each answer and skips what is not for you. That uses a little of your credits. Basic is free: short answers in full, long ones only their first sentence and question.')}
+          </Box>
+          {!isMuted && (
+            <Box flexDirection="column" gap="xs">
+              <Select
+                key="aloud"
+                label={WORDS.aloud}
+                options={hasHaiku ? ALOUD : ALOUD.filter(({ value }) => value !== 'haiku')}
+                value={aloud === 'haiku' && !hasHaiku ? 'off' : aloud}
+                onSelect={async picked => {
+                  thought.abort()
+                  await change($, { aloud: picked as Aloud })
+                }}
+              />
+              {about(`The lines Claude writes while it works. ${hasHaiku ? 'Smart: only those worth hearing.' : 'All: every one of them.'}`)}
+            </Box>
+          )}
+          {!isMuted && (
+            <Box flexDirection="column" gap="xs">
+              <Select
+                key="presence"
+                label={WORDS.presence}
+                options={hasHaiku ? PRESENCE : PRESENCE.filter(({ value }) => value !== 'critical')}
+                value={presence === 'critical' && !hasHaiku ? 'always' : presence}
+                onSelect={picked => change($, { presence: picked as Presence })}
+              />
+              {about(
+                `${hasHaiku ? 'Critical: while you look at something else, only what matters. ' : ''}Away: only while you look at something else. Front: only while this session is in view.`,
+              )}
+            </Box>
+          )}
+        </Box>
+        <Box flexDirection="column" gap="md">
+          {heading('Who speaks')}
+          <Select
+            key="avatar"
+            label={WORDS.avatar}
+            options={[{ value: 'none', label: 'None, just a voice' }, ...characters]}
+            value={worn ? worn.id : 'none'}
+            onSelect={picked => pickAvatar($, picked === 'none' ? plain : picked)}
+          />
+          {worn ? (
+            <Select
+              key="voice"
+              label="Voice"
+              options={voicesOf(worn)}
+              value={voices[worn.id] ?? ''}
+              onSelect={picked => pickVoice($, picked)}
+            />
+          ) : (
+            <Select
+              key="voice"
+              label="Voice"
+              options={PLAIN_VOICES.map(({ value, label }) => ({ value, label: label.replace('Voice: ', '') }))}
+              value={avatar.startsWith(PLAIN) ? avatar : plain}
+              onSelect={picked => pickAvatar($, picked)}
+            />
+          )}
+          <Select
+            key="speed"
+            label="Speed"
+            options={rates.map(value => ({ value: String(value), label: value === 1 ? 'Normal' : `${value}×` }))}
+            value={String(rate)}
+            onSelect={async picked => {
+              await change($, { speed: Number(picked) })
+              await tryVoice($)
+            }}
+          />
+          {worn && (
+            <Box flexDirection="column" gap="xs">
+              <Select key="show" label="Show" options={SHOWS} value={show} onSelect={picked => pickShow($, picked as Show)} />
+              {about('Silent thoughts: answers are spoken, thoughts only appear in a bubble. Right-click the avatar for his size and place.')}
+            </Box>
+          )}
+          <Box flexDirection="column" gap="xs">
+            <Select
+              key="usual"
+              label="New sessions"
+              options={[...characters, ...PLAIN_VOICES]}
+              value={known.some(({ id }) => id === usual) || usual.startsWith(PLAIN) ? usual : plain}
+              onSelect={picked => makeUsual($, picked)}
+            />
+            {about('Avatar and voice belong to this session. This is what the next ones start with.')}
+          </Box>
+        </Box>
+        {hasThinkingFeatures && !isMuted && hasHaiku && (
+          <Box gap="sm" flexWrap="wrap">
+            <Button
+              key="reasons"
+              label={hasReasons ? 'Reasons: on' : 'Reasons: off'}
+              onPress={() => change($, { hasReasons: !hasReasons })}
+            />
+            <Button
+              key="summaries"
+              label={summaries ? 'Thinking text: on' : 'Thinking text: off'}
+              onPress={() => toggleSummaries($)}
+            />
+          </Box>
+        )}
+        <Box gap="sm">
+          {!isMuted && <Button key="try" label="Try the voice" onPress={() => tryVoice($)} />}
+          <Button key="done" label="Done" variant="primary" onPress={() => $.ui.close({ id: PANE })} />
         </Box>
       </Box>
     )

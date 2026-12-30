@@ -327,6 +327,8 @@ class Crowd:
             if read_json(self.home / "avatar-hidden.json") is True:
                 return False
             self.gather(now)
+        if self.due("show", 1):  # the settings panel can change it as well
+            self.shows = voices.show(self.home)
         if self.due("claude", 10):
             self.missed = 0 if claude_runs() else self.missed + 1
             if self.missed >= 3:

@@ -19,7 +19,8 @@ Notable changes to Spoken replies are recorded here.
 
 ### Changed
 
-- "Make default" is no longer a button: it is **Use for new sessions**, in the Avatar menu and in the avatar's own menu.
+- The button row holds only Replies, Avatar, Settings and Read all. Thoughts, When, the voice, the speed, what to show and the avatar for new sessions are in a settings panel.
+- "Make default" is no longer a button: it is **New sessions** in the settings panel, and **Use for new sessions** in the avatar's own menu.
 
 ### Fixed
 

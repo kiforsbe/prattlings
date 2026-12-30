@@ -22,14 +22,23 @@ A new message from you stops the voice. Subagents are never spoken.
 
 ## Controls
 
-The row above the message box:
+The row above the message box has **Replies**, **Avatar**, **Settings** and **Read all**.
 
 | Menu | Choices |
 |---|---|
 | **Replies** | **Off**. **Basic**: no Haiku; short answers are read in full, long ones give their first sentence and closing question. **Smart**: Haiku picks what is worth saying and shortens it. |
+| **Avatar** | A character, who brings his own voice. Or one of the entries named **Voice**: just that voice, without a character. |
+
+**Settings** opens a panel beside the conversation; Escape or **Done** closes it. It has those two and:
+
+| Setting | Choices |
+|---|---|
 | **Thoughts** | For the lines between steps. **Off**. **All**: word for word. **Smart**: Haiku judges each one. |
 | **When** | **Always**. **Critical**: everything while this session is in view, otherwise only what Haiku finds critical. **Away**: only when it is not in view. **Front**: only when it is. |
-| **Avatar** | A character, who brings his own voice. Or one of the entries named **Voice**: just that voice, without a character. |
+| **Voice** | The avatar's mumbling, his human voice, or any other. |
+| **Speed** | How fast it speaks. |
+| **Show** | Voice, bubbles, both, or silent thoughts. |
+| **New sessions** | The avatar or voice that new sessions start with. |
 
 **Read all** reads the whole last answer; it turns into **Stop** while speaking.
 
@@ -37,12 +46,11 @@ A session is *in view* when it is the one selected in the app, and the Claude wi
 or at least half uncovered. Direct replies to your last message, questions, permission requests
 and failures are critical. Lines spoken as written are not judged, so they are only spoken in view.
 
-An avatar belongs to one session, and **Use for new sessions**, at the end of the Avatar menu
-and in his right-click menu, gives it to new ones. When several sessions
+An avatar belongs to one session. When several sessions
 have something to say, they take turns, each with its whole answer; the character on the desktop
 changes with them.
 
-Speaking speed and the voice used until you pick one are in the plugin's settings.
+Everything but the avatar and its voice applies to new sessions too.
 
 ## Avatars
 

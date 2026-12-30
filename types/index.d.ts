@@ -7,6 +7,9 @@ export type Aloud = 'off' | 'every' | 'haiku'
  */
 export type Presence = 'always' | 'critical' | 'background' | 'front'
 
+/** Whether an avatar is heard, read, or both; 'silent thoughts' are read only, answers are both. */
+export type Show = 'both' | 'voice' | 'bubbles' | 'silent thoughts'
+
 export type Line = { say: string; mood?: string }
 
 export type Avatar = {
@@ -15,10 +18,13 @@ export type Avatar = {
   folder: string
   voice: string
   bleep?: Record<string, number>
+  /** A Kokoro voice that suits him, and what his mumbling is called. */
+  human?: string
+  mumble?: string
   /** His character, in a sentence or two, for Haiku. */
   manner?: string
-  /** What he says when he is chosen, and when Claude needs permission. */
-  lines?: Partial<Record<'hello' | 'permission', readonly Line[]>>
+  /** What he says when he is chosen, when Claude needs permission, and to try a voice. */
+  lines?: Partial<Record<'hello' | 'permission' | 'voice', readonly Line[]>>
 }
 
 export type Controls = {
@@ -30,10 +36,15 @@ export type Controls = {
   presence: Presence
   /** The id of this session's avatar, or 'none'. The avatar brings its own voice. */
   avatar: string
+  /** Speaking speed; without it, the one in the plugin's settings. */
+  speed?: number
 }
+
+/** What the avatars' own menus change too. It lives in files in the speech folder. */
+export type Shared = { show: Show; voices: Record<string, string> }
 
 declare module 'claude-code' {
   interface PluginState {
-    'spoken-replies': { controls: Controls; isSpeaking: boolean; lastReply: string; hasSummaries: boolean; avatars: Avatar[]; usualAvatar: string }
+    'spoken-replies': { controls: Controls; isSpeaking: boolean; lastReply: string; hasSummaries: boolean; avatars: Avatar[]; usualAvatar: string; shared: Shared }
   }
 }

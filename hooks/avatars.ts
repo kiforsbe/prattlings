@@ -2,6 +2,7 @@ import type { Avatar, Line } from '../types'
 
 /** The mumbling voice; every other name is one of Kokoro's. */
 export const BLEEP = 'bleep'
+const VOICE = /^(bleep|[ab][fm]_[a-z]+)$/
 
 const parseLines = (lines: unknown): Line[] =>
   (Array.isArray(lines) ? lines : []).flatMap(line =>
@@ -13,10 +14,10 @@ const parseLines = (lines: unknown): Line[] =>
 /** Avatars are folders with an avatar.json; see avatars/README.md. The talking head checks the rest. */
 export const parseAvatar = (id: string, folder: string, json: string): Avatar | undefined => {
   try {
-    const { format, name, voice, bleep, manner, lines } = JSON.parse(json) as Record<string, unknown>
+    const { format, name, voice, bleep, manner, lines, human, mumble } = JSON.parse(json) as Record<string, unknown>
     if (format !== 1 || typeof name !== 'string' || !name.trim()) return undefined
     const own = lines as Record<string, unknown> | undefined
-    const isVoice = typeof voice === 'string' && /^(bleep|[ab][fm]_[a-z]+)$/.test(voice)
+    const isVoice = typeof voice === 'string' && VOICE.test(voice)
     const isNumbers = bleep !== null && typeof bleep === 'object' && Object.values(bleep).every(n => typeof n === 'number')
     return {
       id,
@@ -24,7 +25,9 @@ export const parseAvatar = (id: string, folder: string, json: string): Avatar | 
       folder,
       voice: isVoice ? voice : BLEEP,
       ...(typeof manner === 'string' && manner.trim() && { manner: manner.replace(/\s+/g, ' ').trim().slice(0, 400) }),
-      lines: { hello: parseLines(own?.hello), permission: parseLines(own?.permission) },
+      lines: { hello: parseLines(own?.hello), permission: parseLines(own?.permission), voice: parseLines(own?.voice) },
+      ...(typeof human === 'string' && VOICE.test(human) && { human }),
+      ...(typeof mumble === 'string' && mumble.trim() && { mumble: mumble.trim().slice(0, 30) }),
       ...(isNumbers && { bleep: bleep as Record<string, number> }),
     }
   } catch {
