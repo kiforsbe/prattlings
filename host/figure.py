@@ -69,6 +69,18 @@ def load_avatar(folder, style=None):
     return {**look, "image": str(image), "pokes": pokes, "lines": lines, "leaves": leaves}
 
 
+PATIENCE = 15  # seconds for the words to be sent, and for the answer to be spoken once the work is done
+WAITS = {"walks off": 60, "falls asleep": 180}  # how his waiting may end when it takes too long, and after how many seconds he leaves
+# How he waits: (after so many seconds, his face, what he may think, how he moves).
+IMPATIENCE = (
+    (12, "curious", ("Hm?", "Any news?", "Still there?"), None),
+    (22, "working", (), "sway"),
+    (34, "determined", ("Any day now.", "Tick. Tock.", "Hello? Anybody?", "I had plans today."), "tap"),
+)
+IMPATIENCE_ENDS = {
+    "walks off": (52, "determined", ("Right. I'm off.", "That's it. I'm leaving.", "You know where to find me."), None),
+    "falls asleep": (46, "asleep", (), None),
+}
 COMES = ("speaking", "spoken to", "always")  # when the person's avatar is there: when he speaks, also when somebody else does
 TABLES = {"apart": None, "conference": 2, "dinner": 2, "podcast": 0.5, "beside": 0.5}  # how far the two sit apart, in widths of a figure; None is across the screen
 BARE = ("apart", "beside")  # with no table between them
@@ -91,6 +103,31 @@ def across_from(other, area, wide, high, table="apart", behind=0):
     else:
         place = min(left + right - x - wide, x + other_wide + gap)
     return round(place), round((bottom if hangs else y + other_high) - high)
+
+
+def awaits_answer(asked, state, now, longest=60):
+    """(whether the person still waits for an answer, `asked` from now on), after he said something.
+
+    `asked` is (when, whether Claude has begun on it) or None, `state` what goes on in that session. The words may first
+    lie in the message box, and the answer is spoken a little after the work ends. It ends after `longest` seconds.
+    """
+    if not asked or not state or now >= asked[0] + longest:
+        return False, None
+    at, has_begun = asked
+    if state.get("doing") == "working":
+        return True, (at, True)
+    if has_begun:
+        waits = now < max(at, float(state.get("at", 0))) + PATIENCE
+        return waits, asked if waits else None
+    return now < at + PATIENCE, asked
+
+
+def impatience(asked, now, ending):
+    """(his face, what he may think, how he moves, since when) while he waits for an answer, or None as long as he is calm."""
+    if not asked or not asked[1]:
+        return None
+    stages = [stage for stage in (*IMPATIENCE, IMPATIENCE_ENDS[ending]) if now >= asked[0] + stage[0]]
+    return (*stages[-1][1:], asked[0] + stages[-1][0]) if stages else None
 
 
 def looks_left(look, mirrored):
@@ -151,6 +188,8 @@ def motion(kind, age):
         return 0, round(5 * min(1, age / 0.6))
     if kind == "sway":
         return round(2 * math.sin(age * 2.2)), 0
+    if kind == "tap":  # two quick ones, and a pause
+        return 0, -round(4 * abs(math.sin(math.pi * age / 0.25))) if age % 1.6 < 0.5 else 0
     if kind == "nod" and age < 0.7:
         return 0, round(4 * abs(math.sin(math.pi * age / 0.35)))
     return 0, 0

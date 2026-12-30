@@ -152,6 +152,12 @@ class Head:
     def leaves_by(self):
         return self.look["leaves"]["by"] if self.out else "sink"
 
+    def leaving_face(self):
+        return self.look["leaves"].get("face", "asleep")
+
+    def impatience(self, now):
+        """How he shows that he waits, see figure.impatience(); only the person's avatar does."""
+
     def put(self):
         """The window where he stands, or as far from there as he has gone. With "+-9", as "-9" is from the right edge."""
         across, down = way_out(self.leaves_by(), self.gone, self.out)
@@ -500,8 +506,11 @@ class Head:
         if self.shouts and self.loud[0] <= now < self.loud[1] + 0.5:
             name, since = "megaphone", self.loud[0]
         moves = 0 < self.gone < 1
+        waits = self.impatience(now)
+        if waits:
+            name, since = waits[0] if waits[0] in poses else "idle", waits[3]
         if moves and not (self.speech and now < self.speech[2]):  # on his way
-            face = self.look["leaves"].get("face", "asleep") if self.goes else "hello"
+            face = self.leaving_face() if self.goes else "hello"
             name, since = face if face in poses else "idle", 0
         if (name, since) != self.pose:
             self.pose, self.pose_since = (name, since), now
@@ -519,7 +528,7 @@ class Head:
         elif self.is_you and self.ear and self.ear["until"] is None:  # he says what the person says
             talking = self.columns > 1 and self.levels[-1] > 0.2
         breath = 1 if name != "asleep" and (now + self.breath_from) % 3.4 < 1.5 or name == "asleep" and (now + self.breath_from) % 5 < 2.4 else 0
-        across, down = motion(pose.get("move"), age)
+        across, down = motion(waits[2] if waits else pose.get("move"), age)
         temper, line, at = self.poked or (0, 0, 0)
         since_poke, poke = now - at, self.look["pokes"][temper][line]
         if since_poke < SQUIRMS:
@@ -529,6 +538,8 @@ class Head:
         mirrored = self.mirrored != (show == "spin" and int(since_poke / 0.13) % 2 == 1)
         bits = poke.get("bits") if show and poke.get("bits") in BITS else None
         text = bubble_lines(self.content["text"], said) if self.content and said and self.shows != "voice" else None
+        if waits and waits[1] and not moves and age < 3.5 and self.shows != "voice":
+            text = bubble_lines(waits[1], 9999)
         if self.leaves_by() == "sink":
             down += round(self.gone ** 2 * (self.look["cell"][1] + 14))
         elif moves:  # he looks where he goes
@@ -557,7 +568,7 @@ class Head:
         if bits:
             self.fly(bits, since_poke)
         if text:
-            self.bubble(*text, self.content.get("kind") == "thought")
+            self.bubble(*text, not self.content or self.content.get("kind") == "thought")
         elif sign and sign[0] == "ear":
             self.listening(left and left / self.ear["seconds"])
         elif sign and sign[0] == "asleep":

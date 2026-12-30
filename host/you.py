@@ -1,13 +1,14 @@
 """The avatar of the person: he stands across from the one the person talks to, looks at him, and has the person's words in his bubble.
 
-He comes when the person speaks to somebody, and leaves a little after the last word. If the person wants that, he also comes
+He comes when the person speaks to somebody, waits for the answer, and leaves a little after its last word. If the person wants that, he also comes
 when somebody else begins to speak, or is always there.
 """
 import os
+import random
 import time
 import tkinter as tk
 
-from figure import BARE, BOX, COMES, TABLES, across_from, mirrored_to_look
+from figure import BARE, BOX, COMES, TABLES, WAITS, across_from, awaits_answer, impatience, mirrored_to_look
 from head import CLEAR, SHOWN, STEP, Head
 from screen import YOU
 from table import Table
@@ -25,6 +26,8 @@ class You(Head):
         super().__init__(crowd, YOU)
         self.table = Table(crowd.root, os.environ.get("PRATTLINGS_BACKDROP"), CLEAR)
         self.straight, self.is_right = (0, 0), False
+        self.asked = self.asked_whom = None  # what he said and waits for an answer to: see awaits_answer()
+        self.ending, self.storms_off, self.thinks = "walks off", False, (0, "")
 
     @property
     def other(self):
@@ -37,7 +40,19 @@ class You(Head):
         self.until = max(self.until, last_word + (STAYS_SHORT if self.comes == "speaking" else STAYS))
 
     def leaves_by(self):
-        return "sink"  # quick, and his bubble is in its place at once
+        return "stroll" if self.storms_off and self.out else "sink"  # quick, and his bubble is in its place at once
+
+    def leaving_face(self):
+        return "determined" if self.storms_off else super().leaving_face()
+
+    def impatience(self, now):
+        waits = None if self.ear or self.speech and now < self.speech[2] else impatience(self.asked, now, self.ending)
+        if not waits:
+            return None
+        face, thoughts, moves, since = waits
+        if self.thinks[0] != since:
+            self.thinks = since, self.pick(face, thoughts) if thoughts else ""
+        return face, self.thinks[1], moves, since
 
     @property
     def comes(self):
@@ -55,9 +70,33 @@ class You(Head):
         if ear:
             self.crowd.to_front(head)
         self.stay(now)
+        is_said = ear and not ear["is_open"] and ear.get("text") and not ear.get("is_forgotten")
+        self.asked, self.asked_whom = ((now, False), head.session) if is_said else (None, None)
+        self.ending, self.storms_off = random.choice(list(WAITS)), False
         self.listen(ear and {**ear, "was_called": False}, now)  # the other one has made the sound already
 
+    def hears(self, head, last_word, is_note, now):
+        """Somebody speaks: he stays for that if it is the answer to him, or if he is there for everybody."""
+        if self.comes != "speaking" or head.session == self.asked_whom and not self.away:
+            self.stay(last_word)
+        if self.asked and head.session == self.asked_whom:
+            waits = self.impatience(now)
+            if waits and waits[0] == "asleep":
+                self.speech = "surprised", now, now + 1.2  # wakes with a start
+            if not is_note:  # patient again; and once the work is done, this is the answer
+                is_done = self.asked[1] and (head.state or {}).get("doing") != "working"
+                self.asked = None if is_done else (last_word, self.asked[1])
+
     def live(self, now):
+        asked = self.crowd.heads.get(self.asked_whom)
+        before, longest = self.asked, WAITS[self.ending]
+        waits, self.asked = awaits_answer(before, asked and asked.state, now, longest)
+        if before and before[1] and now >= before[0] + longest and self.ending == "walks off":
+            self.storms_off = True
+        elif self.away:
+            self.storms_off = False
+        if waits:
+            self.until = max(self.until, now)
         other = self.other
         if self.look and other and not self.grabbed:
             self.face(other)

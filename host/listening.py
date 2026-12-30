@@ -190,7 +190,7 @@ class Listening(Helper):
             self.close(ear)
             if did == "heard" and is_taken_back(message["text"]):
                 ear.is_decided = True
-                self.show(text="Forgotten.", seconds=1.2)
+                self.show(text="Forgotten.", seconds=1.2, is_forgotten=True)
                 self.ear = None
                 return
             if did == "heard":

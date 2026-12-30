@@ -161,7 +161,7 @@ the desktop. Once you say yes, Claude draws thirteen faces, writes a character w
 ![One wizard in eight styles](skills/make-avatar/styles.png)
 
 - An avatar **of you** does not speak for Claude. He comes up across from the one you talk to when you speak, and shows what you
-  say in his bubble. He turns so that the two look at each other, and leaves a little after the last word. **Comes up** can also
+  say in his bubble. He turns so that the two look at each other, waits for the answer, and leaves a little after it. If it takes long he grows impatient, until he falls asleep or walks off. **Comes up** can also
   have him there when somebody else speaks, or always. **Sits** says where: across the screen, where one of you may pull up a megaphone, closer at a conference or
   dinner table, or side by side, with or without a podcast desk. Choose him and his style under **You** in the settings panel, or right-click
   him. Drag him with Ctrl.

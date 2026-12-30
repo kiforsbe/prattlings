@@ -150,6 +150,26 @@ class Sleep(unittest.TestCase):
         for name in figure.TABLES:
             self.assertEqual((Path(figure.__file__).parent / "props" / f"{name}.png").is_file(), name not in figure.BARE, name)
 
+    def test_the_person_waits_for_the_answer(self):
+        awaits, idle, working = figure.awaits_answer, {"doing": "idle", "at": 900}, {"doing": "working", "at": 1005}
+        self.assertEqual(awaits(None, working, 1000), (False, None))
+        self.assertEqual(awaits((1000, False), idle, 1010), (True, (1000, False)))  # not sent yet
+        self.assertEqual(awaits((1000, False), idle, 1030), (False, (1000, False)))
+        self.assertEqual(awaits((1000, False), idle, 1061), (False, None))
+        self.assertEqual(awaits((1000, False), working, 1006), (True, (1000, True)))
+        self.assertEqual(awaits((1000, True), working, 1059), (True, (1000, True)))
+        self.assertEqual(awaits((1000, True), working, 1060), (False, None))  # it takes too long
+        self.assertEqual(awaits((1000, True), {"doing": "idle", "at": 1020}, 1030), (True, (1000, True)))  # still to be spoken
+        self.assertEqual(awaits((1000, True), {"doing": "idle", "at": 1020}, 1036), (False, None))
+        self.assertEqual(awaits((1000, True), None, 1010), (False, None))  # who was asked has left
+
+    def test_he_grows_impatient_in_stages(self):
+        faces = lambda ending: [(figure.impatience((1000, True), 1000 + after, ending) or [None])[0] for after in (5, 15, 25, 40, 55)]
+        self.assertEqual(faces("walks off"), [None, "curious", "working", "determined", "determined"])
+        self.assertEqual(faces("falls asleep"), [None, "curious", "working", "determined", "asleep"])
+        self.assertIsNone(figure.impatience((1000, False), 1040, "walks off"))  # nobody has been asked yet
+        self.assertTrue(figure.awaits_answer((1000, True), {"doing": "working"}, 1100, figure.WAITS["falls asleep"])[0])
+
     def test_he_dozes_before_he_hides(self):
         poses = {"idle": {}, "asleep": {}}
         self.assertEqual(figure.pose_for(1000 + 110, poses, None, {"doing": "idle", "at": 1000, "hideAfter": 5})[0], "asleep")

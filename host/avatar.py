@@ -226,8 +226,8 @@ class Crowd:
             self.talker.hear(content, now)
             if content:
                 self.to_front(self.talker)
-                if self.you and content.get("kind") != "poke" and self.you.comes != "speaking":
-                    self.you.stay(content["at"] + (content["letters"] or [0])[-1])
+                if self.you and content.get("kind") != "poke":
+                    self.you.hears(self.talker, content["at"] + (content["letters"] or [0])[-1], content.get("kind") == "thought", now)
 
     def meet(self, session, state):
         """A head comes, hears what goes on, or leaves."""
