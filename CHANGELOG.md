@@ -8,6 +8,10 @@ Notable changes to Prattlings are recorded here.
 
 - **Not in this session**, when you right-click an avatar: Claude's leaves and only the voice stays, or yours no longer comes up there. The settings panel and the menu of Claude's avatar bring yours back.
 
+### Changed
+
+- **Off** under **Replies** takes the avatar away too, and the menu **Claude** has it as well. Picking an avatar or a voice there switches the session on again. For an avatar that says nothing aloud, choose **Show**, **Bubbles only**.
+
 ### Fixed
 
 - After a restart of the app, a session could be taken for a stranger: its settings panel then said that no model listens, and nothing chosen for all sessions was kept.

@@ -48,7 +48,7 @@ class Session:
     def find_look(self):
         """The avatar that counts now, or None. Returns whether that is another one than before."""
         before = self.look and self.look.folder
-        wanted = self.setting("avatar", "none")
+        wanted = "none" if self.is_quiet else self.setting("avatar", "none")  # switched off, he leaves too
         everybody = {id: look for id, look in looks.find_all(self.home).items() if not look.is_person}
         self.look = everybody.get(wanted) or {look.name.lower(): look for look in everybody.values()}.get(wanted.lower())
         return (self.look and self.look.folder) != before

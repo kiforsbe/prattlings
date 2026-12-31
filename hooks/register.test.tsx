@@ -234,7 +234,14 @@ test('the menus mute, and an avatar brings its own voice', async ($, on) => {
     expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', avatar: 'owl' })
     await ui.select({ key: 'mode', value: 'off' })
     expect(await ui.find({ key: 'read' })).toBeUndefined()
+    const picked = async (key: string) => (await ui.find({ key }))?.props.value
+    expect([await picked('avatar'), seen.opened?.quiet]).toEqual(['off', true]) // the host lets the avatar go too
     await ui.select({ key: 'mode', value: 'haiku' })
+    expect([await picked('avatar'), seen.opened?.quiet]).toEqual(['owl', false])
+    await ui.select({ key: 'avatar', value: 'off' })
+    expect([await picked('mode'), await picked('avatar'), seen.opened?.quiet]).toEqual(['off', 'off', true])
+    await ui.select({ key: 'avatar', value: 'owl' })
+    expect([await picked('mode'), await picked('avatar'), seen.opened?.quiet]).toEqual(['haiku', 'owl', false])
     await ui.select({ key: 'avatar', value: 'voice:bm_george' })
     expect(seen.sent.at(-1)).toMatchObject({ cmd: 'say', avatar: 'voice:bm_george' })
     await ui.unmount()

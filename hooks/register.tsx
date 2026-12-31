@@ -81,6 +81,8 @@ const HIDES = [
   { value: '0', label: 'Never' },
 ]
 const HIDE_AFTER = 15
+/** In the menus Replies and Claude: neither voice nor avatar. */
+const OFF = 'off'
 
 const LISTENS = [
   { value: 'none', label: 'Off' },
@@ -405,8 +407,8 @@ const STATES: Record<Doing, string> = {
 /** Tells the host what Claude is doing, for this session's head; and so that the voice is ready in time. */
 const act = async ($: EngineInterface, doing: Doing) => {
   told = { doing, at: await $.clock.now() }
-  // A session that neither speaks nor has an avatar needs no host, unless it has one to tell that this changed.
-  if (!child && (await read($, controls)).isMuted && !(await wornAvatar($))) return
+  // A session that is off has no avatar either and needs no host, unless it has one to tell that this changed.
+  if (!child && (await read($, controls)).isMuted) return
   await send($, { cmd: 'state', doing: STATES[doing] })
 }
 
@@ -710,6 +712,7 @@ const forgetOwn = async ($: EngineInterface) => {
   await $.store.set(OWN, { ...record(await $.store.get(OWN)), [await $.session.id()]: {} })
   await askHost($, { cmd: 'reset' })
   await refresh($)
+  await act($, 'idle') // it may be on or off now
 }
 
 const tryVoice = async ($: EngineInterface) => {
@@ -726,11 +729,15 @@ const toggleSettings = async ($: EngineInterface) => {
 }
 
 const pickAvatar = async ($: EngineInterface, picked: string, to: Scope = 'session') => {
+  if (picked === OFF) return pickMode($, OFF, to)
   const heard = (await read($, controls)).avatar
   await hush($)
+  const { all, own } = await read($, layers)
+  if (to === 'all' ? all.isMuted : (own.isMuted ?? all.isMuted)) await change($, { isMuted: false }, to) // who picks somebody wants to hear him
   if (!(await askHost($, { cmd: 'choose', scope: to, avatar: picked }))) return
   // Chosen for all, while this session has a choice of its own: nothing changes here.
   if (to === 'all' && (await read($, controls)).avatar === heard) return
+  if ((await read($, controls)).isMuted) return
   if (!(await wornAvatar($))) return say($, 'This is how I sound now.')
   await act($, 'hello') // also when he is the same: he may have been hidden
   const hello = await lineFor($, 'hello')
@@ -739,7 +746,10 @@ const pickAvatar = async ($: EngineInterface, picked: string, to: Scope = 'sessi
 
 const pickMode = async ($: EngineInterface, mode: string, to: Scope = 'session') => {
   await hush($)
-  await change($, { isMuted: mode === 'off', ...(mode !== 'off' && { hasHaiku: mode === 'haiku' }) }, to)
+  const wasMuted = (await read($, controls)).isMuted
+  await change($, { isMuted: mode === OFF, ...(mode !== OFF && { hasHaiku: mode === 'haiku' }) }, to)
+  const { isMuted } = await read($, controls)
+  if (isMuted !== wasMuted) await act($, isMuted ? 'idle' : 'hello') // the avatar goes and comes with the voice
 }
 
 /** An avatar's own voices first, then all others. */
@@ -913,8 +923,8 @@ export const register: Register = (on, options) => {
             <Select
               key="avatar"
               label={LABELS.avatar}
-              options={[...known.map(({ id, name }) => ({ value: id, label: name })), ...PLAIN_VOICES]}
-              value={known.some(({ id }) => id === avatar) || avatar.startsWith(PLAIN) ? avatar : `${PLAIN}${plainVoice}`}
+              options={[{ value: OFF, label: 'Off' }, ...known.map(({ id, name }) => ({ value: id, label: name })), ...PLAIN_VOICES]}
+              value={isMuted ? OFF : known.some(({ id }) => id === avatar) || avatar.startsWith(PLAIN) ? avatar : `${PLAIN}${plainVoice}`}
               onSelect={picked => pickAvatar($, picked)}
             />
             <Button key="settings" label={WORDS.settings} onPress={() => toggleSettings($)}>
@@ -1018,7 +1028,7 @@ export const register: Register = (on, options) => {
               value={isMuted ? 'off' : hasHaiku ? 'haiku' : 'voice'}
               onSelect={mode => pickMode($, mode, to)}
             />
-            {about('Smart: a Claude model shortens each answer and skips what is not for you, which uses credits. Basic is free: short answers in full, long ones only their first sentence and question.', 'isMuted', 'hasHaiku')}
+            {about('Off: no voice and no avatar. Smart: a Claude model shortens each answer and skips what is not for you, which uses credits. Basic is free: short answers in full, long ones only their first sentence and question.', 'isMuted', 'hasHaiku')}
           </Box>
           {!isMuted && (
             <Box flexDirection="column" gap="xs">
@@ -1083,8 +1093,8 @@ export const register: Register = (on, options) => {
           <Select
             key="avatar"
             label={WORDS.avatar}
-            options={[{ value: 'none', label: 'None, just a voice' }, ...characters]}
-            value={worn ? worn.id : 'none'}
+            options={[{ value: OFF, label: 'Off' }, { value: 'none', label: 'None, just a voice' }, ...characters]}
+            value={isMuted ? OFF : worn ? worn.id : 'none'}
             onSelect={picked => pickAvatar($, picked === 'none' ? plain : picked, to)}
           />
           {about('', 'avatar')}

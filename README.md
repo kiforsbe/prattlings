@@ -30,8 +30,8 @@ the whole last answer and turns into **Stop** while speaking.
 
 | Menu | Choices |
 |---|---|
-| **Replies** | **Off**. **Basic**: no Haiku; short answers are read in full, long ones give their first sentence and closing question. **Smart**: Haiku picks what is worth saying and shortens it. |
-| **Claude** | Who speaks for Claude in this session: a character, who brings his own voice. Or one of the entries named **Voice**: just that voice, without a character. |
+| **Replies** | **Off**: no voice, and no avatar. **Basic**: no Haiku; short answers are read in full, long ones give their first sentence and closing question. **Smart**: Haiku picks what is worth saying and shortens it. |
+| **Claude** | Who speaks for Claude in this session: a character, who brings his own voice. Or one of the entries named **Voice**: just that voice, without a character. **Off** is the same as under **Replies**, and whoever you pick switches it on again. |
 
 **Settings** opens a panel beside the conversation; Escape or **Done** closes it. At its top:
 

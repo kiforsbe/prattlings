@@ -286,6 +286,15 @@ class Settings(Served):
         self.host.hear({"did": "choose", "session": sessions.file_name("tester", "main"), "style": "../x"})
         self.assertEqual(self.host.choices.of(sessions.file_name("tester", "main")), {"styles": {"me": "crayon"}})
 
+    def test_a_session_that_is_off_has_no_avatar(self):
+        panel = self.panel()
+        panel("open", session="abc-1", avatar="cat")
+        self.assertIsNotNone(self.state("Claude Code", "abc-1"))
+        panel("open", session="abc-1", avatar="cat", quiet=True)
+        self.assertIsNone(self.state("Claude Code", "abc-1"))
+        panel("open", session="abc-1", avatar="cat")
+        self.assertEqual(self.state("Claude Code", "abc-1")["doing"], "hello")
+
     def test_the_avatar_of_the_person(self):
         folder = self.home / "avatars" / "me"
         shutil.copytree(ROOT / "avatars" / "robot", folder)
