@@ -14,6 +14,10 @@ Notable changes to Prattlings are recorded here.
 - All avatars, desks and things are drawn with twice the resolution, so that they are sharp when they are larger. Avatars you made keep working; running the skill's `sheet.py` again on their drawings makes them sharper too.
 - When Claude makes an avatar for you, it asks about the character while the faces are drawn: what it wants, what it gets wrong, how it talks. You can always leave it to Claude.
 
+### Fixed
+
+- After an update, a session that is off kept the program of the old version running.
+
 ## [0.7.0] - 2026-12-31
 
 ### Added

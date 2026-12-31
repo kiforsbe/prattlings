@@ -25,6 +25,8 @@ const world = (
   })
   on('fs.read', (_, e) => {
     const path = String(e.path).replaceAll('\\', '/')
+    if (path.endsWith('/host.json') && seen.files.host) return { value: seen.files.host } as never
+    if (path.endsWith('/host/host.py')) return { value: 'PROTOCOL = 1\nBUILD = 7  # raise it\n' } as never
     if (path.includes('broken')) return { value: '{ "format": 9 }' } as never
     const kept = /choices\/(all|s1)\.json$/.exec(path)?.[1]
     if (kept) {
@@ -201,6 +203,16 @@ test('muted means no Haiku call, no speech program and no sound', async ($, on) 
   await run($)
   expect(seen.asked).toBe(0)
   expect(seen.sent).toEqual([])
+})
+
+test('a session that is off still replaces a host from before an update', async ($, on) => {
+  const seen = world(on, { isMuted: true })
+  for (const [build, isReplaced] of [[7, false], [6, true]] as const) {
+    seen.files.host = JSON.stringify({ build })
+    await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+    await settle($)
+    expect(seen.opened?.quiet).toBe(isReplaced ? true : undefined)
+  }
 })
 
 test('when Haiku fails, the first sentence is still spoken', async ($, on) => {

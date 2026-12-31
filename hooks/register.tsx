@@ -411,10 +411,10 @@ const STATES: Record<Doing, string> = {
 }
 
 /** Tells the host what Claude is doing, for this session's head; and so that the voice is ready in time. */
-const act = async ($: EngineInterface, doing: Doing) => {
+const act = async ($: EngineInterface, doing: Doing, isNeeded = false) => {
   told = { doing, at: await $.clock.now() }
   // A session that is off has no avatar either and needs no host, unless it has one to tell that this changed.
-  if (!child && (await read($, controls)).isMuted) return
+  if (!child && !isNeeded && (await read($, controls)).isMuted) return
   await send($, { cmd: 'state', doing: STATES[doing] })
 }
 
@@ -631,6 +631,18 @@ const readFile = async ($: EngineInterface, name: string): Promise<unknown> => {
   }
 }
 
+/** Whether a host still runs from before the plugin was updated. It makes way as soon as a newer plugin connects, so one has to. */
+const isHostOld = async ($: EngineInterface): Promise<boolean> => {
+  const { build } = record(await readFile($, 'host')) as { build?: number }
+  if (typeof build !== 'number') return false
+  try {
+    const { CLAUDE_PLUGIN_ROOT: root } = await $.process.hookEnv()
+    return build < Number(/^BUILD = (\d+)/m.exec(String(await $.fs.read(`${root}/host/host.py`)))?.[1])
+  } catch {
+    return false
+  }
+}
+
 const isShow = (value: unknown): value is Show => SHOWS.some(show => show.value === value)
 const record = (value: unknown) => (value && typeof value === 'object' ? value : {}) as Record<string, never>
 
@@ -784,7 +796,7 @@ export const register: Register = (on, options) => {
     await moveOut($).catch(error => note($, `old settings: ${error}`))
     await refresh($)
     await findAvatars($)
-    await act($, 'hello')
+    await act($, 'hello', await isHostOld($)) // also a session that is off
     const summaries = await $.settings.read({ key: 'showThinkingSummaries' })
     await update($, hasSummaries, () => summaries === true)
     return started
