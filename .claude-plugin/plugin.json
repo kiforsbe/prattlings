@@ -1,6 +1,6 @@
 {
   "name": "prattlings",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Small characters on your desktop who say aloud what Claude is up to, each in his own way, and listen when you talk back. Voices and speech recognition run on your own Windows computer.",
   "author": {
     "name": "kiforsbe"
