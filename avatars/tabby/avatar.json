@@ -119,6 +119,14 @@
       { "say": "Keep my spot warm!", "mood": "proud", "sound": "purr" },
       { "say": "Sleepy paws, sleepy ears.", "mood": "sheepish", "sound": "mrrp" }
     ],
+    "mutter": [
+      { "say": "Is it dinner? It feels like dinner. It's a bit like dinner.", "mood": "curious" },
+      { "say": "I made a biscuit out of the desktop. Knead, knead.", "mood": "happy" },
+      { "say": "I saw a bird! No, it was an icon. Hello, icon!", "mood": "surprised" },
+      { "say": "I'm being very good and nobody's even looking.", "mood": "proud" },
+      { "say": "If I curl up any smaller I'll be a comma.", "mood": "asleep" },
+      { "say": "I love everybody. Even the printer. A bit.", "mood": "sheepish" }
+    ],
     "woken": [
       { "say": "Oh, you're here! I dreamed about you!", "mood": "happy", "sound": "mrrp" },
       { "say": "I was only resting my whiskers.", "mood": "sheepish", "sound": "mrrps" },
@@ -182,5 +190,131 @@
     "determined": {"move": "shake", "rows": [10]},
     "asleep": {"rows": [11]},
     "megaphone": {"rows": [12]}
+  },
+  "leans": { "chimes in": 2, "joins in": 2.5, "doubts": 0.5, "brushes off": 0.3, "sulks": 1.5, "makes up": 3, "snaps out": 2 },
+  "banter": {
+    "quiet": {
+      "opens": { "say": "Oh, {name}, it's so quiet! I can hear my own whiskers!", "mood": "curious" },
+      "answers": { "say": "Maybe everybody found a sunbeam, and it's a very big one!", "mood": "happy" },
+      "doubts": { "say": "But what if it isn't that? What if they forgot us?", "mood": "worried" },
+      "settles": { "say": "I won't think about it. I'll just sit here and be round.", "mood": "asleep" },
+      "joins in": { "say": "Oh, I like that! Let's keep it all soft and quiet!", "mood": "happy" },
+      "caps it": { "say": "Yes! Quiet! I'm so good at it! Look how quiet I'm being! LOOK!", "mood": "happy" }
+    },
+    "snack": {
+      "opens": { "say": "{name}! If a bowl came now, right now, what would be in it?", "mood": "curious" },
+      "answers": { "say": "Chicken! The crinkly kind, and then the bag, and then a nap!", "mood": "happy" },
+      "doubts": { "say": "Oh no! Oh, that isn't dinner! Dinner is milk, with a bit of butter on its nose!", "mood": "surprised" },
+      "settles": { "say": "You can have your bowl over there. I'll wave from mine!", "mood": "happy" },
+      "joins in": { "say": "Ooh! Can I have a bit? Just a lick? Is there any left?", "mood": "happy" },
+      "caps it": { "say": "There was! And then there was me!", "mood": "sheepish" }
+    },
+    "dream": {
+      "opens": { "say": "I had a funny dream, {name}, and you were in it, all fluffy!", "mood": "happy" },
+      "answers": { "say": "Me? Oh! Was I nice? What did I do?", "mood": "curious" },
+      "doubts": { "say": "You sat in a box that was too small, and you called it a palace!", "mood": "surprised" },
+      "settles": { "say": "But that's just a good day! Everybody does that!", "mood": "happy" },
+      "joins in": { "say": "I can't tell you! It's too silly, and my ears are hot!", "mood": "sheepish" },
+      "caps it": { "say": "Tell me! Tell me! I'll sit on you until you tell me!", "mood": "curious" }
+    },
+    "favourite": {
+      "opens": { "say": "{name}, I think I'm the favourite. I felt it in my tummy!", "mood": "proud" },
+      "answers": { "say": "But I got a look, a really warm one, and I'm still toasty!", "mood": "happy" },
+      "doubts": { "say": "I got a whole hello! With an oh in it!", "mood": "proud" },
+      "settles": { "say": "We can both be the favourite! I'll go first.", "mood": "happy" },
+      "joins in": { "say": "But what about the mug? The mug gets a kiss every morning!", "mood": "worried" },
+      "caps it": { "say": "I'll push it. Just a little. Just to the edge, and then a tiny bit more.", "mood": "determined" }
+    },
+    "noise": {
+      "opens": { "say": "Eep! {name}! Did you hear that noise?", "mood": "surprised" },
+      "answers": { "say": "That was my purr. It fell over something.", "mood": "sheepish" },
+      "doubts": { "say": "But it went bonk! Do you go bonk?", "mood": "curious" },
+      "settles": { "say": "I'll try to be soft. But I'm very full of noises!", "mood": "sheepish" },
+      "joins in": { "say": "Oh good! Because I go meep when I yawn, and I thought it was only me!", "mood": "happy" },
+      "caps it": { "say": "Let's do the next one together! And then we run!", "mood": "happy" }
+    },
+    "pointer": {
+      "opens": { "say": "{name}, when nobody moves the pointer, what does it do all day?", "mood": "curious" },
+      "answers": { "say": "It's asleep! Little arrows need such a lot of sleep!", "mood": "happy" },
+      "doubts": { "say": "Oh no! And I've been pouncing on it the whole time!", "mood": "worried" },
+      "settles": { "say": "Shh. Don't look at it. Look at me. I'm looking at a wall.", "mood": "determined" },
+      "joins in": { "say": "I said hi to it, and I even showed it my tummy, and it said nothing!", "mood": "sorry" },
+      "caps it": { "say": "Oh, come here. It doesn't talk to anyone. It's just a shy triangle.", "mood": "happy" }
+    },
+    "holiday": {
+      "opens": { "say": "If you could go anywhere for a holiday, {name}, where would you go?", "mood": "happy" },
+      "answers": { "say": "The warm bit over the task bar! It hums, and it's nearly a radiator!", "mood": "happy" },
+      "doubts": { "say": "I went there once, and it was all corners, and nobody clapped!", "mood": "worried" },
+      "settles": { "say": "Then I'll stay here. My spot already knows my shape.", "mood": "asleep" },
+      "joins in": { "say": "Can I come? I'm very small! I fit in your bag! I'm in your bag!", "mood": "happy" },
+      "caps it": { "say": "Yes! But only if we're home for dinner, and also for the other dinner!", "mood": "happy" }
+    },
+    "compliment": {
+      "opens": { "say": "You look so soft today, {name}! Like a sock somebody lost!", "mood": "happy" },
+      "answers": { "say": "Oh! Thank you! And you smell like a cupboard. A nice one!", "mood": "happy" },
+      "doubts": { "say": "Oh! Wait. Is that a good thing? Be honest!", "mood": "worried" },
+      "settles": { "say": "Only at the back! I mean, I love the back!", "mood": "sheepish" },
+      "joins in": { "say": "Oh! Oh, I love you! I love your face! I love your other side!", "mood": "happy" },
+      "caps it": { "say": "Eep! That's so much love! I have to go and hide in my own paws!", "mood": "sheepish" }
+    },
+    "yawn": {
+      "opens": { "say": "Aaaw-mrrp. I yawned so big I nearly fell in!", "mood": "asleep" },
+      "answers": { "say": "Mrrraaw. Oh no, {name}, now I've got it too! You gave it to me!", "mood": "asleep" }
+    },
+    "weather": {
+      "opens": { "say": "What's the weather like, {name}? Is there a sunbeam in it?", "mood": "curious" },
+      "answers": { "say": "The screen is warm, so it's summer! It's always summer on the screen!", "mood": "happy" }
+    },
+    "contest": {
+      "opens": { "say": "I once caught my tail, {name}! All of it! I'm very fast!", "mood": "proud" },
+      "tops it": [
+        { "say": "I once slept for so long that it was my birthday, twice!", "mood": "proud" },
+        { "say": "I sat in a box so small that it was inside another me!", "mood": "surprised" },
+        { "say": "I purred so loud once that all the birds came down and said sorry!", "mood": "happy" },
+        { "say": "I ate a dinner as big as a house! And then the house!", "mood": "proud" },
+        { "say": "I once hugged the sun! It's a bit bitey, but it's lovely!", "mood": "happy" }
+      ],
+      "gives in": { "say": "Oh, I made that up! I'm so sorry! I just got excited!", "mood": "sheepish" },
+      "admits it too": { "say": "Me too! I fibbed as well! Oh, I feel so much lighter now!", "mood": "happy" }
+    },
+    "pixels": {
+      "opens": { "say": "{name}? What if we're only little dots? Little coloured dots?", "mood": "worried" },
+      "wonders": [
+        { "say": "But then which dot is my tummy? And who's been rubbing it?", "mood": "worried" },
+        { "say": "And when they turn us off, does somebody leave a light on?", "mood": "worried" },
+        { "say": "What if my dinner is dots, too? Is that why I'm always hungry?", "mood": "surprised" },
+        { "say": "If they made me bigger, would I love everybody more? Or just blurrier?", "mood": "curious" },
+        { "say": "What if there's a me that never got chosen? Is she warm enough?", "mood": "sorry" }
+      ],
+      "snaps out": { "say": "I don't like it! Let's think about blankets. Blue ones!", "mood": "happy" },
+      "goes along": { "say": "Yes! Blankets! With a fringe, so you can fight it!", "mood": "happy" }
+    },
+    "vote": {
+      "opens": { "say": "Everybody! Everybody! We need a leader! Who wants to be it? It's a bit scary!", "mood": "curious" },
+      "runs for it": [
+        { "say": "Me? I'd make everybody nap at the same time, in one big heap!", "mood": "happy" },
+        { "say": "I'll do it! I promise cuddles, and then dinner, and then dinner!", "mood": "happy" }
+      ],
+      "counts": { "say": "One for you, and one for you, and one for me! Oh, we're all the leader!", "mood": "happy" }
+    },
+    "story": {
+      "opens": { "say": "Story time! Once there was a tiny sock, and it was all alone!", "mood": "worried" },
+      "goes on": [
+        { "say": "And then it got a hug! A really, really long one!", "mood": "happy" },
+        { "say": "But oh no, it started to rain! Warm milk! From the sky!", "mood": "surprised" },
+        { "say": "And behind the sofa there was a whole other sofa!", "mood": "curious" }
+      ],
+      "ends it": { "say": "And then they all had a nap in a box! The end! I'm crying a bit!", "mood": "happy" }
+    },
+    "any": {
+      "chimes in": [
+        { "say": "I heard all that, and I love you both, and is there any food in it?", "mood": "curious" },
+        { "say": "Can I be in this? I'm already in it! Hello!", "mood": "happy" }
+      ],
+      "lets him in": { "say": "Come in, {name}, come in! There's a warm bit right here next to me!", "mood": "happy" },
+      "brushes off": { "say": "Not now! I'm washing my foot, and it's a really important foot!", "mood": "determined" },
+      "sulks": { "say": "Oh. Okay. I'll just be over here. Being little. On my own.", "mood": "sorry" },
+      "makes up": { "say": "Nooo, don't be sad! You can have half my sunbeam!", "mood": "happy" }
+    }
   }
 }

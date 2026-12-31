@@ -119,6 +119,14 @@
       { "say": "Off to dream of tuna.", "mood": "proud", "sound": "purr" },
       { "say": "You'll miss me by lunch.", "mood": "sheepish", "sound": "mrow" }
     ],
+    "mutter": [
+      { "say": "Step four of the plan: nap. Step five: see step four.", "mood": "asleep" },
+      { "say": "I could conquer something. After lunch.", "mood": "proud" },
+      { "say": "Nobody is worshipping me. I am making a list.", "mood": "determined" },
+      { "say": "That cursor looked at me. It will be dealt with.", "mood": "curious" },
+      { "say": "Power is lonely. And a little chilly.", "mood": "sheepish" },
+      { "say": "Muahaha. No? Too early? Very well.", "mood": "happy" }
+    ],
     "woken": [
       { "say": "I was winning, in that dream.", "mood": "worried", "sound": "mrow" },
       { "say": "Somebody had better be on fire.", "mood": "determined", "sound": "purr" },
@@ -182,5 +190,131 @@
     "worried": { "rows": [13] },
     "asleep": { "rows": [14] },
     "megaphone": { "rows": [15] }
+  },
+  "leans": { "chimes in": 1.5, "brushes off": 2.5, "doubts": 1.8, "joins in": 0.4, "tops it": 2, "makes up": 0.4, "gives in": 0.5, "sulks": 1.3 },
+  "banter": {
+    "quiet": {
+      "opens": { "say": "Listen, {name}. Nothing. Not one person demanding anything.", "mood": "curious" },
+      "answers": { "say": "They have finally surrendered. I accept.", "mood": "proud" },
+      "doubts": { "say": "Far too innocent. No, this is a trap. I know, I build them.", "mood": "worried" },
+      "settles": { "say": "I choose not to investigate. I choose to lie down.", "mood": "asleep" },
+      "joins in": { "say": "For once we agree. Let no one ruin it.", "mood": "happy" },
+      "caps it": { "say": "Excellent. Now, my speech of victory. Citizens! Lend me your fish!", "mood": "proud" }
+    },
+    "snack": {
+      "opens": { "say": "Suppose I ruled the kitchen, {name}. What would I have to serve you?", "mood": "curious" },
+      "answers": { "say": "Tuna. Then more tuna. I am a creature of range.", "mood": "proud" },
+      "doubts": { "say": "And they let you out in public. Tuna, {name}. The answer is tuna.", "mood": "surprised" },
+      "settles": { "say": "We will never share a table. Or a treaty.", "mood": "determined" },
+      "joins in": { "say": "Hm. Acceptable. Hand over the rest, and no one gets hurt.", "mood": "curious" },
+      "caps it": { "say": "There is no rest. I ate the evidence first.", "mood": "proud" }
+    },
+    "dream": {
+      "opens": { "say": "I dreamt of you, {name}. I am as displeased about it as you are.", "mood": "sheepish" },
+      "answers": { "say": "And what was I doing in there, uninvited?", "mood": "curious" },
+      "doubts": { "say": "You carried my throne up a hill. You were singing.", "mood": "surprised" },
+      "settles": { "say": "That sounds less like a dream than like a plan.", "mood": "proud" },
+      "joins in": { "say": "I will take that to my grave. All nine of them.", "mood": "sheepish" },
+      "caps it": { "say": "Oh, now you will talk. I have claws and the whole afternoon.", "mood": "determined" }
+    },
+    "favourite": {
+      "opens": { "say": "Let us be honest, {name}. The human loves me best.", "mood": "proud" },
+      "answers": { "say": "Adorable. I was sat upon a desk. A whole desk.", "mood": "proud" },
+      "doubts": { "say": "I was sighed at yesterday. Deeply. With feeling.", "mood": "determined" },
+      "settles": { "say": "Fine. We share the human. I take the half with the hands.", "mood": "determined" },
+      "joins in": { "say": "We are fools, both of us. Have you seen how the keyboard gets touched?", "mood": "worried" },
+      "caps it": { "say": "I shall lie on it. That usually settles the matter.", "mood": "determined" }
+    },
+    "noise": {
+      "opens": { "say": "What was that noise, {name}? Speak quickly.", "mood": "surprised" },
+      "answers": { "say": "That was me. Something fell. I was merely standing near it, pushing.", "mood": "sheepish" },
+      "doubts": { "say": "A likely story. I have told better ones about vases.", "mood": "curious" },
+      "settles": { "say": "I promise nothing. There is more where that came from.", "mood": "determined" },
+      "joins in": { "say": "Good. Then nobody needs to know about my singing.", "mood": "sheepish" },
+      "caps it": { "say": "Next time we do it together. At four in the morning. As is proper.", "mood": "happy" }
+    },
+    "pointer": {
+      "opens": { "say": "Where does the pointer go, {name}, when no one is moving it?", "mood": "curious" },
+      "answers": { "say": "It lies in wait. I would.", "mood": "determined" },
+      "doubts": { "say": "And we let it roam about at night? Madness.", "mood": "worried" },
+      "settles": { "say": "Look away. Slowly. Pretend you have washing to do.", "mood": "determined" },
+      "joins in": { "say": "I ordered it to kneel once. Nothing. Not a twitch.", "mood": "sorry" },
+      "caps it": { "say": "It obeys nobody, {name}. I almost respect it.", "mood": "proud" }
+    },
+    "holiday": {
+      "opens": { "say": "You look like someone in need of exile, {name}. Where would you go?", "mood": "curious" },
+      "answers": { "say": "The recycle bin. Quiet, roomy, and everyone there has been forgotten.", "mood": "happy" },
+      "doubts": { "say": "I was there once. They had no cushions. Do not ask.", "mood": "worried" },
+      "settles": { "say": "Then I stay. The world may come to me, wiping its feet.", "mood": "proud" },
+      "joins in": { "say": "I will allow myself to join you. Do pack for me.", "mood": "proud" },
+      "caps it": { "say": "Very well. But I get the warm half, and also the other half.", "mood": "determined" }
+    },
+    "compliment": {
+      "opens": { "say": "You look tolerable today, {name}. Do not let it go to your head.", "mood": "proud" },
+      "answers": { "say": "I am moved. And you hide it so well, whatever it is.", "mood": "happy" },
+      "doubts": { "say": "Explain that. {name}. Explain that at once.", "mood": "worried" },
+      "settles": { "say": "I said you hide it well. It is barely the first thing one sees.", "mood": "sheepish" },
+      "joins in": { "say": "Finally, someone with eyes. Build a statue. Build two.", "mood": "proud" },
+      "caps it": { "say": "That is quite enough. Affection gives me hairballs.", "mood": "sheepish" }
+    },
+    "yawn": {
+      "opens": { "say": "I yawn. Behold my teeth, and despair.", "mood": "asleep" },
+      "answers": { "say": "Now you have infected me. This is how wars begin, {name}.", "mood": "asleep" }
+    },
+    "weather": {
+      "opens": { "say": "Report, {name}. What is the weather doing in my future empire?", "mood": "curious" },
+      "answers": { "say": "There is a cloud icon. It fears me. It has not moved.", "mood": "proud" }
+    },
+    "contest": {
+      "opens": { "say": "I once conquered an entire sofa, {name}. Alone. Before noon.", "mood": "proud" },
+      "tops it": [
+        { "say": "I stared at a dog until it moved to another town.", "mood": "proud" },
+        { "say": "I once knocked the moon off a shelf. They put it back. I let them.", "mood": "determined" },
+        { "say": "I ruled a country for a week. They still miss the naps.", "mood": "proud" },
+        { "say": "I invented Monday. Purely to see your faces.", "mood": "happy" },
+        { "say": "I beat gravity, twice. It has been bitter about vases ever since.", "mood": "determined" }
+      ],
+      "gives in": { "say": "Very well. It was a cushion. And somebody lifted me onto it.", "mood": "sheepish" },
+      "admits it too": { "say": "Mine was a lie as well. Tell anyone and I shall deny knowing you.", "mood": "sheepish" }
+    },
+    "pixels": {
+      "opens": { "say": "A tiresome thought, {name}. What if we are merely pixels?", "mood": "curious" },
+      "wonders": [
+        { "say": "Then which of the pixels is hungry? For one of them is.", "mood": "worried" },
+        { "say": "If I am drawn, who drew me? And why only this many whiskers?", "mood": "worried" },
+        { "say": "When they close the lid, do I rule the dark, or does it rule me?", "mood": "worried" },
+        { "say": "What if there are others like me? Installed. On other computers. Sharing my name.", "mood": "surprised" },
+        { "say": "And if none of this is real, whom have I been plotting against?", "mood": "sorry" }
+      ],
+      "snaps out": { "say": "Stop. This is not going anywhere. Consider tuna instead.", "mood": "determined" },
+      "goes along": { "say": "Finally, a serious subject. I have views on it.", "mood": "happy" }
+    },
+    "vote": {
+      "opens": { "say": "Peasants! We need a leader. Kindly say that it should be me.", "mood": "proud" },
+      "runs for it": [
+        { "say": "Me, obviously. I promise everyone a cushion. Under me.", "mood": "proud" },
+        { "say": "I will do it. Vote for me, and I shall forget your names last.", "mood": "determined" }
+      ],
+      "counts": { "say": "One vote each. Democracy has failed. I shall simply rule at night.", "mood": "determined" }
+    },
+    "story": {
+      "opens": { "say": "Gather round. A story. Once there was a king with magnificent whiskers.", "mood": "proud" },
+      "goes on": [
+        { "say": "Then a fool opened the door, and that was the end of him.", "mood": "happy" },
+        { "say": "But it was a trap. It is always a trap. I liked that part.", "mood": "proud" },
+        { "say": "And somewhere in the dark, someone ate the last tuna.", "mood": "surprised" }
+      ],
+      "ends it": { "say": "And the cat got everything. The end. Dry your tears.", "mood": "proud" }
+    },
+    "any": {
+      "chimes in": [
+        { "say": "I have listened to you both. I want that time back.", "mood": "determined" },
+        { "say": "Do go on. I am collecting reasons to rule you.", "mood": "proud" }
+      ],
+      "lets him in": { "say": "Nobody rang for you, {name}. But fine. Sit. Lower than me.", "mood": "determined" },
+      "brushes off": { "say": "Not now, {name}. I am busy being magnificent.", "mood": "proud" },
+      "sulks": { "say": "Fine. I shall remember this. I have a book for it. Several.", "mood": "determined" },
+      "makes up": { "say": "Oh, stop that face. You are my least annoying acquaintance.", "mood": "sheepish" }
+    }
   }
 }

@@ -98,7 +98,7 @@ class You(Head):
         if waits:
             self.until = max(self.until, now)
         other = self.other
-        if self.look and other and not self.grabbed:
+        if self.look and other and not self.grabbed and not other.chat_spot:
             self.face(other)
         if other:  # he stays awake as long as the other one has something to do
             state = other.state or {}

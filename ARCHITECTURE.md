@@ -66,6 +66,7 @@ The folders follow that: `host/` knows nothing of Claude, and what only the plug
 | `claude/window.py` | Is the Claude window in front, visible, covered or minimized? |
 | `host/host.py` | The clients and their sessions, what they can ask for, making and playing sound |
 | `host/web.py` | The web service, and who may use it |
+| `host/banter.py`, `host/banter.json` | What idle avatars say to each other: when, and the scenes that all of them know |
 | `host/turns.py` | The queue: whose turn it is |
 | `host/sessions.py` | One session: its avatar or voice, its settings and what goes on |
 | `host/looks.py` | Reads an `avatar.json` for the host |

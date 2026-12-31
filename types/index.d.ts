@@ -66,7 +66,10 @@ export type Controls = {
 }
 
 /** What the avatars' own menus change too, so it lives in files in the speech folder. A voice '' is the avatar's own, a style '' his usual one. `you` is the person's avatar, for all sessions: without it, the first there is; `withYou` is false in a session that he stays away from. */
-export type Shown = { show: Show; voices: Record<string, string>; styles?: Record<string, string>; you?: string; table?: Table; comes?: Comes; withYou?: boolean }
+export type Shown = { show: Show; voices: Record<string, string>; styles?: Record<string, string>; you?: string; table?: Table; comes?: Comes; withYou?: boolean; banter?: Banter }
+
+/** Whether idle avatars chat with each other, for all sessions; without it, they do not. */
+export type Banter = 'off' | 'sometimes' | 'often' | 'silent'
 
 /** When the person's avatar comes up: when he speaks, also when somebody else does, or always. */
 export type Comes = 'speaking' | 'spoken to' | 'always'

@@ -7,6 +7,7 @@ import voices
 from choices import is_style
 
 BLEEP_LIMITS = {"letter": (0.01, 0.1), "grunt": (0.03, 0.3), "pitch": (50, 600), "mouth": (0.4, 2.5), "meow": (0, 1), "purr": (0, 1)}
+SCENES = json.loads((Path(__file__).parent / "banter.json").read_text(encoding="utf-8"))
 HERE = Path(__file__).resolve().parent.parent / "avatars"
 
 
@@ -15,6 +16,26 @@ def bleep_numbers(given):
         name: min(high, max(low, float(given[name])))
         for name, (low, high) in BLEEP_LIMITS.items() if isinstance(given, dict) and isinstance(given.get(name), (int, float))
     }
+
+
+def scenes(given):
+    """His part in each scene of banter.json that he knows whole: for each beat the lines he may say, one or several."""
+    found = {}
+    for name, beats in SCENES.items():
+        his = given.get(name) if isinstance(given, dict) else None
+        if isinstance(his, dict):
+            ways = {beat: way if isinstance(way, list) else [way] for beat, way in his.items() if beat in beats}
+            fits = all(way and all(isinstance(line, dict) and isinstance(line.get("say"), str) and line["say"].strip() for line in way) for way in ways.values())
+            if fits and len(ways) == len(beats):
+                found[name] = ways
+    return found
+
+
+def leanings(given):
+    """How much likelier than others he is to take a branch, by its name."""
+    return {
+        name: min(10, max(0, times)) for name, times in given.items() if isinstance(times, (int, float))
+    } if isinstance(given, dict) else {}
 
 
 class Look:
@@ -35,6 +56,7 @@ class Look:
         self.styles = [str(found.get("style") or "usual")[:30], *(name for name in styles if is_style(name) and name)]
         self.manner, self.examples = str(found.get("manner") or ""), found.get("examples") or []
         self.lines = found.get("lines") if isinstance(found.get("lines"), dict) else {}
+        self.scenes, self.leans = scenes(found.get("banter")), leanings(found.get("leans"))
 
     @property
     def character(self):

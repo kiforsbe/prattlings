@@ -22,13 +22,14 @@ from calling import Calling
 from choices import Choices, checked
 from listening import Listening
 from screen import YOU, Screen
+from banter import AT_WORK, KIND, TURN, Banter
 from sessions import CLAUDE, DOINGS, PLAIN, SUGGESTIONS, Session
 from speech import BLOCK_SECONDS, Maker, sentences
 from turns import Turns
 from voices import BLEEP
 
 PROTOCOL = 1
-BUILD = 20  # raise it when the host changes: a plugin with a newer one replaces the host that runs
+BUILD = 21  # raise it when the host changes: a plugin with a newer one replaces the host that runs
 IDLE_EXIT, MODEL_RESTS, GRACE = 300, 300, 10  # seconds
 MOST_SESSIONS, MOST_IN_ALL, MOST_WAITING, LONGEST = 8, 64, 200, 20_000
 
@@ -49,11 +50,11 @@ class Client:
 
 
 class Said:
-    """One "say", which may be several sentences; or with kind "poke" a line of the avatar's own, that no client hears of."""
+    """One "say", which may be several sentences; or with kind "poke" or "banter" a line of the avatar's own, that no client hears of."""
 
-    def __init__(self, session, given, parts):
+    def __init__(self, session, given, parts, rounds=None):
         self.session, self.id, self.parts = session, given.get("id"), len(parts)
-        self.rounds = session.asides if given.get("kind") == "poke" else session
+        self.rounds = rounds or (session.asides if given.get("kind") == "poke" else session)
         self.round = self.rounds.round
         self.mood = given.get("mood") if isinstance(given.get("mood"), str) else None
         self.kind = given.get("kind")
@@ -68,7 +69,7 @@ class Said:
 
     def report(self, event, **more):
         client = self.session.connection
-        if client and self.kind != "poke":
+        if client and self.kind not in ("poke", KIND):
             client.send(event, session=self.session.key, id=self.id, **more)
 
     def begin(self):
@@ -95,7 +96,7 @@ class Host:
         self.passing = {}  # by name: clients that only say something, and how many of their sentences are not over yet
         self.choices, self.turns, self.maker = Choices(home), Turns(), Maker(home)
         self.screen, self.heard = Screen(home, self.hear), None  # who is being heard just now
-        self.listening, self.calling = Listening(self), Calling(self)
+        self.listening, self.calling, self.banter = Listening(self), Calling(self), Banter(self)
         self.sounds = queue.Queue(maxsize=3)  # small, so that sound is made only a little ahead of what is heard
         self.warm_up = threading.Event()
         self.panel, self.last_needed, self.last_spoken = secrets.token_urlsafe(24), time.monotonic(), time.monotonic()
@@ -265,6 +266,8 @@ class Host:
         if doing not in DOINGS:
             raise Refused("state", f"doing is one of {', '.join(DOINGS)}")
         session.doing, session.since = doing, time.time()
+        if doing in AT_WORK:
+            self.banter.stop()
         self.tell(session)
         if doing == "working" and not session.is_quiet and session.voice != BLEEP and session.is_heard(None):
             self.warm_up.set()  # so that the voice is ready for the answer
@@ -272,15 +275,19 @@ class Host:
     def say(self, session, given):
         return self.speak(session, {**given, "kind": "thought" if given.get("kind") == "thought" else None})
 
-    def speak(self, session, given):
+    def speak(self, session, given, rounds=None):
         text = given.get("text")
         if not isinstance(text, str) or not text.strip():
             raise Refused("text", "nothing to say")
         parts = sentences(text[:LONGEST])
-        turn = session.id + "!" if given.get("kind") == "poke" else session.id
+        if given.get("kind") == KIND:
+            turn = TURN
+        else:
+            self.banter.stop()
+            turn = session.id + "!" if given.get("kind") == "poke" else session.id
         if self.turns.count(turn) + len(parts) > MOST_WAITING:
             raise Refused("busy", "too much is waiting to be said")
-        said = Said(session, given, parts)
+        said = Said(session, given, parts, rounds)
         for part in parts:
             self.turns.add(turn, (said, part))
         return said
@@ -308,11 +315,13 @@ class Host:
         if is_for_all and not session.connection.is_panel:
             raise Refused("scope", "only this session's settings can be changed here")
         # Which model listens takes room on the disk and in memory, so that is one choice for all.
-        change = checked(given, *SUGGESTIONS, *(["listensWith", "comesWhenCalled", "you", "table", "comes"] if is_for_all else ["withYou"]))
+        change = checked(given, *SUGGESTIONS, *(["listensWith", "comesWhenCalled", "you", "table", "comes", "banter"] if is_for_all else ["withYou"]))
         whose = None if is_for_all else session.id
         voice, style = change.pop("voice", None), change.pop("style", None)
         if change:
             self.choices.change(change, whose)
+        if "banter" in change:
+            self.banter.stop()
         if "listensWith" in change:
             self.listening.prepare()
         if change.get("comesWhenCalled"):
@@ -391,8 +400,14 @@ class Host:
                 self.find_you()
                 self.tell_you()
                 self.changed_for_all()
+            elif did == "covered":
+                self.banter.is_covered = message.get("is") is True
+                if self.banter.is_covered:
+                    self.banter.stop()
             elif not session:
                 return
+            elif did == "away":
+                session.is_away = message.get("is") is True
             elif did == "talk":
                 self.listening.click(session)
             elif did == "forget":
@@ -409,7 +424,9 @@ class Host:
     def click(self):
         """Who is heard falls silent."""
         said = self.heard
-        if said and said.kind == "poke":
+        if said and said.kind == KIND:
+            self.banter.stop()
+        elif said and said.kind == "poke":
             self.quiet(said.session)
         elif said:
             self.stop(said.session)
@@ -532,7 +549,9 @@ class Host:
             self.listening.check(now)
             self.calling.check(now)
             if self.is_retiring:
+                self.banter.stop()
                 return self.turns.under_way > 0
+            self.banter.check(now)
             if self.clients or self.sessions or self.turns.is_held(now):
                 self.last_needed = now
             return now - self.last_needed < IDLE_EXIT

@@ -591,6 +591,9 @@ test("the person's own avatar is chosen under You, and is none of Claude's", asy
   await ui.select({ key: 'with-you', value: 'off' })
   expect((await props('with-you')).value).toBe('off')
   expect(JSON.parse(seen.files.all!).withYou).toBeUndefined() // for this session only
+  expect((await props('banter')).value).toBe('off')
+  await ui.select({ key: 'banter', value: 'often' })
+  expect([(await props('banter')).value, JSON.parse(seen.files.all!).banter]).toEqual(['often', 'often'])
   await ui.select({ key: 'you', value: 'none' })
   expect(JSON.parse(seen.files.all!).you).toBe('none')
   expect((await props('you')).value).toBe('none')

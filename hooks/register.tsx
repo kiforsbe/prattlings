@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
-import type { Aloud, Avatar, Comes, Controls, Layers, Line, LineFor, Listener, Presence, Scope, Show, Table, WhenHeard } from '../types'
+import type { Aloud, Avatar, Banter, Comes, Controls, Layers, Line, LineFor, Listener, Presence, Scope, Show, Table, WhenHeard } from '../types'
 import { BLEEP, parseAvatar } from './avatars'
 import { ACTING, ask, askAloud, AWAY, feeling, inManner, limits, MODEL, MODELS, SILENT, SYSTEM, THINKING_SYSTEM } from './haiku'
 import { isSelected } from './layout'
@@ -65,6 +65,12 @@ const COMES: { value: Comes; label: string }[] = [
 const WITH_YOU = [
   { value: 'on', label: 'Comes up' },
   { value: 'off', label: 'Stays away' },
+]
+const BANTER: { value: Banter; label: string }[] = [
+  { value: 'off', label: 'Off' },
+  { value: 'sometimes', label: 'Now and then' },
+  { value: 'often', label: 'Often' },
+  { value: 'silent', label: 'Now and then, in bubbles only' },
 ]
 const TABLES: { value: Table; label: string }[] = [
   { value: 'apart', label: 'Across the screen' },
@@ -636,6 +642,7 @@ const hosted = (found: Record<string, never>): Partial<Layers['all']> => ({
   ...(typeof found.you === 'string' && { you: found.you }),
   ...(COMES.some(({ value }) => value === found.comes) && { comes: String(found.comes) as Comes }),
   ...(TABLES.some(({ value }) => value === found.table) && { table: String(found.table) as Table }),
+  ...(BANTER.some(({ value }) => value === found.banter) && { banter: String(found.banter) as Banter }),
   ...(typeof found.withYou === 'boolean' && { withYou: found.withYou }),
   ...(isShow(found.show) && { show: found.show }),
   ...(Object.keys(record(found.voices)).length > 0 && { voices: record(found.voices) }),
@@ -684,7 +691,7 @@ const refresh = async ($: EngineInterface) => {
   const { listensWith } = record(await readFile($, 'choices/all')) as { listensWith?: string }
   if (!child && listensWith) await update($, listener, () => ({ with: listensWith, status: 'none' }) as Listener)
   if (JSON.stringify(next) !== JSON.stringify(await read($, layers))) await update($, layers, () => next)
-  const { show: _, voices: __, styles: ___, you: ____, table: _____, comes: ______, withYou: _______, ...now } = { ...next.all, ...next.own }
+  const { show: _, voices: __, styles: ___, you: ____, table: _____, comes: ______, withYou: _______, banter: ________, ...now } = { ...next.all, ...next.own }
   if (JSON.stringify(now) !== JSON.stringify(await read($, controls))) await update($, controls, () => now)
 }
 
@@ -1146,6 +1153,21 @@ export const register: Register = (on, options) => {
               {about('When nothing happens in the session. He comes back by himself when something does.', 'hideAfter')}
             </Box>
           )}
+        </Box>
+        <Box flexDirection="column" gap="md">
+          {heading('Among themselves')}
+          <Box flexDirection="column" gap="xs">
+            <Select
+              key="banter"
+              label="Banter"
+              options={BANTER}
+              value={all.banter ?? 'off'}
+              onSelect={banter => askHost($, { cmd: 'choose', scope: 'all', banter })}
+            />
+            <Text size="footnote" dimColor>
+              For all sessions. Idle avatars chat with each other, and one who is alone mutters. They stop as soon as Claude works or speaks, or you talk to one of them. It uses no credits.
+            </Text>
+          </Box>
         </Box>
         <Box flexDirection="column" gap="md">
           {heading('You')}

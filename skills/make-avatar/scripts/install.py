@@ -19,9 +19,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 FEELINGS = ("happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined", "worried")
 SHOWS, BITS, WAYS = ("tumble", "spin", "knock"), ("hearts", "stars", "sparks", "feathers"), ("sink", "fly", "stroll", "bounce")
-OCCASIONS = ("start", "aside", "answer", "hello", "permission", "voice", "misheard", "lifted", "hanging", "goodnight", "woken")
+OCCASIONS = ("start", "aside", "answer", "hello", "permission", "voice", "misheard", "lifted", "hanging", "goodnight", "woken", "mutter")
 STYLE, STYLE_IS = "[a-z0-9-]{1,30}", "lower case letters, digits and dashes"
-SILENT = ("start", "aside", "answer", "hello", "permission", "misheard")
+SILENT = ("start", "aside", "answer", "hello", "permission", "misheard", "mutter")
+SCENES = json.loads((ROOT / "host" / "banter.json").read_text(encoding="utf-8"))
 
 
 def problems(folder, is_person=False):
@@ -78,11 +79,28 @@ def problems(folder, is_person=False):
                 wrong.append(f"{here}: no sounds there")
             if sound and not any((place / f"{sound}.wav").is_file() for place in (folder, ROOT / "host" / "sounds")):
                 wrong.append(f"{here}: there is no sound {sound}")
+    banter = look.get("banter") or {}
+    for scene, beats in banter.items():
+        if scene not in SCENES:
+            wrong.append(f"banter: there is no scene {scene}")
+            continue
+        for word, names in (("no", set(SCENES[scene]) - set(beats)), ("an unknown", set(beats) - set(SCENES[scene]))):
+            wrong += [f"banter, {scene}: {word} beat {name}" for name in sorted(names)]
+        for line in [line for beat in beats.values() for line in (beat if isinstance(beat, list) else [beat])]:
+            said.append(line.get("say"))
+            if not isinstance(line.get("say"), str) or not line["say"].strip():
+                wrong.append(f"banter, {scene}: a line without words")
+            if line.get("mood", "idle") not in poses:
+                wrong.append(f'banter, {scene}, "{line.get("say")}": no face for {line["mood"]}')
+    known = {beat for scene in SCENES.values() for beat in scene} | {"end"}
+    wrong += [f"leans: there is no beat {name}" for name in sorted(set(look.get("leans") or {}) - known)]
     wrong += [f'said twice: "{say}"' for say in sorted({say for say in said if say and said.count(say) > 1})]
     if not is_person:
         wrong += [f"{field} is missing" for field in ("manner", "human") if not look.get(field)]
         absent = [when for when in OCCASIONS if when not in lines]
         better += [f"no lines for {', '.join(absent)}"] if absent else []
+        missing = [scene for scene in SCENES if scene not in banter]
+        better += [f"no part in the scenes {', '.join(missing)}: it does not chat with the others then"] if missing else []
         better += ["no pokes: it only says Hey"] if not pokes else []
         better += ["fewer than three examples: they shape the way it talks most"] if len(look.get("examples") or []) < 3 else []
     return wrong, better

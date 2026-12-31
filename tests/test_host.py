@@ -2,6 +2,7 @@
 import http.client
 import json
 import os
+import random
 import shutil
 import subprocess
 import sys
@@ -59,6 +60,14 @@ class Queue(unittest.TestCase):
         turns.next(0)
         self.assertEqual(turns.drop("a"), [2])
         self.assertEqual(turns.next(0), ("b", 3))
+
+
+def until(is_so, seconds=8):
+    end = time.monotonic() + seconds
+    while not is_so():
+        if time.monotonic() > end:
+            raise AssertionError("it did not happen")
+        time.sleep(0.005)
 
 
 class Program:
@@ -499,6 +508,111 @@ class Leaving(Served):
         """Else a session that read host.json too early could not change settings, and would think that nobody listens."""
         status, why = post(self.port, "/v1/connect", {"client": "x", "protocol": 1, "panel": "of the one before"})
         self.assertEqual((status, why["code"], self.host.clients), (409, "panel", {}))
+
+
+class Bantering(Served):
+    def setUp(self):
+        super().setUp()
+        self.panel = Program(self.port, "Claude Code", panel=self.host.panel)
+        for key, avatar in (("abc-1", "cat"), ("abc-2", "owl")):
+            self.panel("open", session=key, avatar=avatar), self.panel("state", session=key, doing="idle")
+        self.panel("choose", session="abc-1", scope="all", banter="often")
+        self.now = time.monotonic() + 100
+        for session in self.host.sessions.values():
+            session.since -= 100
+
+    def begins(self):
+        """Whether they would begin after a quiet while."""
+        with self.host.lock:
+            return self.host.banter.may_begin(self.now) and bool(self.host.banter.who_can())
+
+    def test_two_play_a_scene_in_turns_and_no_client_hears_of_it(self):
+        with self.host.lock:
+            self.host.banter.check(self.now, chance=lambda: 0)
+        until(lambda: self.host.heard is None and not self.host.turns.is_held(time.monotonic()))
+        said = [m["content"] for m in self.screen.told if m["do"] == "words"]
+        self.assertEqual({one["kind"] for one in said}, {"banter"})
+        self.assertEqual({one["session"] for one in said}, {"abc-1", "abc-2"})  # even the shortest scene has two beats
+        self.assertEqual({m["sessions"][0] for m in self.screen.told if m["do"] == "chat"}, {said[0]["session"]})  # face to face
+        until(lambda: not self.host.banter.is_going_on)
+        with self.host.lock:
+            self.host.banter.check(self.now, chance=lambda: 1)
+        self.assertEqual([m for m in self.screen.told if m["do"] == "chat"][-1]["sessions"], None)  # and back again
+        self.assertFalse(any("{name}" in one["text"] for one in said))
+        self.assertFalse([e for e in self.panel.events if e["ev"] in ("speaking", "done")])
+
+    def test_only_when_nothing_goes_on(self):
+        self.assertTrue(self.begins())
+        self.panel("state", session="abc-1", doing="working")
+        self.assertFalse(self.begins())
+        self.panel("state", session="abc-1", doing="idle")
+        self.assertFalse(self.begins())  # only just finished
+        self.host.sessions["abc-1"].since -= 100
+        self.assertTrue(self.begins())
+        for on, off in (({"did": "covered", "is": True}, {"did": "covered", "is": False}), ({"did": "hide"}, None)):
+            self.host.hear(on)
+            self.assertFalse(self.begins(), on)
+            self.host.hear(off) if off else self.host.choices.hide(False)
+        self.host.hear({"did": "away", "session": "abc-1", "is": True})
+        self.assertEqual([one.key for one in self.host.banter.who_can()], ["abc-2"])
+        for session in self.host.sessions.values():
+            session.since -= 3600
+        self.assertFalse(self.begins())  # the room is empty
+        for session in self.host.sessions.values():
+            session.since += 3600
+        self.assertTrue(self.begins())
+        self.panel("choose", session="abc-1", scope="all", banter="off")
+        self.assertFalse(self.begins())
+
+    def test_anything_real_ends_it_at_once(self):
+        banter, long = self.host.banter, {"text": "This goes on and on. " * 30, "kind": "banter"}
+        for name, real in (
+            ("speaks", lambda: self.panel("say", session="abc-1", id=1, text="It works.")), ("works", lambda: self.panel("state", session="abc-2", doing="working")),
+            ("clicked", self.host.click), ("a film", lambda: self.host.hear({"did": "covered", "is": True})),
+        ):
+            with self.host.lock:
+                said = self.host.speak(self.host.sessions["abc-1"], long, banter)
+            until(lambda: self.host.heard is said)
+            real()
+            self.assertFalse(said.is_wanted, name)
+            self.assertEqual(self.host.turns.count("!banter"), 0, name)
+            until(lambda: self.host.heard is not said)
+        self.assertEqual(self.panel.wait("done", id=1)["how"], "spoken")
+
+    def test_everybody_knows_every_scene(self):
+        import looks
+        for id, look in looks.find_all(self.home).items():
+            self.assertEqual(set(look.scenes), set(looks.SCENES), id)
+            self.assertLessEqual(set(look.leans), {beat for scene in looks.SCENES.values() for beat in scene} | {"end"}, id)
+            self.assertGreaterEqual(len(look.lines["mutter"]), 6, id)
+        self.assertEqual(looks.scenes({"snack": {"opens": {"say": "x"}}, "none": {}, "noise": "x", "yawn": {"opens": {"say": "x"}, "answers": {}}}), {})
+        for name, scene in looks.SCENES.items():
+            for beat, found in scene.items():
+                for following in {*found.get("then", {}), *filter(None, [found.get("deep")])} - {"end"}:
+                    self.assertTrue(following in scene or following in looks.SCENES["any"], (name, beat, following))
+
+    def test_scenes_take_different_ways_and_come_to_an_end(self):
+        import banter
+        both, talks = [self.host.sessions["abc-1"], self.host.sessions["abc-2"]], []
+        for _ in range(3000):
+            talk = self.host.banter.play(random.sample(both, 2))
+            talks.append(talk)
+            self.assertTrue(all(one[0] is not other[0] for one, other in zip(talk, talk[1:])))  # in turns
+            self.assertEqual(len({line["from"] for _, line in talk}), len(talk))  # and nobody repeats himself
+        self.assertFalse(any(line["beat"] in ("chimes in", "runs for it", "goes on") for talk in talks for _, line in talk))  # it takes three
+        sizes = [len(talk) for talk in talks]
+        self.assertEqual((min(sizes), max(sizes)), (2, banter.DEEPEST))
+        self.assertLess(sum(size > banter.LONGEST for size in sizes) / len(sizes), 0.05)  # long ones are rare
+        brushed = lambda one: sum(talk[1][0] is one and talk[1][1]["beat"] == "brushes off" for talk in talks)
+        self.panel("open", session="abc-3", avatar="tabby"), self.panel("open", session="abc-4", avatar="robot")
+        all_four, seen = list(self.host.sessions.values()), set()
+        for _ in range(2000):
+            talk = self.host.banter.pick(all_four)
+            self.assertTrue(all(one[0] is not other[0] for one, other in zip(talk, talk[1:])))
+            who = {session.key: line["beat"] for session, line in talk}
+            seen |= {(line["beat"], len(who)) for _, line in talk}
+        self.assertTrue({("chimes in", 3), ("runs for it", 4), ("goes on", 4), ("answers", 2)} <= seen, seen)
+        self.assertGreater(brushed(both[0]), 2 * brushed(both[1]))  # Baron Soot is not as polite as Quill
 
 
 class Relayed(unittest.TestCase):

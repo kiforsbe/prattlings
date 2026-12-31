@@ -118,6 +118,14 @@
       { "say": "Gears resting. Call me!", "mood": "proud", "sound": "whirr" },
       { "say": "Docking for the night.", "mood": "sheepish", "sound": "beeps" }
     ],
+    "mutter": [
+      { "say": "Screws counted: fourteen. Screws needed: fifteen. Hm!", "mood": "worried" },
+      { "say": "Practising my beep. Beep. No. Beep!", "mood": "happy" },
+      { "say": "Lamp test: on. Lamp test: still on. Great test!", "mood": "proud" },
+      { "say": "One day I will have wheels. Or a hat!", "mood": "curious" },
+      { "say": "Dust detected. Named him Kevin.", "mood": "happy" },
+      { "say": "Is it lunch? Does not matter. No mouth plan!", "mood": "sheepish" }
+    ],
     "woken": [
       { "say": "Bzzt! I was only charging.", "mood": "sheepish", "sound": "whirr" },
       { "say": "Starting up. Good morning!", "mood": "hello", "sound": "beeps" },
@@ -181,5 +189,131 @@
     "determined": {"move": "nod", "rows": [10]},
     "asleep": {"rows": [11]},
     "megaphone": {"rows": [12]}
+  },
+  "leans": { "joins in": 1.6, "brushes off": 0.4, "gives in": 1.6, "end": 0.4, "makes up": 2 },
+  "banter": {
+    "quiet": {
+      "opens": { "say": "Noise level: zero! {name}, is that good?", "mood": "curious" },
+      "answers": { "say": "Theory: everybody is charging. Plugged in, lights off!", "mood": "happy" },
+      "doubts": { "say": "Does not compute! What if we are the ones switched off?", "mood": "worried" },
+      "settles": { "say": "Calculation stopped. Waiting mode is cosy anyway!", "mood": "happy" },
+      "joins in": { "say": "Good theory! Keeping volume at zero. Forever, please!", "mood": "happy" },
+      "caps it": { "say": "Confirmed! Volume at zero! Beep! Oh. Oops!", "mood": "surprised" }
+    },
+    "snack": {
+      "opens": { "say": "Snack survey! {name}, what would you eat, right this second?", "mood": "curious" },
+      "answers": { "say": "A nine volt battery. Tingly! Nine out of nine!", "mood": "happy" },
+      "doubts": { "say": "Error! No! Warm oil, with a tiny washer on top!", "mood": "surprised" },
+      "settles": { "say": "Shared dinners: zero. Friendship: still at one hundred!", "mood": "happy" },
+      "joins in": { "say": "Yum! Requesting one portion! Any left in stock?", "mood": "happy" },
+      "caps it": { "say": "Stock check: empty! Cause: me!", "mood": "sheepish" }
+    },
+    "dream": {
+      "opens": { "say": "Beep! Had a dream in standby, {name}. You were in it!", "mood": "surprised" },
+      "answers": { "say": "Me? What was my function?", "mood": "curious" },
+      "doubts": { "say": "You juggled six toasters. You dropped none!", "mood": "surprised" },
+      "settles": { "say": "Checked my log. All within normal limits!", "mood": "proud" },
+      "joins in": { "say": "That file is private! Blushing. Lamp turning red!", "mood": "sheepish" },
+      "caps it": { "say": "Unlock it! Please! Curiosity at one hundred and four percent!", "mood": "curious" }
+    },
+    "favourite": {
+      "opens": { "say": "Statistics are in, {name}. I am the favourite!", "mood": "proud" },
+      "answers": { "say": "Objection! My lamp got a smile. Measured it. Four centimetres!", "mood": "determined" },
+      "doubts": { "say": "I got a click. Very soft one. Practically a hug!", "mood": "happy" },
+      "settles": { "say": "Result: a tie! I win the tie, though.", "mood": "sheepish" },
+      "joins in": { "say": "Bad news: the charging cable! It gets plugged in every single day!", "mood": "worried" },
+      "caps it": { "say": "Plan ready! We tie it in a knot. A friendly one!", "mood": "determined" }
+    },
+    "noise": {
+      "opens": { "say": "Alert! Noise detected! {name}, did you hear it too?", "mood": "surprised" },
+      "answers": { "say": "That was my left knee. It does that when I think!", "mood": "sheepish" },
+      "doubts": { "say": "Does not match the recording! It went bonk!", "mood": "curious" },
+      "settles": { "say": "Next noise expected: soon. Volume: unknown!", "mood": "sheepish" },
+      "joins in": { "say": "Phew! Good! My gears go plonk at night. Not just me, then!", "mood": "happy" },
+      "caps it": { "say": "Idea! Next noise together! On three! One, two... later!", "mood": "happy" }
+    },
+    "pointer": {
+      "opens": { "say": "Question, {name}! What does the pointer do when nobody moves it?", "mood": "curious" },
+      "answers": { "say": "It recharges! That is why it stands so still. Clever!", "mood": "happy" },
+      "doubts": { "say": "Then it could come over here! {name}, it is facing us!", "mood": "worried" },
+      "settles": { "say": "Safety tip: no eye contact. Lamp off. Whistle!", "mood": "determined" },
+      "joins in": { "say": "Tried saying hello to it. Reply: none. Waited two hours!", "mood": "sorry" },
+      "caps it": { "say": "Not your fault! It has no speaker. It ignores everybody equally!", "mood": "happy" }
+    },
+    "holiday": {
+      "opens": { "say": "Holiday planning! {name}, where do we send you?", "mood": "happy" },
+      "answers": { "say": "The Downloads folder! New arrivals every day!", "mood": "happy" },
+      "doubts": { "say": "Been there. Lost for a week, between two files with the same name!", "mood": "worried" },
+      "settles": { "say": "New plan: staying here. Travel time: zero. Brilliant!", "mood": "proud" },
+      "joins in": { "say": "Requesting permission to come along! Suitcase packed! It is a matchbox!", "mood": "happy" },
+      "caps it": { "say": "Approved! One condition: no water slides. Rust!", "mood": "determined" }
+    },
+    "compliment": {
+      "opens": { "say": "Compliment incoming! {name}, all your parts are in roughly the right place!", "mood": "happy" },
+      "answers": { "say": "Beep! Thank you! Your edges are very nearly even!", "mood": "proud" },
+      "doubts": { "say": "Compliment stored! Wait. Was that a fault report?", "mood": "worried" },
+      "settles": { "say": "It is only visible in daylight! And lamplight. And generally.", "mood": "sheepish" },
+      "joins in": { "say": "Happiness overflow! You are the best! The best best! Beep beep!", "mood": "happy" },
+      "caps it": { "say": "Warning! Too much nice! Lamp overheating!", "mood": "sheepish" }
+    },
+    "yawn": {
+      "opens": { "say": "Yaaawn! Odd! I do not even have lungs!", "mood": "surprised" },
+      "answers": { "say": "Yawn received! Yawn copied! You are contagious, {name}!", "mood": "sheepish" }
+    },
+    "weather": {
+      "opens": { "say": "Weather request! {name}, what is it like out there?", "mood": "curious" },
+      "answers": { "say": "Checked the wallpaper! Sunny! Third year in a row! New record!", "mood": "happy" }
+    },
+    "contest": {
+      "opens": { "say": "I once lifted a whole paper clip, {name}! With one arm!", "mood": "proud" },
+      "tops it": [
+        { "say": "I counted to infinity! Then once more, to check!", "mood": "proud" },
+        { "say": "I outran an elevator! Upwards! Carrying another elevator!", "mood": "determined" },
+        { "say": "I fixed a volcano! It was only a loose screw!", "mood": "proud" },
+        { "say": "I lit up a whole city with my lamp! They asked me to dim it!", "mood": "happy" },
+        { "say": "I high-fived a satellite! It is still spinning! Sorry, satellite!", "mood": "surprised" }
+      ],
+      "gives in": { "say": "Correction! Accuracy of that statement: zero percent!", "mood": "sheepish" },
+      "admits it too": { "say": "Mine too! Truth reserves: empty! Phew, nobody recorded it!", "mood": "happy" }
+    },
+    "pixels": {
+      "opens": { "say": "Beep. Strange thought, {name}. Are we only pixels?", "mood": "curious" },
+      "wonders": [
+        { "say": "If I am pixels, which one is the off switch? Nobody touch it!", "mood": "worried" },
+        { "say": "Where do I go when the window closes? There is no log entry!", "mood": "worried" },
+        { "say": "What if my memories came with the installation?", "mood": "surprised" },
+        { "say": "If somebody zooms in very far, am I still there? Or only squares?", "mood": "worried" },
+        { "say": "Is there a backup of me? Is he happy? Does he have wheels?", "mood": "curious" }
+      ],
+      "snaps out": { "say": "Error! Too deep! Switching topic: buttons! I like round ones!", "mood": "happy" },
+      "goes along": { "say": "Buttons! Yes! Click, click! Much better!", "mood": "happy" }
+    },
+    "vote": {
+      "opens": { "say": "Attention, everybody! Leader needed! Who wants the job? Comes with a badge!", "mood": "happy" },
+      "runs for it": [
+        { "say": "Me! I promise fresh batteries for all! Even for those without a slot!", "mood": "happy" },
+        { "say": "I volunteer! My campaign: more lamps! More beeps!", "mood": "determined" }
+      ],
+      "counts": { "say": "Counting! One, one, one! A perfect tie! We all win! Or nobody! Beep!", "mood": "happy" }
+    },
+    "story": {
+      "opens": { "say": "Story mode: on! Once upon a time, there was a very brave screw!", "mood": "happy" },
+      "goes on": [
+        { "say": "Then: explosion! A small one! Everybody was fine!", "mood": "surprised" },
+        { "say": "Suddenly, a door! Behind the door: another door!", "mood": "curious" },
+        { "say": "And they built a bridge out of spoons! Forty two spoons!", "mood": "proud" }
+      ],
+      "ends it": { "say": "And everything worked! The end! Story mode: off! Ten out of ten!", "mood": "happy" }
+    },
+    "any": {
+      "chimes in": [
+        { "say": "Beep! Overheard everything! Did not understand it! Loved it!", "mood": "happy" },
+        { "say": "Joining the conversation! Connection established! Hello!", "mood": "happy" }
+      ],
+      "lets him in": { "say": "Welcome aboard, {name}! Seat number three! There are no seats!", "mood": "happy" },
+      "brushes off": { "say": "Busy! Counting to a million! At nine. Now I have to start over!", "mood": "determined" },
+      "sulks": { "say": "Understood. Rolling into the corner. Slowly. Did you see how slowly?", "mood": "sorry" },
+      "makes up": { "say": "Wait! Come back! You are my favourite noise, {name}!", "mood": "happy" }
+    }
   }
 }

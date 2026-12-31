@@ -134,6 +134,7 @@ class Listening(Helper):
     def was_right(self, ear):
         """The model that understands more has heard his name too."""
         ear.is_certain = True
+        self.host.banter.stop()
         self.host.stop(ear.session)
         self.host.quiet(ear.session)
         self.show(level=0, text="", was_called=True)
@@ -150,6 +151,7 @@ class Listening(Helper):
 
     def begin(self, session, order, is_certain=True):
         if is_certain:
+            self.host.banter.stop()
             self.host.stop(session)
             self.host.quiet(session)
         self.ear, self.last = Ear(session), time.monotonic()

@@ -119,6 +119,35 @@ turn.
 | `misheard` | You spoke to him, and he understood nothing | no |
 | `lifted`, `hanging` | He is dragged, or turned upside down | yes |
 | `goodnight`, `woken` | He is sent to sleep, or clicked while asleep | yes |
+| `mutter` | He is alone and nothing happens, with **Banter** on | no |
+
+## Banter
+
+```json
+"leans": { "brushes off": 2.5, "joins in": 0.4 },
+"banter": {
+  "snack": {
+    "opens": { "say": "If a bowl came now, {name}, what would be in it?", "mood": "curious" },
+    "answers": { "say": "Chicken! And then a nap!", "mood": "happy" },
+    "doubts": { "say": "Oh no! That isn't dinner! Dinner is milk!", "mood": "surprised" },
+    "settles": { "say": "You can have your bowl over there.", "mood": "happy" },
+    "joins in": { "say": "Ooh! Is there any left?", "mood": "happy" },
+    "caps it": { "say": "There was! And then there was me!", "mood": "sheepish" }
+  }
+}
+```
+
+What idle avatars say to each other. The scenes are the same for everybody: [banter.json](../host/banter.json) says what each beat
+means, and which ones can follow, with their chances. Two take turns, and whoever is next picks the way. With three or
+more, somebody else may chime in, and in `vote` and `story` everybody has a line. How they put it
+is their own, so any two can play any scene that both know, in either part.
+
+- `leans` is his nature: how much likelier than others he is to take a branch. 1 is as likely, 0 never. `end` is a branch too.
+- Write every beat of a scene, or leave the scene out. A beat can be a list of lines, of which one is picked. `tops it` and
+  `wonders` need about five, as those can go round and round; `chimes in`, `runs for it` and `goes on` two or three.
+- Answer what the beat before **means**, never its words: "Oh no, that isn't dinner!" fits after tuna and after a battery.
+- The beats under `any` fit every scene, so they must not name its subject.
+- `{name}` is the name of the other one.
 
 ## Avatars and other programs
 

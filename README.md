@@ -50,6 +50,7 @@ It has those two menus and:
 | **Speed** | How fast it speaks. |
 | **Show** | Voice, bubbles, both, or silent thoughts: answers are spoken, thoughts only appear in a bubble. |
 | **Hides** | How long nothing must happen before the avatar leaves: 5, 15, 30 or 60 minutes, or never. |
+| **Banter** | Off until you choose it. Idle avatars chat with each other by chance, about every four minutes or every minute, aloud or in bubbles only; one who is alone mutters. They stop the moment Claude works or speaks, or you talk to one of them, and stay silent during games and films. No credits. |
 
 A session is *in view* when it is the one selected in the app, and the Claude window is in front
 or at least half uncovered. Direct replies to your last message, questions, permission requests
@@ -156,7 +157,8 @@ nothing; "Hey" helps. Each also comes to nicknames:
 
 Ask Claude: "Make an avatar of my dog", with a picture, or describe an invented character. Choose a style, or
 several to compare: ink, pixel art, clay, comic, flat, anime, crayon, plush, or your own idea. You see a preview first, as large as on
-the desktop. Once you say yes, Claude draws thirteen faces, writes a character with lines of its own, and puts it in the avatar menu.
+the desktop. Once you say yes, Claude draws thirteen faces and asks you about the character meanwhile: what it wants, how it talks, what it gets wrong.
+Then it writes lines of its own for it, and puts it in the avatar menu.
 
 ![One wizard in eight styles](skills/make-avatar/styles.png)
 

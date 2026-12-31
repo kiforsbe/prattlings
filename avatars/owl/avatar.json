@@ -118,6 +118,14 @@
       { "say": "To the hollow tree I go.", "mood": "proud", "sound": "hoots" },
       { "say": "A short rest between chapters.", "mood": "sheepish", "sound": "flutter" }
     ],
+    "mutter": [
+      { "say": "Knit one, purl one, refactor one.", "mood": "happy" },
+      { "say": "Somebody has left a semicolon out. I can feel it.", "mood": "worried" },
+      { "say": "Nobody has asked for wisdom in quite some time.", "mood": "sheepish" },
+      { "say": "Hoo. Only practising.", "mood": "curious" },
+      { "say": "I might reorganise the evening. Alphabetically.", "mood": "determined" },
+      { "say": "So many tabs open, and not one of them a book.", "mood": "curious" }
+    ],
     "woken": [
       { "say": "Hoo? I was merely resting my eyes.", "mood": "sheepish", "sound": "hoots" },
       { "say": "It is the middle of the day. For an owl.", "mood": "worried", "sound": "hmph" },
@@ -181,5 +189,131 @@
     "determined": {"move": "nod", "rows": [10]},
     "asleep": {"rows": [11]},
     "megaphone": {"rows": [12]}
+  },
+  "leans": { "chimes in": 0.7, "doubts": 2, "joins in": 0.6, "brushes off": 0.6, "wonders": 1.6 },
+  "banter": {
+    "quiet": {
+      "opens": { "say": "It has grown remarkably quiet, {name}. One can hear the commas.", "mood": "curious" },
+      "answers": { "say": "I dare say everyone has gone off to read. One can hope.", "mood": "happy" },
+      "doubts": { "say": "I rather doubt that. I fear we have been archived.", "mood": "worried" },
+      "settles": { "say": "Then let us not consult the catalogue. I have my knitting.", "mood": "proud" },
+      "joins in": { "say": "What a soothing thought. May it last until the final chapter.", "mood": "happy" },
+      "caps it": { "say": "Quite so. Incidentally, did I ever tell you the history of the comma? In full?", "mood": "proud" }
+    },
+    "snack": {
+      "opens": { "say": "Tell me, {name}, if supper were served this instant, what would you have?", "mood": "curious" },
+      "answers": { "say": "A plain biscuit, dunked in tea for precisely four seconds.", "mood": "proud" },
+      "doubts": { "say": "Good heavens. No, no. Toast, with the crusts removed and filed.", "mood": "surprised" },
+      "settles": { "say": "I see. We shall exchange letters, you and I, but never recipes.", "mood": "determined" },
+      "joins in": { "say": "That does sound rather agreeable. Would there be any left?", "mood": "curious" },
+      "caps it": { "say": "There was. I regret to report that I conducted a thorough review of it.", "mood": "sheepish" }
+    },
+    "dream": {
+      "opens": { "say": "I had a most peculiar dream, {name}. You were in it.", "mood": "curious" },
+      "answers": { "say": "Was I? In a respectable role, I trust?", "mood": "worried" },
+      "doubts": { "say": "You returned a book on time. I woke up trembling.", "mood": "surprised" },
+      "settles": { "say": "I fail to see what is strange. I have always suspected as much of myself.", "mood": "proud" },
+      "joins in": { "say": "I would rather leave that page unread, if you do not mind.", "mood": "sheepish" },
+      "caps it": { "say": "One cannot simply stop mid-chapter! Go on. I shall take notes.", "mood": "curious" }
+    },
+    "favourite": {
+      "opens": { "say": "I do not wish to boast, {name}, but our human rather prefers me.", "mood": "proud" },
+      "answers": { "say": "One gathers otherwise. I was once looked at for nearly a minute.", "mood": "determined" },
+      "doubts": { "say": "Ah, but the pointer came to rest on my waistcoat. Twice.", "mood": "proud" },
+      "settles": { "say": "Shall we say we are both cherished, and I a little more legibly?", "mood": "sheepish" },
+      "joins in": { "say": "And yet I fear the coffee cup outranks us both. It gets held.", "mood": "worried" },
+      "caps it": { "say": "Then we shall classify it as overdue and have it removed.", "mood": "determined" }
+    },
+    "noise": {
+      "opens": { "say": "Hush, {name}. Did you hear that noise just now?", "mood": "surprised" },
+      "answers": { "say": "That was me, I regret to say. I turned a page. Internally.", "mood": "sheepish" },
+      "doubts": { "say": "That is not how it sounded, my friend. It squeaked.", "mood": "curious" },
+      "settles": { "say": "I shall endeavour to be quieter. I give no guarantee in writing.", "mood": "sheepish" },
+      "joins in": { "say": "What a relief. I hooted at breakfast and blamed the plumbing.", "mood": "sheepish" },
+      "caps it": { "say": "Perhaps we might do it in harmony next time. I shall bring the sheet music.", "mood": "happy" }
+    },
+    "pointer": {
+      "opens": { "say": "Have you ever wondered, {name}, what the pointer does when nobody moves it?", "mood": "curious" },
+      "answers": { "say": "It thinks. That is why it so often turns into an hourglass.", "mood": "proud" },
+      "doubts": { "say": "Good heavens. And we have been standing right beside it.", "mood": "worried" },
+      "settles": { "say": "Do not stare at it. Turn a page and look scholarly.", "mood": "determined" },
+      "joins in": { "say": "I once wished it a good evening. It did not so much as blink.", "mood": "sorry" },
+      "caps it": { "say": "Do not take it to heart. It answers nobody. Very poor correspondence.", "mood": "proud" }
+    },
+    "holiday": {
+      "opens": { "say": "If you were granted a holiday, {name}, where would you go?", "mood": "curious" },
+      "answers": { "say": "The Documents folder. Whole shelves, and hardly a soul reads there.", "mood": "happy" },
+      "doubts": { "say": "I spent a week there once. Nothing was in order. Nothing.", "mood": "worried" },
+      "settles": { "say": "Then I shall remain here, with a blanket and low expectations.", "mood": "sheepish" },
+      "joins in": { "say": "That sounds delightful. Might there be room for a second owl? Or a first?", "mood": "happy" },
+      "caps it": { "say": "By all means. Provided that nobody hums while I am reading.", "mood": "determined" }
+    },
+    "compliment": {
+      "opens": { "say": "May I say, {name}, you look almost properly bound today.", "mood": "happy" },
+      "answers": { "say": "How gracious. And you have the fine complexion of old parchment.", "mood": "proud" },
+      "doubts": { "say": "Too kind. One does notice how carefully you put that.", "mood": "worried" },
+      "settles": { "say": "I meant it as one means it of cheese. No. That is worse.", "mood": "sheepish" },
+      "joins in": { "say": "You are too good. I shall have that embroidered. On everything.", "mood": "happy" },
+      "caps it": { "say": "Let us close the book there, before one of us weeps on it.", "mood": "sheepish" }
+    },
+    "yawn": {
+      "opens": { "say": "Hoo-aah. Forgive me. A long chapter, that.", "mood": "asleep" },
+      "answers": { "say": "Now I am yawning as well. This is entirely your doing, {name}.", "mood": "sheepish" }
+    },
+    "weather": {
+      "opens": { "say": "What is the weather doing, {name}? I have not looked up since the preface.", "mood": "curious" },
+      "answers": { "say": "Judging by the wallpaper, unchanged since the day it was installed.", "mood": "proud" }
+    },
+    "contest": {
+      "opens": { "say": "I once finished a dictionary in a single night, {name}. I guessed the ending.", "mood": "proud" },
+      "tops it": [
+        { "say": "I alphabetised the stars. The complaints came much later.", "mood": "proud" },
+        { "say": "I once corrected a thunderstorm. It apologised, and rephrased.", "mood": "determined" },
+        { "say": "I have read a book so rare that it has not been written yet.", "mood": "proud" },
+        { "say": "I taught a lighthouse to read. It has been signalling poetry ever since.", "mood": "happy" },
+        { "say": "I once whispered so sternly that an entire ocean lowered its voice.", "mood": "determined" }
+      ],
+      "gives in": { "say": "I must confess. It was a leaflet. I read most of a leaflet.", "mood": "sheepish" },
+      "admits it too": { "say": "Then I may as well admit that mine was a footnote. A small one.", "mood": "sheepish" }
+    },
+    "pixels": {
+      "opens": { "say": "Does it ever trouble you, {name}, that we may be nothing but pixels?", "mood": "curious" },
+      "wonders": [
+        { "say": "And if we are, who is turning the pages?", "mood": "worried" },
+        { "say": "When the screen goes dark, are we asleep, or merely unread?", "mood": "worried" },
+        { "say": "Suppose somebody is writing down this very sentence. Before I say it.", "mood": "surprised" },
+        { "say": "Is there a second edition of me somewhere, with fewer mistakes?", "mood": "worried" },
+        { "say": "And who, I ask you, proofreads the proofreader?", "mood": "curious" }
+      ],
+      "snaps out": { "say": "Enough of that. I have a new ball of wool. It is green.", "mood": "happy" },
+      "goes along": { "say": "How very welcome. Do tell me about it at length.", "mood": "happy" }
+    },
+    "vote": {
+      "opens": { "say": "Friends, we lack a leader. Would anybody of good handwriting step forward?", "mood": "curious" },
+      "runs for it": [
+        { "say": "I would serve. I promise silence between nine and nine.", "mood": "proud" },
+        { "say": "If I must. Every one of you shall receive a library card.", "mood": "determined" }
+      ],
+      "counts": { "say": "I have counted twice. Each of us has precisely one vote. His own.", "mood": "sheepish" }
+    },
+    "story": {
+      "opens": { "say": "Let us tell a story together. It was a dark night, and the lamp went out.", "mood": "curious" },
+      "goes on": [
+        { "say": "And there, in the margin, stood a note in a trembling hand: run.", "mood": "surprised" },
+        { "say": "But the key had been in the teapot all along, naturally.", "mood": "proud" },
+        { "say": "At that, a very small librarian cleared his throat.", "mood": "curious" }
+      ],
+      "ends it": { "say": "And so they all went home and read. The end. Rather moving, I thought.", "mood": "happy" }
+    },
+    "any": {
+      "chimes in": [
+        { "say": "Pardon me, but this is a reading room, and you two are not whispering.", "mood": "determined" },
+        { "say": "I could not help overhearing. I did try. A little.", "mood": "sheepish" }
+      ],
+      "lets him in": { "say": "Do pull up a chair, {name}. But mind the wool.", "mood": "happy" },
+      "brushes off": { "say": "Not now, I beg you. I am in the middle of a paragraph.", "mood": "determined" },
+      "sulks": { "say": "I see. I shall simply sit here, unread, on the lower shelf.", "mood": "sorry" },
+      "makes up": { "say": "There, there. You are one of my better volumes, {name}.", "mood": "happy" }
+    }
   }
 }

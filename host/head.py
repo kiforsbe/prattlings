@@ -19,6 +19,7 @@ from window import come_forward
 CLEAR = "#ff00ff"  # this colour is see-through, and clicks go through it
 PAPER, CLOUD, INK, EDGE, RED = "#f8ecd0", "#e6f0f6", "#2a1712", "#2a1712", "#c8402c"
 MEGAPHONE = 1 / 8  # how often one of them takes it, when the two are far apart
+SLIDES = 0.6  # seconds to step beside another
 BARS = 11  # that show how loud somebody speaks to him
 STEP, SHOWN = 46, 5  # how far each head in a stack looks out behind the one before him, and how many do
 # What flies off him in a special reaction: small pictures, their colours, and whether they rise or fall.
@@ -28,6 +29,8 @@ BITS = {
     "sparks": (("..#..", "..#..", "##.##", "..#..", "..#.."), ("#ffe14a", "#ffffff", "#7fe3ff"), 1),
     "feathers": (("....##", "..####", ".####.", "####..", ".##...", "#....."), ("#fff4dc", "#f0a35c", "#ffd9a0"), 1),
 }
+
+OWN = ("poke", "banter")  # kinds of words that are the avatars' own, and no answer of Claude's
 
 
 class Head:
@@ -46,6 +49,9 @@ class Head:
         self.reachable, self.refused, self.cells = True, set(), {}
         self.worn = self.folder = self.look = self.speech = self.content = self.state = self.drawn = self.grabbed = None
         self.pose, self.pose_since, self.blink_at, self.lingers = None, 0, time.time() + random.uniform(1, 4), 0
+        self.chat_spot, self.is_out = None, False  # where he stands while some talk to each other, and whether that is beside the stack
+        self.slide = 0, 0, 0  # the way he still has to go there, and since when
+        self.said_until = 0  # by himself or for Claude, but not to another avatar
         self.shouts, self.loud = False, (0, 0)  # through a megaphone, and from when to when he speaks
         self.ear, self.levels = None, [0] * BARS  # what he hears the person say
         self.poked = self.later = None  # (round, line, when), and the words still to come
@@ -61,7 +67,7 @@ class Head:
 
     alone = property(lambda self: bool((self.state or {}).get("alone")))  # the person's avatar stays away from him
     shows = property(lambda self: (self.state or {}).get("show", "both"))
-    spot = property(lambda self: self.crowd.spot(self))
+    spot = property(lambda self: self.chat_spot or self.crowd.spot(self))
     size, on_top, through, mirrored, hanging = (
         property(lambda self, name=name: self.spot[name]) for name in ("size", "on_top", "through", "mirrored", "hanging")
     )
@@ -117,7 +123,7 @@ class Head:
             x, y = self.root.winfo_screenwidth() - box - 40, self.root.winfo_screenheight() - box - 60
         spot["x"], spot["y"] = min(max(x, left), left + across - box), min(max(y, top), top + down - box)
         # Those behind the first in a stack look out from behind him, towards the middle of the screen.
-        rank = min(self.crowd.rank(self), SHOWN) if self.crowd.stacked else 0
+        rank = min(self.crowd.rank(self), SHOWN) if self.crowd.stacked and not self.is_out else 0
         self.place = (
             spot["x"] + (box - wide) // 2 + self.crowd.side(spot, self) * rank * STEP * self.size,
             spot["y"] + (0 if self.hanging else box - high) + (1 if self.hanging else -1) * rank * 6 * self.size,
@@ -162,12 +168,26 @@ class Head:
     def put(self):
         """The window where he stands, or as far from there as he has gone. With "+-9", as "-9" is from the right edge."""
         across, down = way_out(self.leaves_by(), self.gone, self.out)
-        self.shift = across, down * self.size
+        away_x, away_y, since = self.slide
+        left = max(0, 1 - (time.time() - since) / SLIDES) ** 2
+        self.slide = self.slide if left else (0, 0, 0)
+        self.shift = across + round(away_x * left), down * self.size + round(away_y * left)
         self.root.geometry("+{}+{}".format(self.place[0] - self.x + self.shift[0], self.place[1] - self.y + self.shift[1]))
 
+    def step(self):
+        """To where he stands now, but not at once."""
+        if not self.look:
+            return
+        before = self.place
+        self.settle()
+        self.slide = before[0] - self.place[0], before[1] - self.place[1], time.time()
+        self.put()
+
     def grab(self, event):
-        self.grabbed = event.x_root, event.y_root, self.spot["x"], self.spot["y"], False
         self.may_move = bool(event.state & 0x4)  # Ctrl, so that a poke never shifts him
+        if self.may_move:
+            self.crowd.part()
+        self.grabbed = event.x_root, event.y_root, self.spot["x"], self.spot["y"], False
 
     def drag(self, event):
         if self.grabbed and self.may_move:
@@ -374,6 +394,7 @@ class Head:
         self.remark("voice", time.time(), [{"say": "This is how I sound now.", "mood": "happy"}])
 
     def change(self, name, value):
+        self.crowd.part()
         self.spot[name] = value
         for head in self.crowd.together(self):
             head.cells = {}
@@ -387,6 +408,7 @@ class Head:
 
     def go_to(self, right, low):
         """A corner of the screen he is on, above the task bar; `right` None keeps him where he is across."""
+        self.crowd.part()
         x0, y0, x1, y1 = self.work_area(self.spot)
         wide = high = BOX * self.size
         if right is not None:
@@ -410,9 +432,10 @@ class Head:
 
     def hear(self, content, now):
         """A sentence of his begins, or (None) the talking stops."""
-        if content and content.get("kind") != "poke":
+        if content and content.get("kind") not in OWN:
             self.dismissed = None
-        if content:
+        is_banter = content is not None and content.get("kind") == "banter"
+        if content and not is_banter:  # what they say to each other does not keep them from going
             self.touched = max(now, content["at"])
         finished = self.speech and now >= self.speech[2] - 0.3
         if content or not finished:
@@ -425,9 +448,11 @@ class Head:
             mood = content.get("mood") or ("working" if content.get("kind") == "thought" else None)
             same = self.speech and self.speech[0] == mood and now < self.speech[2] + LINGER
             self.speech = mood, self.speech[1] if same else content["at"], end
+            self.said_until = self.said_until if is_banter else end
             self.speaks_up(content["at"], end)
         elif self.speech and not finished:
             self.speech = *self.speech[:2], now  # cut off
+            self.said_until = min(self.said_until, now)
             self.speaks_up(now, now)
 
     def speaks_up(self, since, until):
@@ -456,21 +481,22 @@ class Head:
         passed, self.lived = min(0.1, max(0, now - self.lived)), max(now, self.lived)
         if self.dismissed and float((self.state or {}).get("at", 0)) > self.dismissed:
             self.dismissed = None
-        said_until = self.speech[2] if self.speech else 0
-        goes = self.wants_to_go(now, said_until)
+        goes = self.wants_to_go(now, self.said_until)
         if goes and self.away:
             return False
         self.goes, before = goes, self.gone
         self.gone = min(1, max(0, self.gone + (passed if goes else -passed) / LEAVES[self.leaves_by()]))
         if goes and self.gone == 1:
             self.away = True
+            self.crowd.tell({"did": "away", "session": self.session, "is": True})
             self.window.withdraw()
             self.crowd.arrange()  # the others close up
             return False
         if self.away:
             self.away, self.drawn = False, None
+            self.crowd.tell({"did": "away", "session": self.session, "is": False})
             self.crowd.arrange()
-        if self.gone != before:
+        if self.gone != before or self.slide[2]:
             self.put()
         return True
 

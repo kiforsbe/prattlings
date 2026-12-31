@@ -1,0 +1,103 @@
+{
+  "quiet": {
+    "opens": {"means": "remarks how quiet it is", "then": {"answers": 8, "brushes off": 2}},
+    "answers": {"means": "has a guess at the reason", "then": {"doubts": 6, "joins in": 4, "end": 2}},
+    "doubts": {"means": "does not believe it, and fears something worse", "then": {"settles": 5, "brushes off": 2, "end": 3, "chimes in": 1}},
+    "settles": {"means": "would rather not know, and is content to wait", "then": {"end": 8, "chimes in": 3}},
+    "joins in": {"means": "likes that idea, and wants the quiet to last", "then": {"caps it": 9, "end": 1, "chimes in": 1}},
+    "caps it": {"means": "ends the quiet himself that very moment", "then": {"end": 8, "chimes in": 3}}
+  },
+  "snack": {
+    "opens": {"means": "asks what the other would like to eat right now", "then": {"answers": 8, "brushes off": 2}},
+    "answers": {"means": "names his favourite food", "then": {"doubts": 5, "joins in": 5, "end": 2}},
+    "doubts": {"means": "is appalled, and names his own", "then": {"settles": 5, "brushes off": 2, "end": 3, "chimes in": 1}},
+    "settles": {"means": "concludes that the two will never dine together", "then": {"end": 8, "chimes in": 3}},
+    "joins in": {"means": "wants some of it as well, and asks whether there is any left", "then": {"caps it": 9, "end": 1, "chimes in": 1}},
+    "caps it": {"means": "has eaten it all", "then": {"end": 8, "chimes in": 3}}
+  },
+  "dream": {
+    "opens": {"means": "had a strange dream, and the other was in it", "then": {"answers": 8, "brushes off": 2}},
+    "answers": {"means": "asks what he did in that dream", "then": {"doubts": 6, "joins in": 4}},
+    "doubts": {"means": "tells of something absurd that the other did", "then": {"settles": 5, "brushes off": 2, "end": 3, "chimes in": 1}},
+    "settles": {"means": "finds that not absurd at all", "then": {"end": 8, "chimes in": 3}},
+    "joins in": {"means": "would rather not tell, as it was embarrassing", "then": {"caps it": 9, "end": 1, "chimes in": 1}},
+    "caps it": {"means": "now has to know, and does not let go", "then": {"end": 8, "chimes in": 3}}
+  },
+  "favourite": {
+    "opens": {"means": "claims to be the person's favourite", "then": {"answers": 8, "brushes off": 2}},
+    "answers": {"means": "objects, and has proof that it is himself", "then": {"doubts": 5, "joins in": 5, "end": 2}},
+    "doubts": {"means": "has a proof that is even weaker", "then": {"settles": 5, "brushes off": 2, "end": 3, "chimes in": 1}},
+    "settles": {"means": "offers a truce, without giving in", "then": {"end": 8, "chimes in": 3}},
+    "joins in": {"means": "fears that some thing on the desk is loved more than both of them", "then": {"caps it": 9, "end": 1, "chimes in": 1}},
+    "caps it": {"means": "has a plan against that rival", "then": {"end": 8, "chimes in": 3}}
+  },
+  "noise": {
+    "opens": {"means": "asks whether the other heard that noise just now", "then": {"answers": 8, "brushes off": 2}},
+    "answers": {"means": "admits that it was himself, and explains it badly", "then": {"doubts": 5, "joins in": 5, "end": 2}},
+    "doubts": {"means": "is not convinced by that explanation", "then": {"settles": 5, "brushes off": 2, "end": 3, "chimes in": 1}},
+    "settles": {"means": "promises nothing", "then": {"end": 8, "chimes in": 3}},
+    "joins in": {"means": "is relieved, as he makes noises too", "then": {"caps it": 9, "end": 1, "chimes in": 1}},
+    "caps it": {"means": "suggests to make the next one together", "then": {"end": 8, "chimes in": 3}}
+  },
+  "pointer": {
+    "opens": {"means": "wonders what the mouse pointer does when nobody moves it", "then": {"answers": 8, "brushes off": 2}},
+    "answers": {"means": "has a theory", "then": {"doubts": 5, "joins in": 5, "end": 2}},
+    "doubts": {"means": "finds that theory alarming", "then": {"settles": 5, "brushes off": 2, "end": 3, "chimes in": 1}},
+    "settles": {"means": "advises not to look at it directly", "then": {"end": 8, "chimes in": 3}},
+    "joins in": {"means": "has tried to talk to it, and got no answer", "then": {"caps it": 9, "end": 1, "chimes in": 1}},
+    "caps it": {"means": "comforts him: it does not talk to anybody", "then": {"end": 8, "chimes in": 3}}
+  },
+  "holiday": {
+    "opens": {"means": "asks where the other would go on holiday", "then": {"answers": 8, "brushes off": 2}},
+    "answers": {"means": "names a place on this computer", "then": {"doubts": 4, "joins in": 6, "end": 2}},
+    "doubts": {"means": "has been there, and it was awful", "then": {"settles": 5, "brushes off": 2, "end": 3, "chimes in": 1}},
+    "settles": {"means": "will stay right here, then", "then": {"end": 8, "chimes in": 3}},
+    "joins in": {"means": "wants to come along", "then": {"caps it": 9, "end": 1, "chimes in": 1}},
+    "caps it": {"means": "agrees, on one condition", "then": {"end": 8, "chimes in": 3}}
+  },
+  "compliment": {
+    "opens": {"means": "pays the other a clumsy compliment on his looks", "then": {"answers": 8, "brushes off": 2}},
+    "answers": {"means": "is pleased, and returns one that is no better", "then": {"doubts": 6, "joins in": 4, "end": 2}},
+    "doubts": {"means": "hears an insult in it", "then": {"settles": 5, "brushes off": 2, "end": 3, "chimes in": 1}},
+    "settles": {"means": "makes it worse by explaining", "then": {"end": 8, "chimes in": 3}},
+    "joins in": {"means": "is touched, and overdoes it", "then": {"caps it": 9, "end": 1, "chimes in": 1}},
+    "caps it": {"means": "finds that it is getting too much", "then": {"end": 8, "chimes in": 3}}
+  },
+  "yawn": {
+    "opens": {"means": "yawns, and says so", "then": {"answers": 9, "brushes off": 1}},
+    "answers": {"means": "has caught it, and blames the other"}
+  },
+  "weather": {
+    "opens": {"means": "asks what the weather is like out there", "then": {"answers": 10}},
+    "answers": {"means": "judges it from something on the screen"}
+  },
+  "contest": {
+    "opens": {"means": "boasts of a deed", "then": {"tops it": 8, "brushes off": 2}},
+    "tops it": {"means": "boasts of an even greater one of his own; several lines", "then": {"tops it": 4, "gives in": 5, "end": 1, "chimes in": 1}, "deep": "tops it"},
+    "gives in": {"means": "admits that none of it was true", "then": {"admits it too": 8, "end": 2}},
+    "admits it too": {"means": "admits the same, and is glad that nobody heard"}
+  },
+  "pixels": {
+    "opens": {"means": "wonders whether the two of them are only pixels", "then": {"wonders": 8, "brushes off": 2}},
+    "wonders": {"means": "has another question that makes it worse; several lines", "then": {"wonders": 4, "snaps out": 6, "chimes in": 1}, "deep": "wonders"},
+    "snaps out": {"means": "has had enough of that, and turns to something small and nice", "then": {"goes along": 8, "end": 2}},
+    "goes along": {"means": "is glad to talk of small things too"}
+  },
+  "vote": {
+    "opens": {"means": "declares to all that they need a leader, and asks who wants to be it", "then": {"runs for it": 1}},
+    "runs for it": {"by": "each", "means": "puts himself forward, with a promise", "then": {"counts": 1}},
+    "counts": {"means": "counts the votes: everybody has voted for himself"}
+  },
+  "story": {
+    "opens": {"means": "begins to tell a story, and lets the others go on with it", "then": {"goes on": 1}},
+    "goes on": {"by": "each", "means": "goes on with the story, whatever it was about, with a turn of his own", "then": {"ends it": 1}},
+    "ends it": {"means": "ends the story quickly, and is pleased with it"}
+  },
+  "any": {
+    "brushes off": {"means": "is not in the mood to talk about that, or to talk at all", "then": {"sulks": 7, "end": 3}},
+    "sulks": {"means": "is hurt, and makes sure that it is noticed", "then": {"makes up": 6, "end": 4}},
+    "makes up": {"means": "feels sorry, a little, and says something nice in his way"},
+    "chimes in": {"by": "another", "means": "has overheard the two, and says what he thinks of them", "then": {"lets him in": 7, "end": 3}},
+    "lets him in": {"means": "says to him whether he is welcome"}
+  }
+}

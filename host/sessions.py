@@ -36,7 +36,7 @@ class Session:
         self.round = 0  # raised by stop: sentences of an earlier round are not wanted any more
         self.asides = SimpleNamespace(round=0)  # the same for what he says of himself, when he is poked say
         self.lately = []
-        self.look = None
+        self.look, self.is_away = None, False  # whether he hides or sleeps out of sight, as avatar.py says
 
     def setting(self, name, usual=None):
         """What the person chose for this session, then what the client suggests, then what is chosen for all."""

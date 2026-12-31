@@ -8,6 +8,7 @@ In:  {"do": "head", "session": "...", "state": {...}}    what goes on in a sessi
      The session ":you" is the avatar of the person himself: see you.py.
      {"do": "words", "content": {...}}                   a sentence begins, with the times of its letters and mouth
      {"do": "silence"}
+     {"do": "chat", "sessions": ["...", "..."]}          these talk to each other: the first steps out and faces them; null: no longer
      {"do": "ear", "session": "...", "ear": {...}}       the person speaks to him, see Listening.show(); null: no longer
 Out: {"did": "click"}                                    whoever is heard is to stop
      {"did": "talk", "session": "..."}                   he was clicked to be spoken to, or because that is finished
@@ -17,6 +18,8 @@ Out: {"did": "click"}                                    whoever is heard is to 
      {"did": "usual", "session": "...", "is": true}      he is to be the avatar of all sessions, or no longer
      {"did": "you", "style": "..."}                      the person's own avatar: another style, "table" or "comes", or "is": false to do without; with a "session", only there
      {"did": "hide"}
+     {"did": "away", "session": "...", "is": true}      he has gone out of sight, or is there again
+     {"did": "covered", "is": true}                     something fills the screen, and all are gone for so long
 
 The heads stand in one stack, with whoever speaks in front, or each in a place of his own. A click
 stops the talking; when nobody talks it is a poke, and he answers with the next of his "pokes".
@@ -32,13 +35,14 @@ import tkinter as tk
 from pathlib import Path
 
 from alone import log
-from figure import BOX, play, read_json
-from head import Head
+from figure import BOX, mirrored_to_look, play, read_json
+from head import OWN, SHOWN, STEP, Head
 from screen import YOU
 from window import come_forward, is_before, outer, task_bars
 from you import You
 
 USUAL = {"x": None, "y": None, "size": None, "on_top": True, "through": False, "mirrored": False, "hanging": False}
+BESIDE = 1.02  # how far from each other two stand who talk, in widths of a figure
 
 
 def full_screen_program():
@@ -107,7 +111,7 @@ class Crowd:
         """How far back in the stack he stands; those who sleep out of sight take no place."""
         if head.is_you:
             return 0
-        return [s for s in self.order if s == head.session or not self.heads[s].away].index(head.session)
+        return [s for s in self.order if s == head.session or not (self.heads[s].away or self.heads[s].is_out)].index(head.session)
 
     def arrange(self, heads=None):
         """Puts them where they belong, those in front last so that they cover the others."""
@@ -142,7 +146,39 @@ class Crowd:
         elif self.you and self.you.table.shown and any(is_before(window, outer(self.you.table.window)) for window in windows):
             self.you.table.lift()
 
+    def bring_together(self, heads):
+        """The first steps out of the stack, stays close, and faces the others; and all of those look at him."""
+        if len(heads) < 2 or any(not head or not head.look or head.away or head.spot["x"] is None for head in heads):
+            return
+        if self.stacked and self.you and self.you.look and not self.you.away:
+            return  # the person sits where he would go
+        first, spots = heads[0], {}
+        if self.stacked:
+            stack = [head for head in self.heads.values() if head.look and not head.away and head is not first]
+            way, wide = self.side(self.stack, first), BOX * self.stack["size"]
+            behind = min(SHOWN, len(stack) - 1) * STEP * self.stack["size"]  # so far those look out who stand behind
+            spots[first] = {**self.stack, "x": self.stack["x"] + way * (round(wide * BESIDE) + behind), "mirrored": mirrored_to_look(first.look, way > 0)}
+            spots |= {head: {**self.stack, "mirrored": mirrored_to_look(head.look, way < 0)} for head in stack}
+        else:
+            spots[first] = {**first.spot, "mirrored": mirrored_to_look(first.look, heads[1].spot["x"] < first.spot["x"])}
+            spots |= {head: {**head.spot, "mirrored": mirrored_to_look(head.look, first.spot["x"] < head.spot["x"])} for head in heads[1:]}
+        self.order = [heads[1].session, *(session for session in self.order if session != heads[1].session)]
+        self.move(spots, first)
+
+    def part(self):
+        self.move({head: None for head in self.heads.values() if head.chat_spot})
+
+    def move(self, spots, out=None):
+        """Heads to other places, None being where they belong; `out` stands beside the stack."""
+        for head, spot in spots.items():  # all of them first, as where one stands in the stack depends on the others
+            head.chat_spot, head.is_out = spot, head is out
+        for head in spots:
+            head.step()
+        if spots:
+            self.arrange()
+
     def restack(self, stacked):
+        self.part()
         if not stacked:
             front = self.heads[self.order[0]]
             if front.look:
@@ -189,6 +225,7 @@ class Crowd:
             hidden = full_screen_program()
             if hidden != self.hidden:
                 self.hidden = hidden
+                self.tell({"did": "covered", "is": hidden})
                 if hidden:
                     for head in self.heads.values():
                         head.window.withdraw()
@@ -211,6 +248,10 @@ class Crowd:
         if message["do"] == "head":
             self.meet(message["session"], message["state"])
             return
+        if message["do"] == "chat":
+            self.part()
+            self.bring_together([self.heads.get(session) for session in message["sessions"] or ()])
+            return
         if message["do"] == "ear":
             head = self.heads.get(message["session"])
             if head and head.look:
@@ -221,12 +262,14 @@ class Crowd:
         content = message.get("content")
         self.saying = content
         if content:
-            self.talker = self.heads.get(content["session"])
+            before, self.talker = self.talker, self.heads.get(content["session"])
+            if before and before is not self.talker and before.look:
+                before.hear(None, now)  # his words go a little after another one began
         if self.talker and self.talker.look:
             self.talker.hear(content, now)
             if content:
                 self.to_front(self.talker)
-                if self.you and content.get("kind") != "poke" and not self.talker.alone:
+                if self.you and content.get("kind") not in OWN and not self.talker.alone:
                     self.you.hears(self.talker, content["at"] + (content["letters"] or [0])[-1], content.get("kind") == "thought", now)
 
     def meet(self, session, state):
@@ -246,6 +289,7 @@ class Crowd:
         head = self.heads.get(session)
         if not state:
             if head:
+                self.part()
                 self.heads.pop(session).leave()
                 self.order.remove(session)
                 if self.talker is head:
@@ -255,6 +299,7 @@ class Crowd:
         if not head:
             head = self.heads[session] = Head(self, session)
             self.order.append(session)
+            self.tell({"did": "away", "session": session, "is": False})
         head.state = state
         if self.dress_up(head, state):
             self.arrange()
@@ -273,7 +318,7 @@ class Crowd:
     def is_talking(self, now):
         """Whether Claude is being heard; what a poked head says does not count."""
         said = self.saying
-        return bool(said and said.get("kind") != "poke" and now < said["at"] + (said["letters"] or [0])[-1] + 0.3)
+        return bool(said and said.get("kind") not in OWN and now < said["at"] + (said["letters"] or [0])[-1] + 0.3)
 
     def stop_talking(self):
         self.saying = None

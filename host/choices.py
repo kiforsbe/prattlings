@@ -12,6 +12,7 @@ and all.json only:
     you         the avatar that stands for the person, or "none"; without it, the first there is
     table       how far the two sit apart: "apart", "conference", "dinner", "podcast" or "beside"
     comes       when the person's avatar comes up: "speaking", "spoken to" or "always"
+    banter      whether idle avatars chat with each other: "off", "sometimes", "often" or "silent"
     comesWhenCalled  whether the microphone waits for the avatars' names
 """
 import json
@@ -24,6 +25,7 @@ from figure import COMES, TABLES
 from models import MODELS
 from voices import is_voice
 
+BANTER = ("off", "sometimes", "often", "silent")
 SHOWS = ("both", "voice", "bubbles", "silent thoughts")
 DAYS = 90
 
@@ -46,6 +48,7 @@ FITS = {
     "show": lambda v: isinstance(v, str) and v in SHOWS,
     "hideAfter": lambda v: _is_number(v, 0, 10_000),
     "withYou": lambda v: isinstance(v, bool),
+    "banter": lambda v: isinstance(v, str) and v in BANTER,
     "voices": lambda v: isinstance(v, dict),
     "style": is_style,
     "styles": lambda v: isinstance(v, dict),

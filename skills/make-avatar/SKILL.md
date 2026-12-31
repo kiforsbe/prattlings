@@ -17,10 +17,10 @@ Work in `~/.claude-speech/drawings/<id>`, where `<id>` is short, in lower case, 
 Look at the picture if there is one. Then settle these, asking only what you cannot tell, all in one go:
 
 - **For whom?** An avatar for the person themself, or a character that speaks for Claude. The first needs no lines, voice or
-  manner, so skip step 4 except for the name, and is installed with `--person`.
+  manner, so skip step 4 and its interview except for the name, and is installed with `--person`.
 - **Style**: show them `${CLAUDE_SKILL_DIR}/styles.png`, one character in every style, and let them name one to three. Their own words work too,
   as "like an old woodcut". The styles: `ink` (as the cats), `pixel` (as the robot and the owl), `clay`, `comic`, `flat`, `anime`, `crayon`, `plush`.
-- **Character** in a few words, and a name. Suggest two or three that fit.
+- **Character** in a few words, and a name. Suggest two or three that fit. The rest of the character comes later, in step 4.
 
 **Before a photo leaves the computer, ask.** Say plainly that it is sent to OpenAI's image model, and wait for a yes. A
 description in words is the alternative: write it from what the person tells you. If somebody else is in the photo, ask
@@ -105,6 +105,32 @@ Draw the same picture again twice at most, then show the person what you have. S
 
 ## 4. The character
 
+**Interview the person first.** They know things about this character that no picture shows, and their answers are what makes it theirs. The
+best moment is while the faces are being drawn, as that takes minutes anyway.
+
+Ask three or four questions at a time, in two rounds at most, with a tool for questions if you have one. Ask only what you do not know yet. Offer
+two to four answers for each, made up for **this** character and not from a list, and let them answer in their own words, or leave it to you.
+Pick those that would change the most:
+
+| About | For example | Goes into |
+|---|---|---|
+| Nature | When somebody interrupts it: does it sulk, forgive, or plot? | `leans`, `manner`, `pokes` |
+| Wish | What does it want most in life, and what stands in the way? | everything, above all `lines` |
+| Mistake | What does it firmly believe that is wrong? What does it take a computer for? | `examples`, `banter` |
+| Speech | How does it talk, and is there a word it cannot stop using? | `manner` |
+| Towards them | What does it call the person, and what does it think of them? | `lines`, `pokes` |
+| The others | Whom of the other avatars does it get on with, and whom not? | `leans`, `banter` |
+| Voice | Mumbling, or a human voice? Deep or bright, British or American? | `voice`, `human` |
+| Small things | Its favourite food, what it is afraid of, what it is secretly good at | `banter`, `mutter` |
+| Limits | Is there anything it should never joke about? | everything |
+
+For a pet, ask what it really does: where it sleeps, what it steals, what it does when the door bell rings. For a character after somebody they know, ask
+only for what that person would laugh at too. What they tell you stays in the avatar's files on this computer. If they would want
+to share the avatar later, keep private things such as full names and places out.
+
+Then tell them in three or four sentences who it has become, with two lines it would say, and ask whether that is right. Write the rest only
+after that. If they said "you decide", decide, and still show those sentences.
+
 Add to `avatar.json`; `sheet.py` keeps what you add, except `poses`. `${CLAUDE_SKILL_DIR}/../../avatars/README.md` explains every field, and
 `avatars/cat/avatar.json` beside it is a good one to learn from. Write all of it in English, as the voices speak nothing else well.
 
@@ -114,6 +140,9 @@ Add to `avatar.json`; `sheet.py` keeps what you add, except `poses`. `${CLAUDE_S
 - `examples`: five, with a long answer, bad news and a question among them. Facts, numbers and questions stay as they were. These do more
   for the character than anything else.
 - `lines`: every occasion, six to ten each. `start`, `aside` and `answer` are two or three words. Every `permission` line says that permission is needed.
+- `banter`: its lines for the scenes of `${CLAUDE_SKILL_DIR}/../../host/banter.json`, which says what every beat means. Write every beat of every scene, as
+  it may play either part with anybody, and about five lines for `tops it` and `wonders`. Answer what the beat before means, never the
+  other's actual words. `leans` makes branches likelier or rarer, by its nature: a proud one `brushes off`, a warm one `joins in`.
 - `pokes`: four to six rounds of four lines, each round another temper, most ending with a `show`.
 - `leaves`: the way out that suits.
 
