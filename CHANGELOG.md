@@ -4,6 +4,8 @@ Notable changes to Prattlings are recorded here.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-31
+
 ### Added
 
 - **Otto Levers**, an over-eager octopus in a signal box, who pulls first, reads the label after and then says "that was me". He comes in two styles, clay and comic.
