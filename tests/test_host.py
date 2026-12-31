@@ -482,6 +482,11 @@ class Leaving(Served):
         self.assertEqual(post(self.port, "/v1/connect", {"client": "x", "protocol": 1, "build": 99, "panel": self.host.panel})[1]["code"], "retiring")
         self.assertFalse(self.host.live())
 
+    def test_a_key_from_the_host_before_is_refused(self):
+        """Else a session that read host.json too early could not change settings, and would think that nobody listens."""
+        status, why = post(self.port, "/v1/connect", {"client": "x", "protocol": 1, "panel": "of the one before"})
+        self.assertEqual((status, why["code"], self.host.clients), (409, "panel", {}))
+
 
 class Relayed(unittest.TestCase):
     """The programs as they really run: the relay starts the host, and brings everything back when that ends."""

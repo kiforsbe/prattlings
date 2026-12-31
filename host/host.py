@@ -28,7 +28,7 @@ from turns import Turns
 from voices import BLEEP
 
 PROTOCOL = 1
-BUILD = 17  # raise it when the host changes: a plugin with a newer one replaces the host that runs
+BUILD = 18  # raise it when the host changes: a plugin with a newer one replaces the host that runs
 IDLE_EXIT, MODEL_RESTS, GRACE = 300, 300, 10  # seconds
 MOST_SESSIONS, MOST_IN_ALL, MOST_WAITING, LONGEST = 8, 64, 200, 20_000
 
@@ -116,6 +116,8 @@ class Host:
             return None, {"code": "retiring", "error": "a newer host takes over"}
         if given.get("protocol") != PROTOCOL:
             return None, {"code": "protocol", "error": f"this host speaks protocol {PROTOCOL}"}
+        if given.get("panel") and not is_panel:  # read before this host wrote its own: it is to look again
+            return None, {"code": "panel", "error": "that key is not of this host: read host.json again"}
         client = Client(name.strip()[:60], is_panel)
         with self.lock:
             self.clients[client.connection] = client

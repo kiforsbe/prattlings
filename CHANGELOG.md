@@ -4,6 +4,10 @@ Notable changes to Prattlings are recorded here.
 
 ## [Unreleased]
 
+### Fixed
+
+- After a restart of the app, a session could be taken for a stranger: its settings panel then said that no model listens, and nothing chosen for all sessions was kept.
+
 ## [0.6.0] - 2026-12-30
 
 Spoken replies is now called Prattlings.
