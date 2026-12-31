@@ -22,8 +22,9 @@ def main(folder, name):
     for field in ("cell", "still", "head"):
         text = re.sub(rf'"{field}": (\[[^\]]*\]|\d+)', f'"{field}": {json.dumps(new[field])}', text, count=1)
     text = re.sub(r'"credit": "[^"]*"', '"credit": "Drawn with an image model by the make-avatar skill"', text, count=1)
+    text = re.sub(r'"image": "sheet.png",\n(  "scale": \d+,\n)?', f'"image": "sheet.png",\n  "scale": {new["scale"]},\n', text, count=1)
     json.loads(text)
-    (place / "avatar.json").write_text(text, encoding="utf-8")
+    (place / "avatar.json").write_text(text, encoding="utf-8", newline="\n")
     shutil.copyfile(folder / "sheet.png", place / "sheet.png")
 
 

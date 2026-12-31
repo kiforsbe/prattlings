@@ -3,9 +3,10 @@ import ctypes
 import tkinter as tk
 from pathlib import Path
 
+from pictures import Sheet
 from window import come_forward, outer
 
-PROPS = Path(__file__).parent / "props"
+PROPS, SCALE = Path(__file__).parent / "props", 2  # drawn twice as large as the smallest size
 
 
 class Table:
@@ -23,7 +24,8 @@ class Table:
     def show(self, name, middle, feet, size, gone, on_top):
         """Its middle and lower edge on the screen; `gone` sinks it, 1 is out of sight."""
         if self.laid != (name, size):
-            self.picture = tk.PhotoImage(master=self.root, file=str(PROPS / f"{name}.png")).zoom(size)
+            sheet = Sheet(self.root, PROPS / f"{name}.png", SCALE)
+            self.picture = sheet.part(0, 0, sheet.wide, sheet.high, size)
             self.laid, self.shown = (name, size), None
             self.canvas.delete("all")
             self.item = self.canvas.create_image(0, 0, image=self.picture, anchor="nw")

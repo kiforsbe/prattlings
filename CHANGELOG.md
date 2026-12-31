@@ -7,9 +7,11 @@ Notable changes to Prattlings are recorded here.
 ### Added
 
 - **Banter**: idle avatars chat with each other now and then, and one who is alone mutters. What they say branches by chance and by their nature, so Baron Soot tends to brush others off and Biscuit joins in. One of them steps out of the stack and faces the others, and with three or more somebody may chime in, or all of them vote or tell a story. They stop as soon as Claude works or speaks, or you talk to one of them. It is off until you choose it in the settings panel. Avatars you made can join in: see `avatars/README.md`.
+- A medium size for the avatars, between small and large: right-click one and choose **Size**.
 
 ### Changed
 
+- All avatars, desks and things are drawn with twice the resolution, so that they are sharp when they are larger. Avatars you made keep working; running the skill's `sheet.py` again on their drawings makes them sharper too.
 - When Claude makes an avatar for you, it asks about the character while the faces are drawn: what it wants, what it gets wrong, how it talks. You can always leave it to Claude.
 
 ## [0.7.0] - 2026-12-31

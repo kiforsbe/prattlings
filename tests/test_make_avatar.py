@@ -82,13 +82,19 @@ class Sheet(unittest.TestCase):
         for name, picture in (("first", face()), ("open", face("open")), ("blink", face(eyes="closed", shift=6))):
             picture.save(self.folder / f"{name}.png")
 
+    def cell(self):
+        """How large one is in the file."""
+        look = figure.load_avatar(self.folder)
+        self.assertEqual(look["scale"], sheet.SCALE)
+        return [n * sheet.SCALE for n in look["cell"]]
+
     def cells(self):
         return np.array(Image.open(self.folder / "sheet.png").convert("RGBA")).astype(int)
 
     def test_faces_line_up_and_only_the_mouth_opens(self):
         sheet.make(self.folder, 240, False)
         cells = self.cells()
-        wide, high = figure.load_avatar(self.folder)["cell"]
+        wide, high = self.cell()
         self.assertEqual(cells.shape, (2 * high, 2 * wide, 4))
         self.assertLessEqual(set(np.unique(cells[..., 3])), {0, 255})
         differs = lambda a, b: (np.abs(a - b).max(2) > 60)
@@ -101,8 +107,8 @@ class Sheet(unittest.TestCase):
 
     def test_everybody_is_equally_large_and_wide_poses_get_a_wider_cell(self):
         sheet.make(self.folder, 240, False)
-        look = figure.load_avatar(self.folder)
-        small = figure_size(self.cells(), look["cell"])
+        before = self.cell()
+        small = figure_size(self.cells(), before)
         for name in ("first", "open", "blink"):  # drawn half as large, and in one pose he stretches out an arm
             picture = Image.open(self.folder / f"{name}.png")
             tiny = Image.new("RGB", (400, 400), "#ff00ff")
@@ -113,10 +119,10 @@ class Sheet(unittest.TestCase):
             ImageDraw.Draw(picture).rectangle((200, 300, 395, 320), fill="#884400")
             picture.save(self.folder / "happy.png")
         sheet.make(self.folder, 240, False)
-        wide = figure.load_avatar(self.folder)["cell"]
-        self.assertGreater(wide[0], look["cell"][0])
+        wide = self.cell()
+        self.assertGreater(wide[0], before[0])
         for before, now in zip(small, figure_size(self.cells(), wide)):
-            self.assertAlmostEqual(before, now, delta=5)
+            self.assertAlmostEqual(before, now, delta=5 * sheet.SCALE)
 
     def test_the_preview_shows_every_portrait_once(self):
         face().save(self.folder / "first-clay.png")
@@ -142,7 +148,7 @@ class Sheet(unittest.TestCase):
             with_eye(face(mouth), is_open).save(self.folder / f"{name}.png")
         sheet.make(self.folder, 240, False)
         cells = self.cells()
-        wide, high = figure.load_avatar(self.folder)["cell"]
+        wide, high = self.cell()
         closed, speaks = cells[high:, :wide], cells[high:, wide:]
         self.assertEqual(int((np.abs(closed - speaks).max(2)[:int(0.45 * high), :int(0.42 * wide)] > 60).sum()), 0)
 

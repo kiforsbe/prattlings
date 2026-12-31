@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "host"))
 import figure  # noqa: E402
 import bleep  # noqa: E402
 import head  # noqa: E402
+import pictures  # noqa: E402
 
 
 NAMES = sorted(folder.name for folder in (Path(__file__).resolve().parent.parent / "avatars").iterdir() if folder.is_dir())
@@ -101,6 +102,44 @@ class Avatars(unittest.TestCase):
         said, count, columns = figure.bubble_lines("word " * 60, 299)
         self.assertEqual((len(said), count), (4, 4))
         self.assertLessEqual(columns, figure.COLUMNS)
+
+
+class Pictures(unittest.TestCase):
+    def test_a_smaller_one_is_the_mean_and_keeps_hard_edges(self):
+        pixels = np.zeros((4, 4, 4), np.uint8)
+        pixels[:, :3] = 200, 100, 0, 255  # the last column is not there
+        pixels[0, 0] = 0, 100, 0, 255
+        small = pictures.scaled(pixels, 2, 2)
+        self.assertEqual(small[..., 3].tolist(), [[255, 0], [255, 0]])  # half of it is not enough
+        self.assertEqual(small[0, 0].tolist(), [150, 100, 0, 255])
+        self.assertEqual(pictures.scaled(pixels, 3, 3)[2, 1].tolist(), [200, 100, 0, 255])  # nothing gets darker at the edge
+        self.assertEqual(pictures.scaled(pixels, 6, 6).shape, (6, 6, 4))
+
+    def test_what_it_writes_it_can_read(self):
+        pixels = np.random.default_rng(1).integers(0, 255, (5, 7, 4), np.uint8)
+        self.assertTrue((pictures.unpacked(pictures.png(pixels))[0] == pixels).all())
+        self.assertRaises(ValueError, pictures.unpacked, b"GIF89a")
+
+    def test_all_sheets_here_are_read_at_once_and_hold_what_they_say(self):
+        for folder in (Path(__file__).resolve().parents[1] / "avatars").iterdir():
+            if not folder.is_dir():
+                continue
+            look = figure.load_avatar(folder)
+            numbers, colours = pictures.unpacked(Path(look["image"]).read_bytes())
+            rows = 1 + max(row for pose in look["poses"].values() for row in [*pose["rows"], *pose.get("blink", [])])
+            self.assertEqual(numbers.shape, (rows * look["cell"][1] * look["scale"], 2 * look["cell"][0] * look["scale"]), folder.name)
+            self.assertEqual((look["scale"], set(colours[:, 3])), (2, {0, 255}))
+
+    def test_a_style_says_itself_how_large_it_is_drawn(self):
+        with tempfile.TemporaryDirectory() as place:
+            folder = Path(place) / "him"
+            shutil.copytree(Path(__file__).resolve().parents[1] / "avatars" / "robot", folder)
+            look = json.loads((folder / "avatar.json").read_text(encoding="utf-8"))
+            for styles, scale in (({"old": {"image": "sheet.png"}}, 1), ({"old": {"head": [1, 1]}}, 2), ({"old": {"image": "sheet.png", "scale": 3}}, 3)):
+                (folder / "avatar.json").write_text(json.dumps({**look, "styles": styles}), encoding="utf-8")
+                self.assertEqual(figure.load_avatar(folder, "old")["scale"], scale)
+            (folder / "avatar.json").write_text(json.dumps({**look, "scale": 0}), encoding="utf-8")
+            self.assertRaises(ValueError, figure.load_avatar, folder)
 
 
 class Sleep(unittest.TestCase):

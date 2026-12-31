@@ -28,6 +28,7 @@ from painted import bounds, shrunk, without_background
 FACES = ("open", "blink", "up", "worried", "happy", "surprised", "sorry", "proud", "curious", "sheepish", "determined", "asleep", "megaphone")
 MOVES = {"happy": "cheer", "surprised": "hop", "sorry": "droop", "proud": "nod", "worried": "shake", "hello": "hop"}
 LOOKS, LOWEST, HIGHEST = 178, 218, 250  # so large everybody looks: the root of the pixels he fills; and his height, at least and at most
+SCALE = 2  # pixels in the sheet for each one of the smallest size on the desktop
 MOVED, NOTICED = 24, 40  # pixels a picture may be shifted at most; how much a colour changes when something is drawn anew
 
 
@@ -151,7 +152,7 @@ def make(folder, size, is_pixels):
     high = max(size, 4 * int(np.ceil((max(d - b for _, b, _, d in reach) / scale + 6) / 4)))
 
     def cell(figure, low):
-        return fitted(figure, middle, low, scale, (wide, high), is_pixels)
+        return fitted(figure, middle, low, scale / SCALE, (wide * SCALE, high * SCALE), is_pixels, 2 * SCALE)
 
     rows, names = [], [name for name in ("first", *FACES) if name in cut and name != "open"]
     for name in names:
@@ -167,7 +168,7 @@ def make(folder, size, is_pixels):
         rows.append(np.hstack([cell(one, low) for one in pair]))
     sheet = np.vstack(rows)
     save(sheet, folder / "sheet.png", 47 if is_pixels else 255)
-    preview(sheet, names, (wide, high), folder / "preview.png")
+    preview(sheet, names, (wide * SCALE, high * SCALE), folder / "preview.png")
 
     row = {name: n for n, name in enumerate(names)}
     blink = {"blink": [row["blink"]]} if "blink" in row else {}
@@ -176,12 +177,12 @@ def make(folder, size, is_pixels):
     for name in FACES[3:]:
         if name in row:
             poses[name] = {"rows": [row[name]], **({"move": MOVES[name]} if name in MOVES else {})}
-    figure = sheet[:high, :wide, 3] > 0
+    figure = sheet[:high * SCALE, :wide * SCALE, 3][::SCALE, ::SCALE] > 0
     peak = np.nonzero(figure.any(1))[0][0]
     points = [int(np.median(np.nonzero(figure[peak:peak + size // 12].any(0))[0])), int(peak) + size // 16]
     path = folder / "avatar.json"
     known = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    path.write_text(json.dumps({**known, "format": 1, "image": "sheet.png", "cell": [wide, high], "still": 0, "head": points, "poses": poses}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    path.write_text(json.dumps({**known, "format": 1, "image": "sheet.png", "scale": SCALE, "cell": [wide, high], "still": 0, "head": points, "poses": poses}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(*said, f"sheet.png: {len(names)} faces, {(folder / 'sheet.png').stat().st_size // 1000} kB", "missing: " + (", ".join(n for n in FACES if n not in cut) or "none"), sep="\n")
 
 
@@ -192,13 +193,13 @@ def scale_of(alpha, size):
     return max(min((alpha > 0.5).sum() ** 0.5 / LOOKS, high / LOWEST), high / HIGHEST) * 240 / size
 
 
-def fitted(figure, middle, low, scale, cell, is_pixels):
+def fitted(figure, middle, low, scale, cell, is_pixels, coarse=2):
     """The figure in a cell, standing on its lower edge."""
     wide, high = (n * scale for n in cell)
     place = tuple(round(n) for n in (middle - wide / 2, low - high, middle + wide / 2, low))
     if not is_pixels:
         return shrunk(*figure, place, cell)
-    return np.repeat(np.repeat(shrunk(*figure, place, tuple(n // 2 for n in cell)), 2, 0), 2, 1)
+    return np.repeat(np.repeat(shrunk(*figure, place, tuple(n // coarse for n in cell)), coarse, 0), coarse, 1)
 
 
 def portraits(folder, size, is_pixels=False):
@@ -251,8 +252,8 @@ def preview(sheet, names, size, out):
         x, y = n % across * wide + 6, n // across * (high + 26) + 20
         row = Image.fromarray(sheet[n * high:(n + 1) * high])
         whole.paste(row, (x, y), row)
-        ImageDraw.Draw(whole).text((x + 4, y - 16), "idle" if name == "first" else name, fill="white")
-    whole.save(out)
+        ImageDraw.Draw(whole).text((x + 4, y - 16), "idle" if name == "first" else name, fill="white", font_size=18)
+    whole.resize((whole.width // SCALE, whole.height // SCALE), Image.Resampling.BOX).save(out)
 
 
 if __name__ == "__main__":

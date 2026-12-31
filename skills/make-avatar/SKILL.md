@@ -1,6 +1,6 @@
 ---
 name: make-avatar
-description: Make a new desktop avatar for Prattlings from a photo, a picture or a description - drawn, animated with thirteen faces, given a voice and a character, and put in the menu. Use when the person wants an avatar of themselves, of their pet or of an invented character, or wants to change one that was made this way.
+description: Make a new desktop avatar for Prattlings - a character who speaks for Claude, or one that stands for the person - from a picture or only from words. It is drawn, animated with thirteen faces, given a voice and a character, and put in the menu. Use when the person wants a new character for Claude, an avatar of themselves or of their pet, or wants to change one that was made this way.
 ---
 
 # Make an avatar
@@ -16,7 +16,10 @@ Work in `~/.claude-speech/drawings/<id>`, where `<id>` is short, in lower case, 
 
 Look at the picture if there is one. Then settle these, asking only what you cannot tell, all in one go:
 
-- **For whom?** An avatar for the person themself, or a character that speaks for Claude. The first needs no lines, voice or
+- **From what?** Words alone are enough: "a grumpy old lighthouse" is a start, and you invent the rest with them. Or from a picture: a photo, a
+  drawing of their own, a toy. It goes beside `character.json` and is named there under `photo`. Both work for both kinds of avatar.
+- **For whom?** A character that speaks for Claude, as Baron Soot does, or an avatar of the person themself. Take the first unless they speak of
+  themselves. The second needs no lines, voice or
   manner, so skip step 4 and its interview except for the name, and is installed with `--person`.
 - **Style**: show them `${CLAUDE_SKILL_DIR}/styles.png`, one character in every style, and let them name one to three. Their own words work too,
   as "like an old woodcut". The styles: `ink` (as the cats), `pixel` (as the robot and the owl), `clay`, `comic`, `flat`, `anime`, `crayon`, `plush`.

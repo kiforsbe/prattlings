@@ -115,7 +115,7 @@ class You(Head):
         spot = self.place_now
         if self.sits in BARE or not self.look or not other or self.away or self.crowd.hidden or other.hanging or other.grabbed or abs(self.straight[1] - spot["y"]) > 40:
             return self.table.hide()
-        box = BOX * self.size
+        box = round(BOX * self.size)
         self.table.show(self.sits, (spot["x"] + other.spot["x"] + box) / 2, other.spot["y"] + box, self.size, self.gone, self.on_top)
 
     def appear(self):
@@ -129,7 +129,7 @@ class You(Head):
     def face(self, other):
         """Across from him and as large as he is; and both look at each other."""
         spot, look = other.spot, other.look
-        box = BOX * spot["size"]
+        box = round(BOX * spot["size"])
         his = spot["x"], spot["y"], box, box, spot["hanging"]
         behind = 0
         if self.crowd.stacked:  # they look out towards the middle, where he sits

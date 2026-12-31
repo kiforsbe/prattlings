@@ -10,9 +10,10 @@ from pathlib import Path
 
 import voices
 from figure import (
-    BOX, COLUMNS, FORGETS, LEAVES, LINES, LINGER, SHOW_LASTS, SQUIRMS, bubble_lines, load_avatar, motion, next_poke,
+    BOX, COLUMNS, FORGETS, LEAVES, LINES, LINGER, SHOW_LASTS, SIZES, SQUIRMS, bubble_lines, load_avatar, motion, next_poke,
     pose_for, should_hide, sound_file, way_out,
 )
+from pictures import Sheet
 from thing import TURNS, Thing
 from window import come_forward
 
@@ -83,15 +84,15 @@ class Head:
 
     def wear(self, folder, style=None):
         look = load_avatar(folder, style)
-        sheet = tk.PhotoImage(file=look["image"])
+        sheet = Sheet(self.root, look["image"], look["scale"])
         width, height = look["cell"]
-        self.columns = max(1, sheet.width() // width)
-        rows = sheet.height() // height
+        self.columns = max(1, sheet.wide // width)
+        rows = sheet.high // height
         for name, pose in look["poses"].items():
             if max([*pose["rows"], *pose.get("blink", [])]) >= rows:
                 raise ValueError(f'pose "{name}" uses a row the picture does not have')
         things = Path(folder) / str(look.get("things", ""))
-        self.things = tk.PhotoImage(file=str(things)) if things.suffix == ".png" and things.is_file() else None
+        self.things = Sheet(self.root, things, look["thingsScale"]) if things.suffix == ".png" and things.is_file() else None
         self.folder, self.look, self.sheet, self.cells, self.drawn, self.poked, self.recent = folder, look, sheet, {}, None, None, {}
         self.worn, self.gone = (folder, style), 1
 
@@ -102,22 +103,17 @@ class Head:
             width, height = self.look["cell"]
             still = min(height - 1, max(0, int(self.look.get("still", 0))))
             top, bottom = (0, height - still) if part == "upper" else (height - still, height)
-            image = tk.PhotoImage(width=width * self.size, height=max(1, bottom - top) * self.size)
-            if bottom > top:
-                self.root.tk.call(
-                    image, "copy", self.sheet, "-from", column * width, row * height + top, (column + 1) * width,
-                    row * height + bottom, "-to", 0, 0, "-zoom", self.size,
-                    "-subsample", -1 if mirrored else 1, -1 if hanging else 1,
-                )
-            self.cells[key] = image
+            self.cells[key] = self.sheet.part(
+                column * width, row * height + top, (column + 1) * width, row * height + bottom, self.size, mirrored, hanging,
+            ) if bottom > top else tk.PhotoImage(master=self.root, width=1, height=1)
         return self.cells[key]
 
     def settle(self):
         """Puts the window where he stands, with room for the bubble above him, or below at the top."""
-        wide, high = (n * self.size for n in self.look["cell"])
+        wide, high = (round(n * self.size) for n in self.look["cell"])
         user32 = ctypes.windll.user32
         left, top, across, down = (user32.GetSystemMetrics(n) for n in (76, 77, 78, 79))
-        spot, box = self.spot, BOX * self.size
+        spot, box = self.spot, round(BOX * self.size)
         x, y = spot["x"], spot["y"]
         if x is None or y is None:  # the lower right corner of the main screen, above the task bar
             x, y = self.root.winfo_screenwidth() - box - 40, self.root.winfo_screenheight() - box - 60
@@ -125,19 +121,19 @@ class Head:
         # Those behind the first in a stack look out from behind him, towards the middle of the screen.
         rank = min(self.crowd.rank(self), SHOWN) if self.crowd.stacked and not self.is_out else 0
         self.place = (
-            spot["x"] + (box - wide) // 2 + self.crowd.side(spot, self) * rank * STEP * self.size,
-            spot["y"] + (0 if self.hanging else box - high) + (1 if self.hanging else -1) * rank * 6 * self.size,
+            spot["x"] + (box - wide) // 2 + self.crowd.side(spot, self) * round(rank * STEP * self.size),
+            spot["y"] + (0 if self.hanging else box - high) + (1 if self.hanging else -1) * round(rank * 6 * self.size),
         )
-        self.font = ("Consolas", -14 * self.size, "bold")
-        self.line = 18 * self.size
+        self.font = ("Consolas", -round(14 * self.size), "bold")
+        self.line = round(18 * self.size)
         self.letter = math.ceil(self.root.tk.call("font", "measure", self.font, "m" * 40) / 40)
-        self.bubble_wide = COLUMNS * self.letter + 24 * self.size
-        self.bubble_high = LINES * self.line + 50 * self.size
+        self.bubble_wide = COLUMNS * self.letter + round(24 * self.size)
+        self.bubble_high = LINES * self.line + round(50 * self.size)
         room_above = self.place[1] - self.bubble_high >= top
         room_below = self.place[1] + high + self.bubble_high <= top + down
         self.above = (not room_below) if self.hanging else room_above
         self.on_left = self.place[0] + self.bubble_wide > left + across  # then it grows to the left
-        self.margin = 12 * self.size  # room for hops
+        self.margin = round(12 * self.size)  # room for hops
         shift = max(0, self.bubble_wide - wide) if self.on_left else 0
         self.x = shift + self.margin
         self.y = (self.bubble_high if self.above else 0) + self.margin
@@ -171,7 +167,7 @@ class Head:
         away_x, away_y, since = self.slide
         left = max(0, 1 - (time.time() - since) / SLIDES) ** 2
         self.slide = self.slide if left else (0, 0, 0)
-        self.shift = across + round(away_x * left), down * self.size + round(away_y * left)
+        self.shift = across + round(away_x * left), round(down * self.size) + round(away_y * left)
         self.root.geometry("+{}+{}".format(self.place[0] - self.x + self.shift[0], self.place[1] - self.y + self.shift[1]))
 
     def step(self):
@@ -263,8 +259,8 @@ class Head:
     def knock(self, words, silent, face):
         """Pushes something off the edge, looks after it, and only then says something."""
         noise = lambda name: 0 if silent else self.crowd.play(sound_file(self.folder, name))
-        side = self.things.width() // TURNS
-        wide, high = (n * self.size for n in self.look["cell"])
+        side = self.things.wide // TURNS
+        wide, high = (round(n * self.size) for n in self.look["cell"])
         way = -1 if self.mirrored else 1
         now = time.time()
         self.speech = face, now, now + 3
@@ -275,8 +271,8 @@ class Head:
             self.later = self.root.after(650, lambda: self.crowd.tell(words))
 
         self.thing = Thing(
-            self.crowd.root, self.things, self.pick("thing", range(self.things.height() // side)), self.size,
-            (self.place[0] + wide // 2 + way * (wide // 2 - 6 * self.size), self.place[1] + high), way,
+            self.things, self.pick("thing", range(self.things.high // side)), self.size,
+            (self.place[0] + wide // 2 + way * (wide // 2 - round(6 * self.size)), self.place[1] + high), way,
             sum(ctypes.windll.user32.GetSystemMetrics(n) for n in (77, 79)),
             os.environ.get("PRATTLINGS_BACKDROP"), CLEAR, lambda: noise("scrape"), broken,
         )
@@ -317,7 +313,10 @@ class Head:
         corners.add_separator()
         corners.add_command(label="Or hold Ctrl and drag", state="disabled")
         menu.add_cascade(label="Move to", menu=corners)
-        menu.add_command(label="Smaller" if self.size == 2 else "Larger", command=lambda: self.change("size", 3 - self.size))
+        sizes, self.picked_size = tk.Menu(self.root, tearoff=0), tk.DoubleVar(self.root, self.size)
+        for size, label in SIZES.items():
+            sizes.add_radiobutton(label=label, variable=self.picked_size, value=size, command=lambda size=size: self.change("size", size))
+        menu.add_cascade(label="Size", menu=sizes)
         menu.add_cascade(label="Voice", menu=self.voice_menu())
         self.style_menu(menu, lambda style: self.choose(style=style))
         shows = tk.Menu(self.root, tearoff=0)
@@ -410,7 +409,7 @@ class Head:
         """A corner of the screen he is on, above the task bar; `right` None keeps him where he is across."""
         self.crowd.part()
         x0, y0, x1, y1 = self.work_area(self.spot)
-        wide = high = BOX * self.size
+        wide = high = round(BOX * self.size)
         if right is not None:
             self.spot["x"] = x1 - wide - 20 if right else x0 + 20
         self.spot["y"] = y1 - high if low else y0 + (0 if self.hanging else 20)

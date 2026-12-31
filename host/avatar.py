@@ -35,7 +35,7 @@ import tkinter as tk
 from pathlib import Path
 
 from alone import log
-from figure import BOX, mirrored_to_look, play, read_json
+from figure import BOX, SIZES, mirrored_to_look, play, read_json
 from head import OWN, SHOWN, STEP, Head
 from screen import YOU
 from window import come_forward, is_before, outer, task_bars
@@ -56,7 +56,7 @@ def checked_spot(found, usual):
     spot = {**usual, **{k: v for k, v in (found if isinstance(found, dict) else {}).items() if k in USUAL}}
     for name in ("x", "y"):
         spot[name] = spot[name] if isinstance(spot[name], int) else None
-    spot["size"] = spot["size"] if spot["size"] in (1, 2) else usual["size"]
+    spot["size"] = spot["size"] if spot["size"] in SIZES else usual["size"]
     return spot
 
 
@@ -73,7 +73,7 @@ class Crowd:
         self.tell = tell
         self.you = None  # the avatar of the person
         found = read_json(self.home / "avatar-place.json") or {}
-        usual = {**USUAL, "size": max(1, round(self.root.winfo_fpixels("1i") / 144))}
+        usual = {**USUAL, "size": min(SIZES, key=lambda size: abs(size - self.root.winfo_fpixels("1i") / 144))}
         self.stacked = found.get("stacked") is not False
         self.stack = checked_spot(found.get("stack") or found, usual)  # before there were stacks it was all one place
         moved = found.get("you")
@@ -89,7 +89,7 @@ class Crowd:
         if head.session not in self.own:  # a new one stands beside the others
             row = sum(other.session in self.own for other in self.heads.values())
             side = self.side(self.stack, head)
-            wide = BOX * self.stack["size"]
+            wide = round(BOX * self.stack["size"])
             spot = {**self.stack}
             if spot["x"] is not None:
                 spot["x"] += side * row * (wide - 10)
@@ -155,8 +155,8 @@ class Crowd:
         first, spots = heads[0], {}
         if self.stacked:
             stack = [head for head in self.heads.values() if head.look and not head.away and head is not first]
-            way, wide = self.side(self.stack, first), BOX * self.stack["size"]
-            behind = min(SHOWN, len(stack) - 1) * STEP * self.stack["size"]  # so far those look out who stand behind
+            way, wide = self.side(self.stack, first), round(BOX * self.stack["size"])
+            behind = round(min(SHOWN, len(stack) - 1) * STEP * self.stack["size"])  # so far those look out who stand behind
             spots[first] = {**self.stack, "x": self.stack["x"] + way * (round(wide * BESIDE) + behind), "mirrored": mirrored_to_look(first.look, way > 0)}
             spots |= {head: {**self.stack, "mirrored": mirrored_to_look(head.look, way < 0)} for head in stack}
         else:

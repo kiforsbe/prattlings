@@ -14,7 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills" / "make-av
 from painted import bounds, shrunk, without_background  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-CELL, TURNS, THING = 240, 8, 120
+SCALE = 2  # as avatar.json says of both pictures
+CELL, TURNS, THING = 240 * SCALE, 8, 120 * SCALE
 
 
 def box(x0, y0, x1, y1):
@@ -59,7 +60,7 @@ def make_sheet(name, look):
         pictures[part] = without_background(picture if picture.size == size else picture.resize(size, Image.Resampling.LANCZOS))
     everything = np.max([alpha for part, (_, alpha) in pictures.items() if part != "megaphone"], 0)
     left, top, right, bottom = bounds(everything)
-    scale = min((CELL - 8) / (bottom - top), CELL / (right - left))
+    scale = min((CELL - 8 * SCALE) / (bottom - top), CELL / (right - left))
     side = CELL / scale
     middle = (left + right) / 2
     frame = tuple(round(n) for n in (middle - side / 2, bottom - side, middle + side / 2, bottom))
@@ -93,7 +94,7 @@ def make_things(name, look):
     for n in look["things"]:
         a, b = parts[n][0], parts[n][-1] + 1
         x0, y0, x1, y1 = bounds(np.where((np.arange(alpha.shape[1]) >= a) & (np.arange(alpha.shape[1]) < b), alpha, 0))
-        high = 78
+        high = 78 * SCALE
         figure = Image.fromarray(shrunk(pixels, alpha, (x0, y0, x1, y1), (round((x1 - x0) * high / (y1 - y0)), high)))
         cell = Image.new("RGBA", (THING, THING))
         cell.paste(figure, ((THING - figure.width) // 2, THING - high))

@@ -9,6 +9,7 @@
   "human": "am_puck",
   "bleep": { "pitch": 172, "letter": 0.03, "grunt": 0.085, "mouth": 1.2 },
   "image": "sheet.png",
+  "scale": 2,
   "cell": [276, 260],
   "still": 0,
   "head": [124, 25],

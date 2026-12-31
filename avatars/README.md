@@ -29,6 +29,8 @@ avatars/
 | `things` | Optional, for `knock`: a PNG with a row for each thing he may break, in eight square pictures that turn it clockwise. |
 | `cell` | `[width, height]` of one picture in the sheet. He stands in its middle, on its lower edge. Draw him about as large as the others here, some 230 high, and give wide poses a wider cell. |
 | `still` | Rows at the bottom that stay put while the rest breathes. |
+| `scale` | How many pixels of the picture make one of `cell`, 1 without it. Best is 2: then he is sharp in every size. All other measures stay as they are. |
+| `thingsScale` | The same for `things`. |
 | `head` | `[x, y]` in the cell where the speech bubble points. |
 | `poses` | See below. |
 | `person` | `true` when he stands for the person: then he is chosen under **You**, and nobody else can use him. His words, voice and pokes are not used. |
@@ -74,7 +76,7 @@ back to it.
 ```
 
 The same character, drawn in another way. `style` names the usual one, which the fields above describe. Each of `styles` has an
-`image`, `cell`, `still`, `head`, `poses` and `things` of its own; what it leaves out is as usual. Names are in lower case. The person
+`image`, `scale`, `cell`, `still`, `head`, `poses` and `things` of its own; what it leaves out is as usual. Names are in lower case. The person
 chooses one under **Style** in his menu or in the settings panel. His name, words and voice stay the same.
 
 ## Pokes

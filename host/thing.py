@@ -14,22 +14,15 @@ def height_fallen(seconds):
 class Thing:
     """`place` is the middle of its foot on the screen; `way` 1 pushes it to the right, -1 to the left."""
 
-    def __init__(self, root, sheet, row, size, place, way, floor, backdrop, clear, on_slide, on_broken):
-        self.window = tk.Toplevel(root)
+    def __init__(self, sheet, row, size, place, way, floor, backdrop, clear, on_slide, on_broken):
+        self.window = tk.Toplevel(sheet.root)
         self.window.withdraw()
         self.window.overrideredirect(True)
         if not backdrop:
             self.window.attributes("-transparentcolor", clear)
-        side = sheet.width() // TURNS
-        self.side, self.size, self.way, self.floor = side * size, size, way, floor
-        self.pictures = []
-        for turn in range(TURNS):
-            picture = tk.PhotoImage(width=self.side, height=self.side)
-            root.tk.call(
-                picture, "copy", sheet, "-from", turn * side, row * side, (turn + 1) * side, (row + 1) * side,
-                "-to", 0, 0, "-zoom", size,
-            )
-            self.pictures.append(picture)
+        side = sheet.wide // TURNS
+        self.side, self.size, self.way, self.floor = round(side * size), size, way, floor
+        self.pictures = [sheet.part(turn * side, row * side, (turn + 1) * side, (row + 1) * side, size) for turn in range(TURNS)]
         self.label = tk.Label(self.window, image=self.pictures[0], bg=backdrop or clear, bd=0)
         self.label.pack()
         self.x, self.y = place[0] - self.side // 2, place[1] - self.side

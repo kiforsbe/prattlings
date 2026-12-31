@@ -15,8 +15,9 @@ BUSY = {"working": 7200, "background": 7200, "curious": 1800}
 HIDE_AFTER = 15  # minutes without anything happening until he goes, unless the settings say otherwise
 LEAVES = {"sink": 0.9, "fly": 1.7, "stroll": 2.8, "bounce": 2.2}  # how he can go, and come, and how many seconds that takes
 FORMAT = 1
+SIZES = {1: "Small", 1.5: "Medium", 2: "Large"}
 BOX = 240  # everybody has a place of this size, whatever his cell is: he stands in its middle, on its lower edge
-DRAWN = ("image", "things", "cell", "still", "head", "poses")  # what a style has of its own
+DRAWN = ("image", "scale", "things", "thingsScale", "cell", "still", "head", "poses")  # what a style has of its own
 FORGETS, SQUIRMS, SHOW_LASTS = 9, 0.7, 2.6  # seconds: pokes are forgiven, he squirms, a special reaction goes on
 POKES = [[{"say": "Hey!", "mood": "surprised"}, {"say": "Hee hee!", "mood": "happy"}, {"say": "Whoa!", "mood": "surprised", "show": "tumble"}]]
 
@@ -39,13 +40,20 @@ def load_avatar(folder, style=None):
     styles = look.get("styles") if isinstance(look.get("styles"), dict) else {}
     look["usual"] = str(look.get("style") or "usual")
     if style != look["usual"] and isinstance(styles.get(style), dict):  # another picture, and what belongs to it
-        look = {**look, **{name: value for name, value in styles[style].items() if name in DRAWN}, "style": style}
+        own = {name: value for name, value in styles[style].items() if name in DRAWN}
+        # How large a picture is drawn is said beside it: another one does not follow the usual one in that.
+        own = {**({"scale": 1} if "image" in own else {}), **({"thingsScale": 1} if "things" in own else {}), **own}
+        look = {**look, **own, "style": style}
     image = (folder / str(look.get("image", ""))).resolve()
     if folder.resolve() not in image.parents or not image.is_file():
         raise ValueError("image must name a picture in the avatar's folder")
     cell = look.get("cell")
     if not (isinstance(cell, list) and len(cell) == 2 and all(isinstance(n, int) and 16 <= n <= 1024 for n in cell)):
         raise ValueError("cell must be [width, height] in pixels")
+    for name in ("scale", "thingsScale"):
+        look.setdefault(name, 1)
+        if look[name] not in (1, 2, 3, 4):
+            raise ValueError(f"{name} must be 1, 2, 3 or 4")
     poses = look.get("poses")
     if not isinstance(poses, dict) or "idle" not in poses:
         raise ValueError('poses must have at least "idle"')
