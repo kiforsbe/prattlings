@@ -28,7 +28,7 @@ from turns import Turns
 from voices import BLEEP
 
 PROTOCOL = 1
-BUILD = 18  # raise it when the host changes: a plugin with a newer one replaces the host that runs
+BUILD = 19  # raise it when the host changes: a plugin with a newer one replaces the host that runs
 IDLE_EXIT, MODEL_RESTS, GRACE = 300, 300, 10  # seconds
 MOST_SESSIONS, MOST_IN_ALL, MOST_WAITING, LONGEST = 8, 64, 200, 20_000
 
@@ -308,7 +308,7 @@ class Host:
         if is_for_all and not session.connection.is_panel:
             raise Refused("scope", "only this session's settings can be changed here")
         # Which model listens takes room on the disk and in memory, so that is one choice for all.
-        change = checked(given, *SUGGESTIONS, *(["listensWith", "comesWhenCalled", "you", "table", "comes"] if is_for_all else []))
+        change = checked(given, *SUGGESTIONS, *(["listensWith", "comesWhenCalled", "you", "table", "comes"] if is_for_all else ["withYou"]))
         whose = None if is_for_all else session.id
         voice, style = change.pop("voice", None), change.pop("style", None)
         if change:
@@ -378,7 +378,11 @@ class Host:
                 for one in self.sessions.values():
                     self.tell(one)
                 self.screen.end()
-            elif did == "you":  # from his own menu
+            elif did == "you" and "session" in message:  # from his own menu: not with this one
+                if session:
+                    self.choices.change({"withYou": False}, session.id)
+                    self.changed(session)
+            elif did == "you":
                 if "style" in message and self.you:
                     self.choices.change_for(self.you.id, "styles", str(message["style"]))
                 elif message.get("is") is False:

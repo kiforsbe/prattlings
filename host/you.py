@@ -33,7 +33,7 @@ class You(Head):
     def other(self):
         """Whom he talks to: who listens to him, or who was clicked or spoke last."""
         heads = [self.crowd.heads[session] for session in self.crowd.order]
-        there = [head for head in heads if head.look and head.spot["x"] is not None and not head.away]
+        there = [head for head in heads if head.look and head.spot["x"] is not None and not head.away and not head.alone]
         return next((head for head in there if head.ear), there[0] if there else None)
 
     def stay(self, last_word):
@@ -192,6 +192,8 @@ class You(Head):
             comes.add_radiobutton(label=label, variable=self.comes_up, value=name, command=lambda: self.crowd.tell({"did": "you", "comes": self.comes_up.get()}))
         menu.add_cascade(label="Comes up", menu=comes)
         menu.add_command(label="Straight across again", command=self.back, state="normal" if self.crowd.moved else "disabled")
+        if other:
+            menu.add_command(label="Not in this session", command=lambda: self.crowd.tell({"did": "you", "session": other.session}))
         menu.add_command(label="Do without my avatar", command=lambda: self.crowd.tell({"did": "you", "is": False}))
         menu.tk_popup(event.x_root, event.y_root)
 

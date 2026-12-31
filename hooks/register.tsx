@@ -62,6 +62,10 @@ const COMES: { value: Comes; label: string }[] = [
   { value: 'spoken to', label: 'When somebody speaks' },
   { value: 'always', label: 'Always' },
 ]
+const WITH_YOU = [
+  { value: 'on', label: 'Comes up' },
+  { value: 'off', label: 'Stays away' },
+]
 const TABLES: { value: Table; label: string }[] = [
   { value: 'apart', label: 'Across the screen' },
   { value: 'conference', label: 'At a conference table' },
@@ -630,6 +634,7 @@ const hosted = (found: Record<string, never>): Partial<Layers['all']> => ({
   ...(typeof found.you === 'string' && { you: found.you }),
   ...(COMES.some(({ value }) => value === found.comes) && { comes: String(found.comes) as Comes }),
   ...(TABLES.some(({ value }) => value === found.table) && { table: String(found.table) as Table }),
+  ...(typeof found.withYou === 'boolean' && { withYou: found.withYou }),
   ...(isShow(found.show) && { show: found.show }),
   ...(Object.keys(record(found.voices)).length > 0 && { voices: record(found.voices) }),
   ...(Object.keys(record(found.styles)).length > 0 && { styles: record(found.styles) }),
@@ -677,7 +682,7 @@ const refresh = async ($: EngineInterface) => {
   const { listensWith } = record(await readFile($, 'choices/all')) as { listensWith?: string }
   if (!child && listensWith) await update($, listener, () => ({ with: listensWith, status: 'none' }) as Listener)
   if (JSON.stringify(next) !== JSON.stringify(await read($, layers))) await update($, layers, () => next)
-  const { show: _, voices: __, styles: ___, you: ____, table: _____, comes: ______, ...now } = { ...next.all, ...next.own }
+  const { show: _, voices: __, styles: ___, you: ____, table: _____, comes: ______, withYou: _______, ...now } = { ...next.all, ...next.own }
   if (JSON.stringify(now) !== JSON.stringify(await read($, controls))) await update($, controls, () => now)
 }
 
@@ -1141,6 +1146,15 @@ export const register: Register = (on, options) => {
             value={you?.id ?? 'none'}
             onSelect={you => askHost($, { cmd: 'choose', scope: 'all', you })}
           />
+          {you && to === 'session' && (
+            <Select
+              key="with-you"
+              label="In this session"
+              options={WITH_YOU}
+              value={own.withYou === false ? 'off' : 'on'}
+              onSelect={picked => askHost($, { cmd: 'choose', scope: 'session', withYou: picked === 'on' })}
+            />
+          )}
           {you && styleOf(you, all.styles ?? {}, 'all', 'your-style')}
           {you && (
             <Select
@@ -1162,7 +1176,7 @@ export const register: Register = (on, options) => {
           )}
           <Text size="footnote" dimColor>
             {people.length > 0
-              ? 'For all sessions. Your avatar shows what you say, across from the one you talk to. Across the screen, one of you may need a megaphone.'
+              ? `For all sessions${you && to === 'session' ? ', except "In this session"' : ''}. Your avatar shows what you say, across from the one you talk to. Across the screen, one of you may need a megaphone.`
               : 'Ask Claude for one: "Make an avatar of me", with a picture or a description.'}
           </Text>
         </Box>

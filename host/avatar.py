@@ -15,7 +15,7 @@ Out: {"did": "click"}                                    whoever is heard is to 
      {"did": "line", "session": "...", "text": "...", "mood": "..."}   he says something of himself
      {"did": "choose", "session": "...", ...}            the person chose this in his menu
      {"did": "usual", "session": "...", "is": true}      he is to be the avatar of all sessions, or no longer
-     {"did": "you", "style": "..."}                      the person's own avatar: another style, "table" or "comes", or "is": false to do without
+     {"did": "you", "style": "..."}                      the person's own avatar: another style, "table" or "comes", or "is": false to do without; with a "session", only there
      {"did": "hide"}
 
 The heads stand in one stack, with whoever speaks in front, or each in a place of his own. A click
@@ -215,7 +215,7 @@ class Crowd:
             head = self.heads.get(message["session"])
             if head and head.look:
                 head.listen(message["ear"], now)
-                if self.you and self.you.look:  # what the person says stands beside the person
+                if self.you and self.you.look and not head.alone:  # what the person says stands beside the person
                     self.you.talks_to(head, message["ear"], now)
             return
         content = message.get("content")
@@ -226,7 +226,7 @@ class Crowd:
             self.talker.hear(content, now)
             if content:
                 self.to_front(self.talker)
-                if self.you and content.get("kind") != "poke":
+                if self.you and content.get("kind") != "poke" and not self.talker.alone:
                     self.you.hears(self.talker, content["at"] + (content["letters"] or [0])[-1], content.get("kind") == "thought", now)
 
     def meet(self, session, state):

@@ -301,6 +301,10 @@ class Settings(Served):
         self.assertEqual(you(), {"folder": folder.as_posix(), "style": "plush", "table": "apart", "comes": "speaking"})
         self.host.hear({"did": "you", "style": "anime"}), self.host.hear({"did": "you", "table": "podcast"}), self.host.hear({"did": "you", "comes": "always"}), self.host.hear({"did": "you", "comes": "never"})
         self.assertEqual((you()["style"], you()["table"], you()["comes"]), ("anime", "podcast", "always"))
+        self.host.hear({"did": "you", "session": "abc-1"})  # only this session does without him
+        self.assertEqual((self.screen.states["abc-1"]["alone"], you() is None), (True, False))
+        self.host.hear({"did": "choose", "session": "abc-1", "withYou": True})
+        self.assertFalse(self.screen.states["abc-1"]["alone"])
         self.assertEqual(panel("choose", scope="all", you="none"), [])
         self.assertIsNone(you())
         panel("choose", scope="all", you="me")

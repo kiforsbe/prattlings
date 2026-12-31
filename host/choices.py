@@ -5,6 +5,8 @@ all.json holds what counts for all, and <session>.json what counts for one. Both
     voices      {avatar's id: voice}; "" is the avatar's own, over one that was chosen for all
     styles      {avatar's id: style}, for avatars that were drawn in several; "" is the usual one
     speed, hideAfter, show
+<session>.json only:
+    withYou     whether the person's avatar comes up in this session; without it, he does
 and all.json only:
     listensWith the model that turns speech into text, or "none"
     you         the avatar that stands for the person, or "none"; without it, the first there is
@@ -43,6 +45,7 @@ FITS = {
     "speed": lambda v: _is_number(v, 0.5, 2),
     "show": lambda v: isinstance(v, str) and v in SHOWS,
     "hideAfter": lambda v: _is_number(v, 0, 10_000),
+    "withYou": lambda v: isinstance(v, bool),
     "voices": lambda v: isinstance(v, dict),
     "style": is_style,
     "styles": lambda v: isinstance(v, dict),

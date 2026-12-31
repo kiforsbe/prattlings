@@ -59,6 +59,7 @@ class Head:
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.canvas.bind("<Button-3>", self.menu)
 
+    alone = property(lambda self: bool((self.state or {}).get("alone")))  # the person's avatar stays away from him
     shows = property(lambda self: (self.state or {}).get("show", "both"))
     spot = property(lambda self: self.crowd.spot(self))
     size, on_top, through, mirrored, hanging = (
@@ -323,6 +324,10 @@ class Head:
             label="Make him the default", variable=self.is_usual,
             command=lambda: self.crowd.tell({"did": "usual", "session": self.session, "is": self.is_usual.get()}),
         )
+        if self.crowd.you:
+            self.with_you = tk.BooleanVar(self.root, not self.alone)
+            menu.add_checkbutton(label="My avatar comes up here", variable=self.with_you, command=lambda: self.choose(withYou=self.with_you.get()))
+        menu.add_command(label="Not in this session", command=lambda: self.choose(avatar="none"))
         menu.add_command(label="Hide all avatars", command=lambda: self.crowd.tell({"did": "hide"}))
         menu.tk_popup(event.x_root, event.y_root)
 
@@ -429,7 +434,7 @@ class Head:
         """He begins to speak, or goes on. Now and then he takes the megaphone, if the person sits far away."""
         you = self.crowd.you
         if since > self.loud[1] + LINGER:
-            self.shouts = bool(you and you.look and you.sits == "apart" and "megaphone" in self.look["poses"] and random.random() < MEGAPHONE)
+            self.shouts = bool(you and you.look and not self.alone and you.sits == "apart" and "megaphone" in self.look["poses"] and random.random() < MEGAPHONE)
             self.loud = since, until
         self.loud = self.loud[0], until
 
@@ -545,7 +550,7 @@ class Head:
         elif moves:  # he looks where he goes
             mirrored = (self.out < 0) == self.goes
         sign = None
-        if self.ear and (self.is_you or not moves) and (self.is_you or not self.crowd.you or self.crowd.you.away):
+        if self.ear and (self.is_you or not moves) and (self.is_you or self.alone or not self.crowd.you or self.crowd.you.away):
             text, left = None, self.ear["until"] and self.ear["until"] - now
             sign = "ear", self.ear.get("text"), tuple(self.levels), left and round(left * 10)
         elif not text and not moves and self.gone == 0:

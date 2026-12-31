@@ -4,6 +4,10 @@ Notable changes to Prattlings are recorded here.
 
 ## [Unreleased]
 
+### Added
+
+- **Not in this session**, when you right-click an avatar: Claude's leaves and only the voice stays, or yours no longer comes up there. The settings panel and the menu of Claude's avatar bring yours back.
+
 ### Fixed
 
 - After a restart of the app, a session could be taken for a stranger: its settings panel then said that no model listens, and nothing chosen for all sessions was kept.

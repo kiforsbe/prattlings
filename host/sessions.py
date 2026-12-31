@@ -99,6 +99,6 @@ class Session:
         return self.look and {
             "doing": DOINGS[self.doing], "at": self.since, "folder": self.look.folder, "label": self.label, "show": self.show,
             "hideAfter": self.setting("hideAfter", HIDE_AFTER), "voice": self.picked("voice"),
-            "style": self.style,
+            "style": self.style, "alone": self.choices.of(self.id).get("withYou") is False,
             "isUsual": self.choices.of().get("avatar") == self.look.id,
         }
