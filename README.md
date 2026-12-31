@@ -9,7 +9,7 @@ It is a plugin for Claude Code, and other programs can use the characters too. C
 shortens it, and they say less when you are looking at something else. If you want no characters, a plain voice will do.
 
 <p align="center">
-  <img src="docs/images/avatars.png" alt="Sprocket the robot, Quill the owl, Baron Soot the black cat and Biscuit the tabby" width="700" />
+  <img src="docs/images/avatars.png" alt="Sprocket the robot, Quill the owl, Baron Soot the black cat, Biscuit the tabby and Otto Levers the octopus" width="800" />
 </p>
 
 Made for the Code tab of the Claude desktop app. Not affiliated with Anthropic.
@@ -66,10 +66,12 @@ When several sessions have something to say, they take turns, each with its whol
 | **Quill** | A scholarly owl with dry wit and good manners | Hoot-talk | George |
 | **Baron Soot** | A sarcastic black cat with stalled plans for world domination | Sinister purring | Onyx |
 | **Biscuit** | A cuddly tabby who loves you, naps and dinner | Mrrps and meows | Bella |
+| **Otto Levers** | An over-eager octopus in a signal box, who pulls first and reads the label after | Bubble-talk | Lewis |
 
 Each has his own lines, noises and gestures, and with **Smart**, Haiku words your summaries the way he
 would talk and picks a feeling for every sentence. Facts, failures and questions stay as they are.
-They mumble, one sound for each syllable, until you give them their human voice. The words appear in
+They mumble, one sound for each syllable, until you give them their human voice; only Otto starts with his. He also comes in two
+**Styles**, clay and comic. The words appear in
 a speech bubble for answers and a thought bubble for the lines between steps.
 
 **What he shows you**
@@ -150,6 +152,7 @@ nothing; "Hey" helps. Each also comes to nicknames:
 | Quill | "Professor Quill", "Hey Professor" |
 | Biscuit | "Kitty Cat", "Biscuit Cat", "Hey Cookie" |
 | Sprocket | "Little Robot", "Hey Robot", "Sprocky" |
+| Otto Levers | "Signal Man", "Hey Otto", "Mister Levers" |
 
 **Shift** and click teases him, as a click does while no model is chosen.
 

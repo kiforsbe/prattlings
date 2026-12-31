@@ -6,6 +6,7 @@ Notable changes to Prattlings are recorded here.
 
 ### Added
 
+- **Otto Levers**, an over-eager octopus in a signal box, who pulls first, reads the label after and then says "that was me". He comes in two styles, clay and comic.
 - **Banter**: idle avatars chat with each other now and then, and one who is alone mutters. What they say branches by chance and by their nature, so Baron Soot tends to brush others off and Biscuit joins in. One of them steps out of the stack and faces the others, and with three or more somebody may chime in, or all of them vote or tell a story. They stop as soon as Claude works or speaks, or you talk to one of them. It is off until you choose it in the settings panel. Avatars you made can join in: see `avatars/README.md`.
 - A medium size for the avatars, between small and large: right-click one and choose **Size**.
 
@@ -16,6 +17,7 @@ Notable changes to Prattlings are recorded here.
 
 ### Fixed
 
+- Avatars made by the skill no longer keep the ends of a wide smile beside the open mouth.
 - After an update, a session that is off kept the program of the old version running.
 
 ## [0.7.0] - 2026-12-31

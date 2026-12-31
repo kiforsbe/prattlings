@@ -1,0 +1,18 @@
+{
+  "who": "a small, over-eager octopus who works as a railway signalman, means well, and has one arm too many on the levers",
+  "look": "A round, soft body in warm orange, with a big round head. A dark blue signalman's cap sits slightly crooked on it, with a little brass badge, and a yellow pencil is stuck under the cap. Big, attentive eyes with small soft rings under them, a small closed mouth with a slightly nervous smile well below the eyes, and one drop of sweat at the temple. Exactly four arms are seen, all close to the body: one holds a small wooden clipboard with a neatly ticked list, without readable words; one holds a small green signal flag; one rests on the brass handle of a short railway lever that stands right in front of the body; one scratches the side of the head.",
+  "fixed": "cap with its badge, pencil, eyes with the small rings under them, body colour, and the lever's place",
+  "free": "all four arms, the flag and the clipboard",
+  "facing": "right",
+  "background": "magenta",
+  "hand": "arm",
+  "gestures": {
+    "happy": "the flag goes up high, and another arm proudly shows the clipboard with everything ticked; the eyes are happy arcs; the mouth stays closed and as small as in the first picture, only curved up a little more, and never a wide grin",
+    "sheepish": "the cap is pulled down a little towards the eyes, which are still seen, and one arm slowly lets go of the lever",
+    "sorry": "the arms hang down, one of them points at itself: that was me",
+    "curious": "bends towards the lever and really reads the small label on it, for once",
+    "determined": "two arms firmly on the lever, the pencil still under the cap",
+    "asleep": "slumped over the lever with closed eyes, the green flag spread over the body like a blanket"
+  },
+  "style": "clay"
+}

@@ -152,6 +152,25 @@ class Sheet(unittest.TestCase):
         closed, speaks = cells[high:, :wide], cells[high:, wide:]
         self.assertEqual(int((np.abs(closed - speaks).max(2)[:int(0.45 * high), :int(0.42 * wide)] > 60).sum()), 0)
 
+    def test_a_wide_smile_goes_when_he_speaks_and_an_arm_at_the_chin_stays(self):
+        smile = face("open")
+        ImageDraw.Draw(smile).ellipse((165, 180, 235, 235), fill="#ffffff")
+        ImageDraw.Draw(smile).arc((114, 130, 286, 232), 10, 170, fill="black", width=5)  # much wider than the open mouth
+        ImageDraw.Draw(smile).rectangle((20, 262, 180, 285), fill="#3050c0")  # an arm, which mostly lies elsewhere
+        smile.save(self.folder / "happy.png")
+        sheet.make(self.folder, 240, False)
+        cells, (wide, high) = self.cells(), self.cell()
+        row = figure.load_avatar(self.folder)["poses"]["happy"]["rows"][0] * high
+        closed, speaks = cells[row:row + high, :wide], cells[row:row + high, wide:]
+        dark = lambda cell, a, b: int((cell[int(0.36 * high):int(0.62 * high), int(a * wide):int(b * wide), :3].max(2) < 60).sum())
+        for a, b in ((0.18, 0.34), (0.66, 0.82)):  # both ends of the smile
+            outline = dark(cells[:high, :wide], a, b)  # what is dark there without a smile
+            smiles = dark(closed, a, b) - outline
+            self.assertGreater(smiles, 100)
+            self.assertLess(dark(speaks, a, b) - outline, 0.1 * smiles)
+        blue = lambda cell: int(((cell[..., 2] > 150) & (cell[..., 0] < 90)).sum())
+        self.assertGreater(blue(speaks), 0.97 * blue(closed))
+
     def test_the_same_mouth_twice_is_refused(self):
         shutil.copyfile(self.folder / "first.png", self.folder / "open.png")
         with self.assertRaises(SystemExit):
@@ -160,7 +179,7 @@ class Sheet(unittest.TestCase):
 
 class Install(unittest.TestCase):
     def test_the_avatars_here_pass(self):
-        for name in ("robot", "owl", "cat", "tabby"):
+        for name in ("robot", "owl", "cat", "tabby", "octopus"):
             self.assertEqual(install.problems(ROOT / "avatars" / name), ([], []), name)
 
     def test_it_says_what_is_wrong(self):

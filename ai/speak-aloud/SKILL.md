@@ -23,7 +23,7 @@ Avoid double quotes and dollar signs in the text, as the command line may take t
 |---|---|
 | `--client` | Who you are, such as `Codex`. Always the same, so that the person's choices for you are kept |
 | the text | In English: the voices speak nothing else well |
-| `--avatar` | `robot` (cheerful machine), `owl` (courteous scholar), `cat` (sarcastic) or `tabby` (cuddly). Take `robot` unless told otherwise, and the same one every time. The person can choose another, and that counts |
+| `--avatar` | `robot` (cheerful machine), `owl` (courteous scholar), `cat` (sarcastic), `tabby` (cuddly) or `octopus` (over-eager signalman). Take `robot` unless told otherwise, and the same one every time. The person can choose another, and that counts |
 | `--mood` | `happy`, `proud`, `surprised`, `curious`, `sorry`, `sheepish`, `worried` or `determined`; leave it out when none fits |
 | `--session` | Only when several of you work side by side: a short name for the task, so that each has a character of its own |
 

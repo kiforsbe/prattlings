@@ -54,7 +54,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual((hello["protocolVersion"], hello["capabilities"]), ("2025-06-18", {"tools": {}}))
         self.send(b'{"jsonrpc": "2.0", "method": "notifications/initialized"}')  # gets no answer
         tool = self.ask("tools/list")["tools"][0]
-        self.assertEqual((tool["name"], tool["inputSchema"]["properties"]["avatar"]["enum"]), ("say", ["cat", "owl", "robot", "tabby"]))
+        self.assertEqual((tool["name"], tool["inputSchema"]["properties"]["avatar"]["enum"]), ("say", ["cat", "octopus", "owl", "robot", "tabby"]))
         result = self.ask("tools/call", name="say", arguments={"text": "Det är klart!", "mood": "proud", "avatar": "owl", "other": 1})
         self.assertFalse(result["isError"])
         self.assertEqual(self.said, [("/v1/say", {"text": "Det är klart!", "mood": "proud", "avatar": "owl", "client": "old-ai", "wait": False})])

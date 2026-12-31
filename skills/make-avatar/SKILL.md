@@ -10,7 +10,7 @@ image model through the Codex CLI. Every picture takes about a minute and counts
 **they see and approve one portrait before the other thirteen are drawn**.
 
 The scripts are in `${CLAUDE_SKILL_DIR}/scripts`. Run them with `uv run`, which fetches what they need.
-Work in `~/.claude-speech/drawings/<id>`, where `<id>` is short, in lower case, and none of `robot`, `owl`, `cat`, `tabby`.
+Work in `~/.claude-speech/drawings/<id>`, where `<id>` is short, in lower case, and none of `robot`, `owl`, `cat`, `tabby`, `octopus`.
 
 ## 1. Find out who it is
 

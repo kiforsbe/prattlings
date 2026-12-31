@@ -160,7 +160,7 @@ class Served(unittest.TestCase):
 class Talking(Served):
     def test_a_program_opens_speaks_and_closes(self):
         me = Program(self.port, "backup tool")
-        self.assertEqual({a["id"] for a in me.welcome["avatars"]}, {"robot", "owl", "cat", "tabby"})
+        self.assertEqual({a["id"] for a in me.welcome["avatars"]}, {"robot", "owl", "cat", "tabby", "octopus"})
         self.assertEqual(me("open", session="nightly", avatar="robot", label="Nightly backup"), [])
         self.assertEqual(me.wait("opened")["character"]["name"], "Sprocket")
         self.assertEqual(self.state("backup tool", "nightly")["doing"], "hello")

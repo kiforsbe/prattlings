@@ -99,6 +99,34 @@ def mouth_of(opened):
     return opened
 
 
+def around(core, fields):
+    """What else of the changes belongs to the mouth: a smile can be much wider than the open mouth, and hang lower. What is
+    mostly elsewhere, as an arm that touches the chin, only counts close by."""
+    (top, bottom), (left, right) = ((n.min(), n.max() + 1) for n in np.nonzero(core))
+    high, wide = bottom - top, right - left
+    near, close = np.zeros_like(core), grown(core, int(wide * 0.45), max(2, int(high * 0.2)))
+    near[max(0, top - max(2, int(high * 0.3))):bottom + max(3, int(high * 1.2)), max(0, left - int(wide * 1.2)):right + int(wide * 1.2)] = True
+    found, left_over = np.zeros_like(core), fields.copy()
+    while (left_over & near).any():
+        piece = np.zeros_like(core)
+        piece[tuple(np.argwhere(left_over & near)[0])] = True
+        piece = linked(piece, left_over)
+        left_over &= ~piece
+        if not piece[:, left + wide // 3:right - wide // 3].any():
+            continue  # every mouth runs through the middle: this is a cheek, or the lid of an eye
+        found |= piece & (near if (piece & near).sum() > 0.8 * piece.sum() else close)
+    return found
+
+
+def linked(start, fields):
+    """All of the fields that hang together with the start."""
+    found, size = start.copy(), 0
+    while found.sum() > size:
+        size = found.sum()
+        found = start | grown(found, 1, 1) & fields
+    return found
+
+
 def soft(fields, shape, blur=6):
     mask = Image.fromarray((fields * 255).astype(np.uint8)).resize(shape[::-1], Image.Resampling.BILINEAR)
     return np.array(mask.filter(ImageFilter.GaussianBlur(blur))) / 255
@@ -139,8 +167,7 @@ def make(folder, size, is_pixels):
     columns, rows = (np.ptp(n) + 1 for n in np.nonzero(core)[::-1])
     if columns * rows * 64 > 0.12 * tall * (right - left):
         said.append("WARNING: more than the mouth differs in open.png. Look at the right column of preview.png")
-    mouth = grown(core, 2, 2) & ~eyes
-    near = grown(core, int(columns * 0.45), max(2, int(rows * 0.2)))  # a smile is wider, but the eyes are not far above
+    mouth = (grown(core, 2, 2) | grown(around(core, opened), 1, 1)) & ~eyes
 
     cut = {name: without_background(picture) for name, picture in pictures.items()}
     shape = cut["first"][1].shape
@@ -158,7 +185,7 @@ def make(folder, size, is_pixels):
     for name in names:
         figure, area = cut[name], mouth
         if name != "first":  # a wide smile has to go as well when he speaks
-            area = mouth | grown(coarse(changed(first, pictures[name])) & near, 1, 1) & ~eyes
+            area = mouth | grown(around(core, coarse(changed(first, pictures[name])) & ~eyes), 1, 1) & ~eyes
         area = soft(area, shape)
         speaks = mixed(figure, cut["open"], area)
         low = bounds(figure[1])[3]  # he stands on the lower edge, also when he crouches
