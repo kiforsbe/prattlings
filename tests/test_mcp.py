@@ -33,6 +33,9 @@ class Mcp(unittest.TestCase):
         place = tempfile.TemporaryDirectory()
         (Path(place.name) / "host.json").write_text(json.dumps({"port": host.server_port}))
         self.folder = place.name
+        me = Path(place.name) / "avatars" / "me"  # stands for the person, so no AI is to hear of him
+        me.mkdir(parents=True)
+        (me / "avatar.json").write_text(json.dumps({"format": 1, "name": "Me", "person": True}))
         self.server = subprocess.Popen(
             [sys.executable, str(ROOT / "ai" / "mcp_server.py"), "--folder", place.name, "--avatar", "tabby"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         )

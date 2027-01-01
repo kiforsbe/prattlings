@@ -4,6 +4,10 @@ Notable changes to Prattlings are recorded here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The MCP server no longer offers other AIs the avatar that stands for you.
+
 ## [0.8.0] - 2026-12-31
 
 ### Added

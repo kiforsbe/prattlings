@@ -43,7 +43,7 @@ class Server:
         self.greeted_as = None  # what an older client called itself
 
     def tool(self):
-        avatars = looks.find_all(self.folder)
+        avatars = {id: look for id, look in looks.find_all(self.folder).items() if not look.is_person}  # those speak for nobody
         who = " ".join(f"{look.id}: {look.manner.split('.')[0]}." for look in avatars.values())
         return {
             "name": "say", "title": "Say it aloud", "description": ABOUT,
